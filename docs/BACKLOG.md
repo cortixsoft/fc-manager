@@ -25,6 +25,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-21 | P3 (after BL-20) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
 | BL-22 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
+| BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -76,6 +77,59 @@ QA (2026-12-05) on a copy of the real data: a student with `group_id` NULL does 
 Ideas left from BL-18: club announcements (closures, schedule changes) to all linked parents or one group;
 the child's timetable and this month's attendance; overdue reminders by Telegram besides the 16th one.
 (See also BL-19.)
+
+---
+
+## BL-24 · FC Manager packages (what each plan includes, prices)
+
+**Priority:** P2 · **Added:** 2026-12-06 · **Status:** ideas to discuss · **Size:** deciding: small · locking features per package in the app: medium (with licences, BL-01 / BL-08)
+
+### Why
+To sell (website BL-23, demo BL-05, licences BL-08) we need clear packages: what a client gets, for how much.
+Features are switched per package through the existing **Settings → Հնարավորություններ** tab (made for this);
+a feature not in the package shows "not in your package" (not hidden, so clients see what an upgrade gives).
+
+### Idea: 3 packages by club size + add-ons
+**All prices below are placeholders to test with the market — not decided.**
+
+| | **Start** | **Pro** (most clubs) | **Academy** |
+|---|---|---|---|
+| For | small school / one team | a club with several groups | big academy, several sites |
+| Active students | up to 80 | up to 300 | unlimited |
+| Computers (main + secondary) | 1 | up to 3 | unlimited |
+| Students, groups, payments, debts, attendance, reports | ✔ | ✔ | ✔ |
+| ՀԴՄ fiscal receipts | ✔ | ✔ | ✔ |
+| Contracts (Word templates), Excel import/export | ✔ | ✔ | ✔ |
+| Timetable (Դասացուցակ), individual lessons (Անհատական) | — | ✔ | ✔ |
+| Automations, reminders, email | — | ✔ | ✔ |
+| Parents' Telegram bot (BL-18/19) | — | ✔ | ✔ |
+| User roles & permissions, activity log (Մատյան) | basic | ✔ | ✔ |
+| Local backups + Google Drive | ✔ | ✔ | ✔ |
+| Encrypted copy on our server (BL-01) | — | ✔ | ✔ |
+| Support | messages, working days | + phone, faster answer | + priority, own contact, training |
+| Price / month (placeholder) | ~15 000 ֏ | ~35 000 ֏ | ~70 000 ֏ |
+
+**Payment terms (ideas):** monthly, or **yearly = 2 months free**; prices without VAT/with VAT per the accountant (BL-08).
+**One-off setup (optional):** data import from their Excel, setting up groups/fees/ՀԴՄ, staff training (e.g. 30 000–60 000 ֏).
+**Add-ons:** extra computers; custom changes / own reports (per job or monthly, see BL-04); on-site visit; web access (BL-15 part A) later.
+**Demo:** 7 days of **Pro** for free (BL-05), then choose a package.
+**First clients:** "founding client" price locked for 1–2 years (e.g. −30%) in exchange for a testimonial (website, BL-23).
+
+### Other ways to price (to compare)
+- **Per active student** (e.g. 150–250 ֏ per student a month): fair, grows with the club; harder to predict for the club.
+- **One package with everything** + price by size only: simplest to sell and to build (no feature locks).
+- **One-time purchase + yearly support/updates:** some Armenian clubs prefer buying once; less steady income for us.
+
+### Rules (from BL-08, apply here too)
+- Never delete data and never block a club in the middle of work: after expiry → grace period → read-only.
+- Going down a package never loses data: locked features keep their data, it comes back on upgrade.
+- Counting students: only **active** students, checked once a day (no surprise lock in the middle of a payment).
+- Over the limit → a warning and a few weeks to upgrade, not a hard stop.
+
+### Open questions for the owner
+- Packages by features (as above), or one full package priced by size?
+- What does Pyunik pay / would pay — the anchor for the prices?
+- Which features are the "upgrade reason" (my guess: parents' bot, automations, encrypted copy)?
 
 ---
 
