@@ -390,7 +390,8 @@ backups `cortixsoft-YYYY…`, SSH alias `cortixsoft-vps`, host name `cx-main-01`
 **Priority:** P2 · **Added:** 2026-12-06 · **Status:** planned (2026-12-06) — step 0 decided: everything under the `cortixsoft` user account, the only login;
 step 1 done 2026-12-06 (all clones clean and pushed; app main = eaa0c43, server main = d5fe863, 48 releases);
 app-code change ready on branch `bl-26-repo-move` (517 tests pass, merge only after the move, with the next
-release); waiting for the owner's step 2 · **Size:** small (~half a day incl. one app release)
+release). **Server repo done 2026-12-06:** now `cortixsoft/cortixsoft-server` (old address redirects, deploy key kept),
+`main` fast-forwarded to `step1`, dev clone + VPS remote point to it, README/runbook updated. Next: the app repo · **Size:** small (~half a day incl. one app release)
 
 ### What the owner wants
 The company's products live under the company: move the code from the personal account
