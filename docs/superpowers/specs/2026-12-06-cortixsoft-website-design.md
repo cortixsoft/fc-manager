@@ -146,7 +146,7 @@ name, phone **or** email (at least one), company / club, message (optional); for
   read as stars joined by a line. Redraw it as a clean SVG for the site (nav, footer, favicon, OG image). On light
   backgrounds (documents) it is faint: use a darker gradient or a solid deep-blue version there.
 - Pyunik's yes/no (name + logo + optionally a quote).
-- **Legal entity:** the business is an **ԱՁ** (sole proprietor). Privacy/Terms name the ԱՁ; the owner gives its ՀՎՀՀ and address.
+- **Legal entity:** the business is an **ԱՁ** (sole proprietor), but the owner does **not** want its name, ՀՎՀՀ or address on the site for now. Privacy/Terms speak as "CortixSoft" with the contact email/phone only; legal details may be added later.
 - Real AI-integration examples we can name (the mockups use placeholders: assistants on company data,
   reading documents/invoices, customer chat bots, automating office routine).
 - A Telegram chat for alerts (bot token + chat id) and the info@ mailbox SMTP credentials for the function
@@ -166,7 +166,7 @@ details, the OG image design, and the first draft of all copy in en + hy (sent t
 - No Pyunik name/logo unless approved; no real personal data in screenshots.
 
 ## 10. Open items (do not block the start)
-Logo file · Pyunik approval · real AI examples · Telegram/SMTP secrets in Vercel · DNS switch (owner).
+Pyunik approval · real AI examples · Telegram/SMTP secrets in Vercel · DNS switch (owner).
 
 ## 11. Reference
 - Brand mockup (C · Constellation): kept in the brainstorm folder; the key elements are described in §5–6.
