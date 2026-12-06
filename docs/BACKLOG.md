@@ -126,8 +126,11 @@ a feature not in the package shows "not in your package" (not hidden, so clients
 - Counting students: only **active** students, checked once a day (no surprise lock in the middle of a payment).
 - Over the limit → a warning and a few weeks to upgrade, not a hard stop.
 
+### Decided (owner, 2026-12-06)
+- **Packages differ by features AND by size** (the Start / Pro / Academy model above). Which features go in which
+  package and the prices are still to be fixed.
+
 ### Open questions for the owner
-- Packages by features (as above), or one full package priced by size?
 - What does Pyunik pay / would pay — the anchor for the prices?
 - Which features are the "upgrade reason" (my guess: parents' bot, automations, encrypted copy)?
 
