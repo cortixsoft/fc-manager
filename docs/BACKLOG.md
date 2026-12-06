@@ -28,7 +28,6 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
 | BL-21 | P2 | Student without a group missing from the Students list | small |
-| BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
 | BL-26 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
 | BL-28 | P2 (ready before the 2nd client) | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
@@ -44,6 +43,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
+| BL-23 | Done (live 2026-12-06) | cortixsoft.com — a sales-ready company website | medium |
 
 ---
 
@@ -181,7 +181,34 @@ a feature not in the package shows "not in your package" (not hidden, so clients
 
 ## BL-23 · cortixsoft.com — a sales-ready company website
 
-**Priority:** P2 · **Added:** 2026-12-06 · **Status:** idea — collecting design ideas (the owner uploads them from time to time) · **Size:** medium (~1–2 weeks for a first version)
+**Priority:** Done · **Added:** 2026-12-06 · **Status:** DONE — live on **www.cortixsoft.com** since 2026-12-06 (owner approved each deploy); a few owner items still open, below · **Size:** medium
+
+### What was built (repo `github.com/cortixsoft/website`, private; Vercel team `cortixsoftdevs`)
+- Astro static site, hy at `/` (main) and en at `/en/`; pages: Home, FC Manager, Services, Work, About, Contact,
+  privacy, terms, 404. Brand style "C · Constellation" (dark, teal + gold, star map). Prices: "price on request".
+- Contact form → `/api/contact` → Telegram + e-mail (Resend), spam checks, works without JavaScript.
+- Motion pass (owner asked for "more moving, very smooth, real images"): GSAP + Lenis smooth scroll, headline and
+  section reveals, parallax photos, pinned FC Manager story that swaps real app screens, sideways screen gallery,
+  ToolNinja scrolling inside a browser frame; reduced-motion visitors get no animation.
+- Real FC Manager screenshots (hy + en) from an invented "Demo FC" made with the app's own code
+  (`scripts/fcm-shots/`, guarded so real club data can never be photographed); 13 graded stock photos
+  (credits in `docs/image-credits.md`).
+- Home: **savings calculator** (students slider up to 2 000 → staff hours, their value, fees no longer missed,
+  per year). Fees-kept figure uses the real client's result (unpaid ≈6.7% → 1% of monthly fees); only the
+  percentages are on the site. Other assumptions are estimates in `src/lib/savings.ts` (12 min per student,
+  6 h reports, 1 500 ֏/h, 25 000 ֏ fee) — change them there.
+- SEO: sitemap with hy/en alternates, robots, canonical URLs, apex → www; Lighthouse: accessibility, best
+  practices, SEO 100; desktop speed 94–100.
+- Checked: QA tables in the website repo `docs/qa-2026-12-06.md` (QA-01…31); final Opus review, its 4 important
+  findings fixed; 7 minor ones listed in the website repo's ledger for later.
+
+### Still open (owner)
+- Contact form keys in Vercel (Telegram bot token + chat id, Resend key) — until then the form shows the phone
+  and e-mail as a fallback (QA-16 not run).
+- Review of the Armenian text (`docs/copy-hy.md` in the website repo).
+- Naming Pyunik as a client (needs their OK) — today the site never names them.
+- Telegram / WhatsApp handles for the contact page.
+- Phone speed (Lighthouse mobile) re-check on pagespeed.web.dev; this PC's runs were too noisy (QA-26).
 
 ### What the owner wants
 A website on **cortixsoft.com** that sells: a new football club / sports school finds it, understands FC Manager,
