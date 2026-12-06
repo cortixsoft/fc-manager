@@ -24,6 +24,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-20 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
 | BL-21 | P3 (after BL-20) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
 | BL-22 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
+| BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -75,6 +76,53 @@ QA (2026-12-05) on a copy of the real data: a student with `group_id` NULL does 
 Ideas left from BL-18: club announcements (closures, schedule changes) to all linked parents or one group;
 the child's timetable and this month's attendance; overdue reminders by Telegram besides the 16th one.
 (See also BL-19.)
+
+---
+
+## BL-23 · cortixsoft.com — a sales-ready company website
+
+**Priority:** P2 · **Added:** 2026-12-06 · **Status:** idea — collecting design ideas (the owner uploads them from time to time) · **Size:** medium (~1–2 weeks for a first version)
+
+### What the owner wants
+A website on **cortixsoft.com** that sells: a new football club / sports school finds it, understands FC Manager,
+trusts us and asks for a demo. The owner will add design ideas over time.
+
+### Design ideas from the owner
+Saved under `docs/website/ideas/` on this branch (images + a line on what he likes in each). None yet.
+
+### Starting ideas (to react to — keep, change or drop)
+**Pages (first version):**
+1. **Home:** one clear sentence ("Football academy management: students, payments, ՀԴՄ receipts, attendance —
+   works offline, even during power cuts"), a big screenshot, «Պատվիրել դեմո» button, client logo (Pyunik, with
+   their OK), 3–4 key benefits.
+2. **FC Manager product page:** features by screen with real screenshots / short videos (students, payments + ՀԴՄ,
+   attendance, timetable, contracts, reports, parents' Telegram bot, automations, backups and encrypted copies).
+3. **Why us / for Armenia:** ՀԴՄ fiscal receipts built in, Armenian interface, works without internet and
+   survives power cuts, local support in Armenian, data stays on the club's own PC.
+4. **Pricing / packages:** from the licence packages (BL-08) — or "price on request" at first.
+5. **Demo request / contact:** short form (club, name, phone, number of students) → Telegram alert to the owner +
+   email; phone, email info@cortixsoft.com, +374 44 809888, Telegram / WhatsApp.
+6. **About CortixSoft:** who we are, the products (FC Manager now, more later).
+7. Legal: privacy policy, terms; later the client agreement / data-processing appendix.
+**Languages:** hy (main), en; ru later (many sports schools use it).
+**Sales extras (later):** a client story with Pyunik (numbers: time saved, debts collected), FAQ, a short demo video,
+a "download the 7-day demo" button (BL-05), news / changelog, a login link to the panel for clients.
+**Found on Google:** basic SEO (titles, descriptions, sitemap), Google Business profile, fast pages (mobile first).
+
+### Tech (proposal)
+- A **static site** (plain HTML/CSS or a small static-site generator) — fast, cheap, nothing to hack.
+- Hosted on our VPS behind Caddy (already serves panel. / api.; HTTPS automatic) or a free static host
+  (GitHub Pages / Cloudflare Pages) so a busy site never touches the client service — **Cloudflare Pages
+  preferred** (free, fast in Armenia, keeps the VPS for clients; ties into BL-13).
+- Its own repo in the org: `cortixsoft/website` (BL-20).
+- Demo form → small endpoint on api.cortixsoft.com (rate-limited, spam check) → Telegram + email; no database of
+  visitors, no tracking cookies at first (no cookie banner needed).
+- Check first what www.cortixsoft.com shows today (the app's About tab links to it).
+
+### Open questions for the owner
+- Brand look: same colours / logo as the app's About tab and the panel, or a fresh brand style?
+- Show prices on the site, or "price on request"?
+- Can we name Pyunik as a client (and use their logo)?
 
 ---
 
