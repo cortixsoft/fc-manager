@@ -391,7 +391,10 @@ backups `cortixsoft-YYYY…`, SSH alias `cortixsoft-vps`, host name `cx-main-01`
 step 1 done 2026-12-06 (all clones clean and pushed; app main = eaa0c43, server main = d5fe863, 48 releases);
 app-code change ready on branch `bl-26-repo-move` (517 tests pass, merge only after the move, with the next
 release). **Server repo done 2026-12-06:** now `cortixsoft/cortixsoft-server` (old address redirects, deploy key kept),
-`main` fast-forwarded to `step1`, dev clone + VPS remote point to it, README/runbook updated. Next: the app repo · **Size:** small (~half a day incl. one app release)
+`main` fast-forwarded to `step1`, dev clone + VPS remote point to it, README/runbook updated. **App repo done 2026-12-06:** now `cortixsoft/fc-manager` (public, 48 releases); the old
+address redirects for the updater's feed, latest release and `latest.yml` download (checked); dev clone points to it,
+gh active account = `cortixsoft`. Left: merge `bl-26-repo-move` with the next release, then check an installed
+older version updates (step 4) · **Size:** small (~half a day incl. one app release)
 
 ### What the owner wants
 The company's products live under the company: move the code from the personal account
