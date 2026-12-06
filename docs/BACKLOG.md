@@ -387,7 +387,8 @@ backups `cortixsoft-YYYY…`, SSH alias `cortixsoft-vps`, host name `cx-main-01`
 
 ## BL-26 · Move the product repos to the GitHub organization `cortixsoft`
 
-**Priority:** P2 · **Added:** 2026-12-06 · **Status:** idea (org created by the owner: https://github.com/cortixsoft) · **Size:** small (~half a day incl. one app release)
+**Priority:** P2 · **Added:** 2026-12-06 · **Status:** planned (2026-12-06) — waiting for the owner's step 0 decision (`cortixsoft` is a user account: turn it
+into an organization or not) · **Size:** small (~half a day incl. one app release)
 
 ### What the owner wants
 The company's products live under the company: move the code from the personal account
@@ -407,20 +408,56 @@ downloads) to the new one. So nothing breaks on the day of the move.
 - **Never create a new repo with the old name under `arzakanyanprojects`** — that would end the redirect and the
   installed apps would stop finding updates.
 
-### Steps
-1. **Before:** org settings — owner 2FA required, base permission "read" (or none), only the owner as admin.
-   Note the repo settings that do not always move: Actions secrets, branch protection, GitHub Apps
-   (e.g. Claude) → re-add them for the org.
-2. **Transfer** `fcmanager-server` first (private, smaller risk), then `footballclubmanager`.
-3. **Server:** on the VPS `git remote set-url origin git@github.com:cortixsoft/fcmanager-server.git` in
-   /opt/fcm-server, then a test `deploy.sh` run (the deploy key moves with the repo).
-4. **Dev PC:** `git remote set-url origin https://github.com/cortixsoft/<repo>.git` in each clone (worktrees
-   share it); `gh auth refresh` with org access if needed.
-5. **App:** `package.json` → `build.publish.owner` and `repository` = `cortixsoft`; the next normal app release
-   (no separate release needed) is published to the new place. Older installed versions keep updating
-   through the redirect; after that release they all point at the new place.
-6. Update notes that name the old address (CLAUDE.md, server docs, the release steps in the project notes).
-7. **Check:** an installed app on a test PC finds the next update; `deploy.sh` works; old links open.
+### Plan (written 2026-12-06, ready to run)
+
+**What was checked (2026-12-06):**
+- **`cortixsoft` is a GitHub *user* account, not an organization** (created 2026-12-06; holds the website repo,
+  linked to Vercel `cortixsoftdevs`). → decision needed in step 0.
+- `footballclubmanager`: public, 30 releases, branch `main` not protected, no webhooks, no Actions secrets.
+- `fcmanager-server`: private, one deploy key `fcm-vps` (the VPS pulls with it).
+- Old address written in: `package.json` (`build.publish.owner/repo`, `repository`), comment in
+  `electron/updater.js`, both server clones on the dev PC (`fcmanager-server`, `fcmanager-server-fix`), the
+  VPS clone `/opt/fcm-server`, project notes / memory, release steps (`gh release create …`).
+
+**Step 0 — decide the owner type (owner):**
+- **A. Turn `cortixsoft` into an organization (recommended):** GitHub → signed in as `cortixsoft` → Settings →
+  Organizations → "Turn cortixsoft into an organization", owner = `arzakanyanprojects`. Afterwards there is
+  **one login** (`arzakanyanprojects`) for everything — no more switching accounts; more people can be added
+  later with roles. The website repo moves with it. Cost: nobody can sign in as `cortixsoft` any more →
+  re-connect Vercel (install the Vercel GitHub app on the org) and `gh auth logout -u cortixsoft`.
+- **B. Keep `cortixsoft` a user account:** transfer the repos to it as they are. Works today, but there are still two
+  logins: pushes need `cortixsoft` active, or `arzakanyanprojects` added as a collaborator on both repos.
+
+**Step 1 — prepare (Claude, nothing changes):** no app release and no server deploy on move day; write down the
+current commit of each repo; check `git status` is clean in every clone (nothing unpushed).
+
+**Step 2 — move on GitHub (owner, ~10 min, in the browser):**
+1. (If A) convert `cortixsoft` to an organization; set "Require 2FA" for members.
+2. `fcmanager-server` → Settings → Transfer → `cortixsoft`; then rename to **`cortixsoft-server`**.
+3. `footballclubmanager` → Transfer → `cortixsoft`; then rename to **`fc-manager`**.
+4. Check: both repos open at the new address; the deploy key `fcm-vps` is still there; 30 releases are there.
+
+**Step 3 — point everything to the new address (Claude, in a coding session; the VPS step needs the owner's OK):**
+1. Dev PC: `git remote set-url origin https://github.com/cortixsoft/fc-manager.git` (the app repo — all its
+   worktrees share it); same for both server clones → `cortixsoft/cortixsoft-server.git`; `git fetch` works.
+2. VPS: in `/opt/fcm-server` `git remote set-url origin git@github.com:cortixsoft/cortixsoft-server.git`, then
+   `git fetch` with the deploy key (no deploy, nothing restarted).
+3. App code (own branch → PR): `package.json` `build.publish.owner` = `cortixsoft`, `repo` = `fc-manager`,
+   `repository` = `github:cortixsoft/fc-manager`; the comment in `electron/updater.js`; tests pass.
+   Merged with the **next normal release** (owner's OK as always) — no extra release just for this.
+4. Notes: CLAUDE.md, project memory, server runbooks and the release steps → new names.
+
+**Step 4 — check:**
+- Old links still open (`github.com/arzakanyanprojects/footballclubmanager` → redirects).
+- An **installed older version** (e.g. 1.11.6 on a test PC) finds and installs the next release (through the
+  redirect until it has the new address).
+- `deploy.sh` on the VPS works at the next server deploy.
+- Release steps work: `gh release create … --repo cortixsoft/fc-manager`.
+
+**Rollback:** a transfer can be done back the same way; the redirect from the old address keeps working meanwhile.
+
+**Who does what:** owner — step 0, step 2 (only the owner can transfer / convert), OKs for the VPS change and the
+release. Claude — steps 1, 3, 4.
 
 ### Ties in with
 - BL-03 (own update server, then a private repo): once updates come from our server, the app repo in the org can
