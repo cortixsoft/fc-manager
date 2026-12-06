@@ -118,9 +118,15 @@ downloads) to the new one. So nothing breaks on the day of the move.
   be made private. Until then it must stay public (the installed apps download from it).
 - Branding: GitHub release pages and the updater then show CortixSoft, not a personal name.
 
-### Open questions for the owner
-- Keep the repo names (`footballclubmanager`, `fcmanager-server`) or rename now (e.g. `fc-manager`,
-  `fc-manager-server`)? Renaming is also redirected, but better done together with the move.
+### Decided: rename together with the move (owner, 2026-12-06)
+- `arzakanyanprojects/footballclubmanager` → **`cortixsoft/fc-manager`**
+- `arzakanyanprojects/fcmanager-server` → **`cortixsoft/fc-manager-server`**
+- Order: transfer first, then rename in the org (Settings → Repository name); GitHub redirects both the old
+  owner and the old name. Use the new names everywhere in steps 3–6 (VPS remote, dev clones,
+  `package.json` `build.publish.repo` = `fc-manager` and `repository`, notes).
+- Local folders on the dev PC may keep their names (only the remote URL changes).
+- Never create a repo named `footballclubmanager` or `fcmanager-server` again (under either owner) — it would
+  break the redirect for older installed apps.
 
 ---
 
