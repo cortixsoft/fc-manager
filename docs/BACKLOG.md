@@ -120,7 +120,10 @@ downloads) to the new one. So nothing breaks on the day of the move.
 
 ### Decided: rename together with the move (owner, 2026-12-06)
 - `arzakanyanprojects/footballclubmanager` → **`cortixsoft/fc-manager`**
-- `arzakanyanprojects/fcmanager-server` → **`cortixsoft/fc-manager-server`**
+- `arzakanyanprojects/fcmanager-server` → **`cortixsoft/cortixsoft-server`** (changed by the owner 2026-12-06 from
+  `fc-manager-server`: the server is the company's, for all products, not only FC Manager)
+- The repo name only; on the VPS the folder `/opt/fcm-server`, the service `fcm-server` and the config paths stay as
+  they are (renaming those is a separate, optional server change).
 - Order: transfer first, then rename in the org (Settings → Repository name); GitHub redirects both the old
   owner and the old name. Use the new names everywhere in steps 3–6 (VPS remote, dev clones,
   `package.json` `build.publish.repo` = `fc-manager` and `repository`, notes).
