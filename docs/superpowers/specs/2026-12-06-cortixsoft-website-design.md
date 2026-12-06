@@ -125,6 +125,21 @@ name, phone **or** email (at least one), company / club, message (optional); for
 - Constellation: SVG/canvas, lightweight, respects `prefers-reduced-motion`, pauses off-screen, never blocks text.
 - Mobile first; every page must load fast on a phone (target Lighthouse ≥ 95 performance, 100 accessibility/SEO).
 
+### Settled after the builder check (marked *my call* = proposed by Claude, owner may change)
+- **Same pages and structure in hy and en** (FC Manager page too: clubs abroad may read English). Text is a
+  translation, not a different message. *My call.*
+- **Copy:** Claude drafts en + hy; the **owner reviews the Armenian before launch** (a launch blocker).
+- **"What we do" = 4 cards:** FC Manager + the 3 services (websites & web apps, business systems, AI
+  integrations). "Anything" means these three cover all custom work; no fourth service.
+- **Logo** sits in the nav, footer, favicon and OG image; the constellation's gold centre node stays abstract
+  (not the logo). Build with the old 160 px PNG as a stand-in, swap when the owner's file arrives. *My call.*
+- **Email from the form:** a mail API (**Resend**, free tier) rather than Zoho SMTP (Zoho's free plan may not
+  allow SMTP). The owner creates the Resend account and adds its DNS records for cortixsoft.com. **Telegram is the
+  primary alert**; email is the second channel. *My call.*
+- **Rate limit:** best-effort in memory per function instance + honeypot + minimum fill time; no extra store.
+  Add Upstash/Vercel KV only if spam actually appears. *My call.*
+- **ToolNinja** is ours: we take our own screenshots of toolninja.io for the case study.
+
 ## 7. Content & assets the owner provides
 - **Logo** (SVG preferred, else a large transparent PNG): needed before the visual polish. An older
   `branding/cortixsoft-logo-160.png` exists in the FC Manager repo; use it only as a stand-in.
