@@ -387,8 +387,8 @@ backups `cortixsoft-YYYY…`, SSH alias `cortixsoft-vps`, host name `cx-main-01`
 
 ## BL-26 · Move the product repos to the GitHub organization `cortixsoft`
 
-**Priority:** P2 · **Added:** 2026-12-06 · **Status:** planned (2026-12-06) — waiting for the owner's step 0 decision (`cortixsoft` is a user account: turn it
-into an organization or not) · **Size:** small (~half a day incl. one app release)
+**Priority:** P2 · **Added:** 2026-12-06 · **Status:** planned (2026-12-06) — step 0 decided: everything under the `cortixsoft` user account, the only login;
+ready for the owner's step 2 · **Size:** small (~half a day incl. one app release)
 
 ### What the owner wants
 The company's products live under the company: move the code from the personal account
@@ -419,7 +419,19 @@ downloads) to the new one. So nothing breaks on the day of the move.
   `electron/updater.js`, both server clones on the dev PC (`fcmanager-server`, `fcmanager-server-fix`), the
   VPS clone `/opt/fcm-server`, project notes / memory, release steps (`gh release create …`).
 
-**Step 0 — decide the owner type (owner):**
+**Step 0 — DECIDED (owner, 2026-12-06): `cortixsoft` stays a user account and becomes the only login.**
+The owner will not use `arzakanyanprojects` any more; all products live under `cortixsoft`. So: option B below,
+without the collaborator part — after the move everything (gh, git, Vercel) runs as `cortixsoft` only.
+- A transfer to a *user* account must be **accepted by `cortixsoft`** (GitHub sends an email / notification to it).
+- **Keep the `arzakanyanprojects` account — never delete or rename it, at least until BL-03.** The old address
+  only redirects while that account exists. If it were deleted, anyone could register the name, create
+  `footballclubmanager` and installed apps that still have the old address could download *their* "update".
+  Leave it dormant: no repos created there, 2FA on, password kept.
+- `questynator` / `crimsonmediamark`: earlier decided to stay — to be confirmed now that "all products" go to `cortixsoft`.
+- After the move: `gh auth switch -u cortixsoft`, then `gh auth logout -u arzakanyanprojects` on the dev PC (and the
+  new PC only gets `cortixsoft`).
+
+Options that were considered:
 - **A. Turn `cortixsoft` into an organization (recommended):** GitHub → signed in as `cortixsoft` → Settings →
   Organizations → "Turn cortixsoft into an organization", owner = `arzakanyanprojects`. Afterwards there is
   **one login** (`arzakanyanprojects`) for everything — no more switching accounts; more people can be added
@@ -432,9 +444,9 @@ downloads) to the new one. So nothing breaks on the day of the move.
 current commit of each repo; check `git status` is clean in every clone (nothing unpushed).
 
 **Step 2 — move on GitHub (owner, ~10 min, in the browser):**
-1. (If A) convert `cortixsoft` to an organization; set "Require 2FA" for members.
-2. `fcmanager-server` → Settings → Transfer → `cortixsoft`; then rename to **`cortixsoft-server`**.
-3. `footballclubmanager` → Transfer → `cortixsoft`; then rename to **`fc-manager`**.
+1. Signed in as `arzakanyanprojects`: `fcmanager-server` → Settings → Transfer → `cortixsoft`.
+2. Signed in as `cortixsoft`: accept the transfer; rename to **`cortixsoft-server`**.
+3. Same for `footballclubmanager`: transfer → accept as `cortixsoft` → rename to **`fc-manager`**.
 4. Check: both repos open at the new address; the deploy key `fcm-vps` is still there; 30 releases are there.
 
 **Step 3 — point everything to the new address (Claude, in a coding session; the VPS step needs the owner's OK):**
