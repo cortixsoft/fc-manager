@@ -268,6 +268,47 @@ Own Jenkins on our server, with ready-made jobs:
 ### Order
 BL-26 (org) → GitHub Actions build → BL-03 (own update server with per-client versions) → panel buttons.
 
+### What a freshly deployed client app must have working (added 2026-12-06, owner asked)
+**Today a fresh install is set up for Pyunik** (checked in `electron/db.js` migrations, 2026-12-06) — a new client
+would get these unless we change them:
+- contract template «Վճարովի թիմերի պայմանագիր» = Pyunik's contract (`templates/pyunik-contract.docx`) and
+  Pyunik's absence application;
+- pitches «№ 2 … № 5/1» (Pyunik's fields) in the timetable;
+- closure 15.12.2026 – 15.01.2027 (December / January half price);
+- contract numbers `26-08-` from 1130;
+- individual lesson services and prices («Ֆուտբոլ անհ. 4» 24 000 … «Դարպասապահ 16» 88 000);
+- ՀԴՄ receipt line «Ուսումնամարզական ծառայություն», codes 85.51 / 85.60 (fine for Armenian football schools,
+  but must be checked per client with their accountant);
+- club name "Football Club", empty address / phone; a set of staff roles.
+
+**Goal:** a new client starts **clean but ready to work in ~30 minutes**, with nothing of Pyunik's.
+1. **Clean defaults:** Pyunik-only data moves out of the migrations into a "Pyunik profile" (kept for Pyunik's
+   installs only); a new database gets neutral defaults: no pitches, no closures, no contract numbering until set,
+   a neutral contract + absence-application template (with placeholders), no individual services/prices.
+2. **First-run wizard on the main PC** (after the current «Գլխավոր / Երկրորդական» choice), step by step, each step
+   can be skipped and done later in Settings:
+   - Club: name, logo, address, phone, tax ID (ՀՎՀՀ), bank details (used on contracts, receipts, the parents' bot);
+   - Admin user + password (+ recovery, BL-06) — the app should not run without a login for a new client;
+   - Groups and fees: add groups (name, coach, monthly fee, competition team yes/no), discount categories;
+   - Billing: first billing month, due day, contract numbering (prefix + next number), closures;
+   - ՀԴՄ: device address / password, receipt line text and codes (or "no ՀԴՄ" → the web/no-HDM cases, BL-15);
+   - Backups: local folder + Google Drive (power-cut safety is on by default: daily backup, hourly restore points);
+   - Import students from Excel (the existing importer), or start empty;
+   - Package / licence (BL-24): which features are on; the rest shown as "not in your package".
+3. **Pre-filled from the panel:** the «Նոր հաճախորդ» installer carries what we already know (club name, licence key,
+   server address, package), so the wizard starts with those filled in.
+4. **Checklist on the dashboard** until done: "Club details ✔ · Groups ✔ · ՀԴՄ ✖ · Backups ✔ · Staff users ✖ …",
+   with links — so a half-finished setup is visible, not forgotten.
+5. **"Demo data" button** (for BL-05 demos and training): fills a few fake groups / students / payments,
+   clearly marked, removable in one click.
+6. **Tests + QA:** a brand-new database (no Pyunik data anywhere), the Pyunik upgrade path unchanged
+   (their data and templates stay exactly as they are), wizard after a power cut mid-way (resumes, no half saves).
+
+**Open questions for the owner**
+- Which steps are a must on day one (my guess: club details, admin user, groups + fees, backups), which can wait?
+- Who sets up a new client: we do it on a call / on site (setup fee, BL-24), or the client alone with the wizard?
+- Should the ՀԴՄ receipt line text / codes be the same for all football schools, or always asked per client?
+
 ### Decided (owner, 2026-12-06): no Jenkins — panel buttons + GitHub Actions
 The owner is fine without Jenkins as long as **the server panel has a place to deploy a new client**
 («Նոր հաճախորդ» wizard) and to give a chosen client a new version («Թարմացնել տարբերակը»).
