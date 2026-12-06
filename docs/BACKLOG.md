@@ -87,7 +87,8 @@ The company's products live under the company: move the code from the personal a
 ### Which repos (checked 2026-12-06)
 - `footballclubmanager` (public) — the FC Manager app; **its GitHub Releases are where installed apps get updates.**
 - `fcmanager-server` (private) — panel.cortixsoft.com + api.cortixsoft.com; the VPS pulls it with a deploy key.
-- Also in the account: `questynator`, `crimsonmediamark` — not FC Manager; move only if the owner wants.
+- **Decided (owner, 2026-12-06): move only these two.** `questynator` (WoW addon) and `crimsonmediamark`
+  (website) stay in the personal account.
 
 ### How: GitHub "Transfer ownership" (not a new copy)
 Settings → Danger zone → Transfer, to `cortixsoft`. A transfer keeps everything: history, branches, tags,
@@ -118,7 +119,6 @@ downloads) to the new one. So nothing breaks on the day of the move.
 - Branding: GitHub release pages and the updater then show CortixSoft, not a personal name.
 
 ### Open questions for the owner
-- Move `questynator` and `crimsonmediamark` too, or only the two FC Manager repos?
 - Keep the repo names (`footballclubmanager`, `fcmanager-server`) or rename now (e.g. `fc-manager`,
   `fc-manager-server`)? Renaming is also redirected, but better done together with the move.
 
