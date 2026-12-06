@@ -21,9 +21,9 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-11 | P1 | Report the database size without the WAL file | small |
 | BL-12 | P1 | CortixSoft credit inside the app | small |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
-| BL-20 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
-| BL-21 | P3 (after BL-20) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
-| BL-22 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
+| BL-26 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
+| BL-27 | P3 (after BL-26) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
+| BL-28 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
 | BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
@@ -214,7 +214,7 @@ a "download the 7-day demo" button (BL-05), news / changelog, a login link to th
 - Hosted on our VPS behind Caddy (already serves panel. / api.; HTTPS automatic) or a free static host
   (GitHub Pages / Cloudflare Pages) so a busy site never touches the client service — **Cloudflare Pages
   preferred** (free, fast in Armenia, keeps the VPS for clients; ties into BL-13).
-- Its own repo in the org: `cortixsoft/website` (BL-20).
+- Its own repo in the org: `cortixsoft/website` (BL-26).
 - Demo form → small endpoint on api.cortixsoft.com (rate-limited, spam check) → Telegram + email; no database of
   visitors, no tracking cookies at first (no cookie banner needed).
 - Check first what www.cortixsoft.com shows today (the app's About tab links to it).
@@ -226,7 +226,7 @@ a "download the 7-day demo" button (BL-05), news / changelog, a login link to th
 
 ---
 
-## BL-22 · Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds)
+## BL-28 · Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds)
 
 **Priority:** P3 · **Added:** 2026-12-06 · **Status:** idea — decided: panel + GitHub Actions, no Jenkins (owner, 2026-12-06) · **Size:** medium (~1–2 weeks, needs BL-03)
 
@@ -255,7 +255,7 @@ Own Jenkins on our server, with ready-made jobs:
 - **Upkeep:** one more server program to update, back up and watch.
 
 ### Recommended instead (same buttons, less to run)
-- **Builds:** GitHub Actions in the `cortixsoft` org (BL-20) — real Windows runners, tests + installer on every
+- **Builds:** GitHub Actions in the `cortixsoft` org (BL-26) — real Windows runners, tests + installer on every
   version tag; free for public repos, ~2 000 free minutes/month for private ones.
 - **Deploy buttons in our panel** (BL-07), not in a separate tool: «Նոր հաճախորդ» (new client wizard) and
   «Թարմացնել տարբերակը» (choose version → choose clients → confirm with 2FA). The panel already has login + 2FA,
@@ -266,7 +266,7 @@ Own Jenkins on our server, with ready-made jobs:
   VPN (no public login page), with a Windows build agent (a Windows VM or the dev PC).
 
 ### Order
-BL-20 (org) → GitHub Actions build → BL-03 (own update server with per-client versions) → panel buttons.
+BL-26 (org) → GitHub Actions build → BL-03 (own update server with per-client versions) → panel buttons.
 
 ### Decided (owner, 2026-12-06): no Jenkins — panel buttons + GitHub Actions
 The owner is fine without Jenkins as long as **the server panel has a place to deploy a new client**
@@ -275,13 +275,13 @@ Builds run on GitHub Actions; per-client versions come from BL-03.
 
 ---
 
-## BL-21 · Rename the server side from "fcm" to "cortixsoft"
+## BL-27 · Rename the server side from "fcm" to "cortixsoft"
 
-**Priority:** P3 (after BL-20) · **Added:** 2026-12-06 · **Status:** idea (owner wants it) · **Size:** small–medium (~1 day + a planned deploy window of ~30 min)
+**Priority:** P3 (after BL-26) · **Added:** 2026-12-06 · **Status:** idea (owner wants it) · **Size:** small–medium (~1 day + a planned deploy window of ~30 min)
 
 ### What the owner wants
 The server is the company's server for all products, so its names should say **cortixsoft**, not `fcm`
-(FC Manager) — the same idea as the repo rename to `cortixsoft-server` in BL-20.
+(FC Manager) — the same idea as the repo rename to `cortixsoft-server` in BL-26.
 
 ### What carries the `fcm` name today (checked in the server repo, 2026-12-06)
 - **On the VPS:** folder `/opt/fcm-server`, service `fcm-server` (systemd), config `/etc/fcm-server/env`,
@@ -317,7 +317,7 @@ backups `cortixsoft-YYYY…`, SSH alias `cortixsoft-vps`, host name `cx-main-01`
 
 ---
 
-## BL-20 · Move the product repos to the GitHub organization `cortixsoft`
+## BL-26 · Move the product repos to the GitHub organization `cortixsoft`
 
 **Priority:** P2 · **Added:** 2026-12-06 · **Status:** idea (org created by the owner: https://github.com/cortixsoft) · **Size:** small (~half a day incl. one app release)
 
@@ -364,7 +364,7 @@ downloads) to the new one. So nothing breaks on the day of the move.
 - `arzakanyanprojects/fcmanager-server` → **`cortixsoft/cortixsoft-server`** (changed by the owner 2026-12-06 from
   `fc-manager-server`: the server is the company's, for all products, not only FC Manager)
 - The repo name only; on the VPS the folder `/opt/fcm-server`, the service `fcm-server` and the config paths stay as
-  they are — renaming those is **BL-21** (owner wants it too, done after this move).
+  they are — renaming those is **BL-27** (owner wants it too, done after this move).
 - Order: transfer first, then rename in the org (Settings → Repository name); GitHub redirects both the old
   owner and the old name. Use the new names everywhere in steps 3–6 (VPS remote, dev clones,
   `package.json` `build.publish.repo` = `fc-manager` and `repository`, notes).
