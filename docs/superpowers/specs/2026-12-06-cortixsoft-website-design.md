@@ -1,6 +1,6 @@
 # cortixsoft.com — company website (BL-23) · design
 
-**Date:** 2026-12-06 · **Owner:** Ashot · **Status:** draft for owner approval
+**Date:** 2026-12-06 · **Owner:** Ashot · **Status:** approved by the owner 2026-12-06
 **Moves to:** the new website repo under github.com/cortixsoft once it exists.
 
 ## 1. Intent — why
