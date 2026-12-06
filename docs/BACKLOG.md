@@ -345,7 +345,7 @@ Builds run on GitHub Actions; per-client versions come from BL-03.
 
 ## BL-27 · Rename the server side from "fcm" to "cortixsoft"
 
-**Priority:** P3 (after BL-26) · **Added:** 2026-12-06 · **Status:** idea (owner wants it) · **Size:** small–medium (~1 day + a planned deploy window of ~30 min)
+**Priority:** P3 (after BL-26) · **Added:** 2026-12-06 · **Status:** code ready 2026-12-06 — branch `bl-27-rename` in the server repo (478 tests, two Opus reviews, all findings fixed; scripts `deploy/rename-to-cortixsoft.sh` / `rollback-from-cortixsoft.sh`, procedure in deploy/README.md «The rename window»). Next: merge into step1/main + normal deploy (code reads both names), then the window on a quiet night. Data dirs (`/var/lib/fcm-server`, `/var/backups/fcm-server`, user `fcm`) keep their names for now · **Size:** small–medium (~1 day + a planned deploy window of ~30 min)
 
 ### What the owner wants
 The server is the company's server for all products, so its names should say **cortixsoft**, not `fcm`
