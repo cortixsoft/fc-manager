@@ -23,6 +23,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
 | BL-21 | P3 (after BL-20) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
+| BL-22 | P3 | Release / deployment pipeline: new client setup + new version for a chosen client (Jenkins idea) | medium |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -74,6 +75,53 @@ QA (2026-12-05) on a copy of the real data: a student with `group_id` NULL does 
 Ideas left from BL-18: club announcements (closures, schedule changes) to all linked parents or one group;
 the child's timetable and this month's attendance; overdue reminders by Telegram besides the 16th one.
 (See also BL-19.)
+
+---
+
+## BL-22 · Release / deployment pipeline: new client setup + new version for a chosen client (Jenkins idea)
+
+**Priority:** P3 · **Added:** 2026-12-06 · **Status:** idea — tool to be decided by the owner · **Size:** medium (~1–2 weeks, needs BL-03)
+
+### What the owner wants
+Own Jenkins on our server, with ready-made jobs:
+1. **New client deployment** — set up everything for a new client in one go.
+2. **New version deployment for a selected client** — give one chosen client a new app version (not everybody).
+
+### What these jobs would actually do (FC Manager is a Windows app on the client's PCs)
+- **New client:** create the client in the panel (BL-07), its licence / package (BL-08), switch on encrypted
+  copies (BL-01) if agreed, make a **client-ready installer** (club name, server address, licence key pre-filled),
+  link for download, Telegram alert "new client created". Optional: the parents' bot token field ready (BL-18).
+- **New version for a client:** build + test the app once, then choose **which clients get it** (test client
+  first, then Pyunik, then everyone). Today this is impossible: every installed app takes the "latest" GitHub
+  release. It needs **our own update server with a version per client — BL-03**; the job / panel then just sets
+  "client X → version Y" and that client's apps update themselves.
+- Server deployment (`deploy.sh`: tests, panel build, backup, restart, health check) is already one command.
+
+### Jenkins on the production VPS: not recommended
+- **Size:** Jenkins (Java) needs ~1–2 GB RAM and disk for builds; the VPS has 4 GB / 40 GB and runs the live
+  panel, API, encrypted client copies and backups → slow downs / out-of-memory risk for the real service.
+- **Security:** Jenkins is a big target (many plugins, frequent security fixes) and would sit on the same machine
+  as all clients' encrypted copies and the master key id; build jobs run code from the repo next to them.
+- **Windows build:** the app installer is a Windows build (electron-builder NSIS); a Linux Jenkins needs Wine
+  tricks or a separate Windows build machine anyway.
+- **Upkeep:** one more server program to update, back up and watch.
+
+### Recommended instead (same buttons, less to run)
+- **Builds:** GitHub Actions in the `cortixsoft` org (BL-20) — real Windows runners, tests + installer on every
+  version tag; free for public repos, ~2 000 free minutes/month for private ones.
+- **Deploy buttons in our panel** (BL-07), not in a separate tool: «Նոր հաճախորդ» (new client wizard) and
+  «Թարմացնել տարբերակը» (choose version → choose clients → confirm with 2FA). The panel already has login + 2FA,
+  the client list and Telegram alerts; the same buttons can also go into the Telegram maintenance bot (BL-14).
+- **Per-client versions:** BL-03 update server: channels (test / stable) + "pin client X to version Y",
+  rollback = pin back to the previous version.
+- If the owner still wants Jenkins: a **separate small VPS** (~€4–8/month), reachable only through the SSH tunnel /
+  VPN (no public login page), with a Windows build agent (a Windows VM or the dev PC).
+
+### Order
+BL-20 (org) → GitHub Actions build → BL-03 (own update server with per-client versions) → panel buttons.
+
+### Open question for the owner
+- Panel buttons + GitHub Actions (recommended), or Jenkins on a separate small VPS?
 
 ---
 
