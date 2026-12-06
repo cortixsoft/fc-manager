@@ -23,7 +23,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
 | BL-21 | P3 (after BL-20) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
-| BL-22 | P3 | Release / deployment pipeline: new client setup + new version for a chosen client (Jenkins idea) | medium |
+| BL-22 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -78,9 +78,9 @@ the child's timetable and this month's attendance; overdue reminders by Telegram
 
 ---
 
-## BL-22 · Release / deployment pipeline: new client setup + new version for a chosen client (Jenkins idea)
+## BL-22 · Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds)
 
-**Priority:** P3 · **Added:** 2026-12-06 · **Status:** idea — tool to be decided by the owner · **Size:** medium (~1–2 weeks, needs BL-03)
+**Priority:** P3 · **Added:** 2026-12-06 · **Status:** idea — decided: panel + GitHub Actions, no Jenkins (owner, 2026-12-06) · **Size:** medium (~1–2 weeks, needs BL-03)
 
 ### What the owner wants
 Own Jenkins on our server, with ready-made jobs:
@@ -120,8 +120,10 @@ Own Jenkins on our server, with ready-made jobs:
 ### Order
 BL-20 (org) → GitHub Actions build → BL-03 (own update server with per-client versions) → panel buttons.
 
-### Open question for the owner
-- Panel buttons + GitHub Actions (recommended), or Jenkins on a separate small VPS?
+### Decided (owner, 2026-12-06): no Jenkins — panel buttons + GitHub Actions
+The owner is fine without Jenkins as long as **the server panel has a place to deploy a new client**
+(«Նոր հաճախորդ» wizard) and to give a chosen client a new version («Թարմացնել տարբերակը»).
+Builds run on GitHub Actions; per-client versions come from BL-03.
 
 ---
 
