@@ -141,9 +141,10 @@ name, phone **or** email (at least one), company / club, message (optional); for
 - **ToolNinja** is ours: we take our own screenshots of toolninja.io for the case study.
 
 ## 7. Content & assets the owner provides
-- **Logo** (SVG preferred, else a large transparent PNG): needed before the visual polish. An older
+- **Logo:** received 2026-12-06 (`docs/website/logo-source.png`, 1024 px PNG: white mark on a red circle). Recolour to the palette (owner picks the variant); redraw it as a clean SVG for the site. An older
   `branding/cortixsoft-logo-160.png` exists in the FC Manager repo; use it only as a stand-in.
 - Pyunik's yes/no (name + logo + optionally a quote).
+- **Legal entity:** the business is an **ԱՁ** (sole proprietor). Privacy/Terms name the ԱՁ; the owner gives its ՀՎՀՀ and address.
 - Real AI-integration examples we can name (the mockups use placeholders: assistants on company data,
   reading documents/invoices, customer chat bots, automating office routine).
 - A Telegram chat for alerts (bot token + chat id) and the info@ mailbox SMTP credentials for the function
