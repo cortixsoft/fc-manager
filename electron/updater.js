@@ -1,5 +1,6 @@
-// Automatic updates from the GitHub Releases of arzakanyanprojects/footballclubmanager
-// (set in package.json → build.publish). Updates are mandatory, but don't interrupt the work: a new
+// Automatic updates from the GitHub Releases of cortixsoft/fc-manager
+// (set in package.json → build.publish). Older installs still have arzakanyanprojects/footballclubmanager
+// baked in and reach the new repo through GitHub's redirect — never create a repo with the old name again. Updates are mandatory, but don't interrupt the work: a new
 // version downloads in the background, then the app warns that it restarts in 3 minutes (status.installAt)
 // so the user can finish and save what they are doing — or press «Update now». At 0 it installs by itself.
 const { app } = require('electron');
