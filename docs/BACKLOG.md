@@ -31,6 +31,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
 | BL-26 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
+| BL-28 | P2 (ready before the 2nd client) | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-04 | P3 | A separate codebase per client (tenant) on our server | medium |
 | BL-05 | P3 | Demo version (7 days) | small–medium |
 | BL-09 | P3 | VPS as a stand-in main PC (failover) | large |
@@ -40,7 +41,6 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-22 | P3 | More in the parents' bot: announcements, attendance, timetable, Telegram reminders for overdue | medium |
 | BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
 | BL-27 | P3 (after BL-26) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
-| BL-28 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
@@ -228,7 +228,7 @@ a "download the 7-day demo" button (BL-05), news / changelog, a login link to th
 
 ## BL-28 · Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds)
 
-**Priority:** P3 · **Added:** 2026-12-06 · **Status:** idea — decided: panel + GitHub Actions, no Jenkins (owner, 2026-12-06) · **Size:** medium (~1–2 weeks, needs BL-03)
+**Priority:** P2 — must be ready before the second client (owner, 2026-12-06) · **Added:** 2026-12-06 · **Status:** idea — decided: panel + GitHub Actions, no Jenkins (owner, 2026-12-06) · **Size:** medium (~1–2 weeks, needs BL-03)
 
 ### What the owner wants
 Own Jenkins on our server, with ready-made jobs:
