@@ -21,6 +21,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-11 | P1 | Report the database size without the WAL file | small |
 | BL-12 | P1 | CortixSoft credit inside the app | small |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
+| BL-20 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -72,6 +73,54 @@ QA (2026-12-05) on a copy of the real data: a student with `group_id` NULL does 
 Ideas left from BL-18: club announcements (closures, schedule changes) to all linked parents or one group;
 the child's timetable and this month's attendance; overdue reminders by Telegram besides the 16th one.
 (See also BL-19.)
+
+---
+
+## BL-20 · Move the product repos to the GitHub organization `cortixsoft`
+
+**Priority:** P2 · **Added:** 2026-12-06 · **Status:** idea (org created by the owner: https://github.com/cortixsoft) · **Size:** small (~half a day incl. one app release)
+
+### What the owner wants
+The company's products live under the company: move the code from the personal account
+`arzakanyanprojects` to the organization `cortixsoft`.
+
+### Which repos (checked 2026-12-06)
+- `footballclubmanager` (public) — the FC Manager app; **its GitHub Releases are where installed apps get updates.**
+- `fcmanager-server` (private) — panel.cortixsoft.com + api.cortixsoft.com; the VPS pulls it with a deploy key.
+- Also in the account: `questynator`, `crimsonmediamark` — not FC Manager; move only if the owner wants.
+
+### How: GitHub "Transfer ownership" (not a new copy)
+Settings → Danger zone → Transfer, to `cortixsoft`. A transfer keeps everything: history, branches, tags,
+releases, PRs, issues, deploy keys, and **GitHub redirects the old address** (web, git, API, release
+downloads) to the new one. So nothing breaks on the day of the move.
+- Can be done only by the owner (owner of both the account and the org); Claude does not do the transfer.
+- **Never create a new repo with the old name under `arzakanyanprojects`** — that would end the redirect and the
+  installed apps would stop finding updates.
+
+### Steps
+1. **Before:** org settings — owner 2FA required, base permission "read" (or none), only the owner as admin.
+   Note the repo settings that do not always move: Actions secrets, branch protection, GitHub Apps
+   (e.g. Claude) → re-add them for the org.
+2. **Transfer** `fcmanager-server` first (private, smaller risk), then `footballclubmanager`.
+3. **Server:** on the VPS `git remote set-url origin git@github.com:cortixsoft/fcmanager-server.git` in
+   /opt/fcm-server, then a test `deploy.sh` run (the deploy key moves with the repo).
+4. **Dev PC:** `git remote set-url origin https://github.com/cortixsoft/<repo>.git` in each clone (worktrees
+   share it); `gh auth refresh` with org access if needed.
+5. **App:** `package.json` → `build.publish.owner` and `repository` = `cortixsoft`; the next normal app release
+   (no separate release needed) is published to the new place. Older installed versions keep updating
+   through the redirect; after that release they all point at the new place.
+6. Update notes that name the old address (CLAUDE.md, server docs, the release steps in the project notes).
+7. **Check:** an installed app on a test PC finds the next update; `deploy.sh` works; old links open.
+
+### Ties in with
+- BL-03 (own update server, then a private repo): once updates come from our server, the app repo in the org can
+  be made private. Until then it must stay public (the installed apps download from it).
+- Branding: GitHub release pages and the updater then show CortixSoft, not a personal name.
+
+### Open questions for the owner
+- Move `questynator` and `crimsonmediamark` too, or only the two FC Manager repos?
+- Keep the repo names (`footballclubmanager`, `fcmanager-server`) or rename now (e.g. `fc-manager`,
+  `fc-manager-server`)? Renaming is also redirected, but better done together with the move.
 
 ---
 
