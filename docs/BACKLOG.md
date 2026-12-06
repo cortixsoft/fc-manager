@@ -388,7 +388,9 @@ backups `cortixsoft-YYYY…`, SSH alias `cortixsoft-vps`, host name `cx-main-01`
 ## BL-26 · Move the product repos to the GitHub organization `cortixsoft`
 
 **Priority:** P2 · **Added:** 2026-12-06 · **Status:** planned (2026-12-06) — step 0 decided: everything under the `cortixsoft` user account, the only login;
-ready for the owner's step 2 · **Size:** small (~half a day incl. one app release)
+step 1 done 2026-12-06 (all clones clean and pushed; app main = eaa0c43, server main = d5fe863, 48 releases);
+app-code change ready on branch `bl-26-repo-move` (517 tests pass, merge only after the move, with the next
+release); waiting for the owner's step 2 · **Size:** small (~half a day incl. one app release)
 
 ### What the owner wants
 The company's products live under the company: move the code from the personal account
