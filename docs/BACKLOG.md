@@ -20,28 +20,28 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-01 | P1 | VPS: encrypted client backups, tied to licences | large |
 | BL-11 | P1 | Report the database size without the WAL file | small |
 | BL-12 | P1 | CortixSoft credit inside the app | small |
-| BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
-| BL-26 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
-| BL-27 | P3 (after BL-26) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
-| BL-28 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
-| BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
-| BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
-| BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
+| BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
+| BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
+| BL-21 | P2 | Student without a group missing from the Students list | small |
+| BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
+| BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
+| BL-26 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
 | BL-04 | P3 | A separate codebase per client (tenant) on our server | medium |
 | BL-05 | P3 | Demo version (7 days) | small–medium |
 | BL-09 | P3 | VPS as a stand-in main PC (failover) | large |
 | BL-10 | P3 | Remote access for client staff (VPN) | medium |
 | BL-13 | P3 | Put Cloudflare (free plan) in front of *.cortixsoft.com | small |
 | BL-14 | P3 | Server control from the CortixSoft Telegram bot (maintenance buttons) | medium |
-| BL-02 | Done | Background reporting of logs and app errors to our server | medium |
-| BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
-| BL-21 | P2 | Student without a group missing from the Students list | small |
 | BL-22 | P3 | More in the parents' bot: announcements, attendance, timetable, Telegram reminders for overdue | medium |
+| BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
+| BL-27 | P3 (after BL-26) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
+| BL-28 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
+| BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
 
