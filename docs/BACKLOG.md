@@ -22,6 +22,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-12 | P1 | CortixSoft credit inside the app | small |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
+| BL-21 | P3 (after BL-20) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -76,6 +77,48 @@ the child's timetable and this month's attendance; overdue reminders by Telegram
 
 ---
 
+## BL-21 · Rename the server side from "fcm" to "cortixsoft"
+
+**Priority:** P3 (after BL-20) · **Added:** 2026-12-06 · **Status:** idea (owner wants it) · **Size:** small–medium (~1 day + a planned deploy window of ~30 min)
+
+### What the owner wants
+The server is the company's server for all products, so its names should say **cortixsoft**, not `fcm`
+(FC Manager) — the same idea as the repo rename to `cortixsoft-server` in BL-20.
+
+### What carries the `fcm` name today (checked in the server repo, 2026-12-06)
+- **On the VPS:** folder `/opt/fcm-server`, service `fcm-server` (systemd), config `/etc/fcm-server/env`,
+  maintenance helper `fcm-maint` (.sh / .service / .path), fail2ban jail `fcm-admin`, backup / restore /
+  pre-deploy / verify scripts and files (`fcm-backup`, `fcm-restore`, `fcm-predeploy`, `fcm-verify`, backups
+  named `fcm-YYYY…`), deploy key `~/.ssh/fcm_deploy`.
+- **Settings names:** `FCM_DB`, `FCM_BACKUP…`, `FCM_MASTER_KID`, `FCM_BOT`, `FCM_COPIES` … in the env file and the code.
+- **In the panel:** login cookie `fcm_session`.
+- **On the dev PC:** SSH alias `fcm-vps`, key `fcm_vps_ed25519`; VPS host name `fcm-main-01`.
+
+### New names (proposal)
+`fcm-server` → `cortixsoft-server` (folder `/opt/cortixsoft-server`, service, `/etc/cortixsoft-server/env`),
+`fcm-maint` → `cortixsoft-maint`, jail `cortixsoft-admin`, settings `FCM_*` → `CX_*`, cookie `cx_session`,
+backups `cortixsoft-YYYY…`, SSH alias `cortixsoft-vps`, host name `cx-main-01`.
+
+### How (safe order)
+1. **Code first** (server repo): read the new names, and still accept the old ones for one release
+   (`CX_DB` or else `FCM_DB`; restore / clean-up handle both `fcm-*` and `cortixsoft-*` backup files) → tests.
+2. **Fresh backup** of the server database and the env file; note the master key id (`FCM_MASTER_KID`) —
+   **the encryption keys and the key id themselves never change**, only the names around them (else the
+   encrypted copies could not be opened).
+3. **Planned window** (night, few clients online; the app queues its reports and retries, so nothing is lost):
+   stop service → move folder and config → install the new units (service, maint, fail2ban) → start →
+   health check (panel login, api.cortixsoft.com/v1, Telegram bot, a test encrypted copy) → remove the old units.
+4. **Rollback** written beforehand: the old units and folder are kept (disabled) until everything is checked.
+5. After a week: drop the old names from the code; update the runbooks, the project notes and the SSH alias
+   on the dev PC (and the new PC).
+
+### Notes
+- The panel cookie rename logs everyone out once (owner logs in again with password + 2FA).
+- Nothing changes for the clients' apps: they only talk to `https://api.cortixsoft.com`, which stays.
+- Ask the owner before the window (it is a server change that could cut access).
+
+---
+
 ## BL-20 · Move the product repos to the GitHub organization `cortixsoft`
 
 **Priority:** P2 · **Added:** 2026-12-06 · **Status:** idea (org created by the owner: https://github.com/cortixsoft) · **Size:** small (~half a day incl. one app release)
@@ -123,7 +166,7 @@ downloads) to the new one. So nothing breaks on the day of the move.
 - `arzakanyanprojects/fcmanager-server` → **`cortixsoft/cortixsoft-server`** (changed by the owner 2026-12-06 from
   `fc-manager-server`: the server is the company's, for all products, not only FC Manager)
 - The repo name only; on the VPS the folder `/opt/fcm-server`, the service `fcm-server` and the config paths stay as
-  they are (renaming those is a separate, optional server change).
+  they are — renaming those is **BL-21** (owner wants it too, done after this move).
 - Order: transfer first, then rename in the org (Settings → Repository name); GitHub redirects both the old
   owner and the old name. Use the new names everywhere in steps 3–6 (VPS remote, dev clones,
   `package.json` `build.publish.repo` = `fc-manager` and `repository`, notes).
