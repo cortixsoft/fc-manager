@@ -26,6 +26,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-22 | P3 | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-23 | P2 | cortixsoft.com — a sales-ready company website | medium |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
+| BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -77,6 +78,48 @@ QA (2026-12-05) on a copy of the real data: a student with `group_id` NULL does 
 Ideas left from BL-18: club announcements (closures, schedule changes) to all linked parents or one group;
 the child's timetable and this month's attendance; overdue reminders by Telegram besides the 16th one.
 (See also BL-19.)
+
+---
+
+## BL-25 · Mobile app (coaches first; parents / owner later)
+
+**Priority:** P3 · **Added:** 2026-12-06 · **Status:** idea · **Size:** phone web app (PWA) medium (~3–4 weeks, after BL-15 A) · store apps (Android + iPhone) large (~2–3 months)
+
+### Who would use it, and for what (ideas)
+1. **Coaches (strongest reason):** take **attendance on the field** from the phone (today it is done on the PC),
+   see the group list with photos, the timetable, a student's parent phone (call / write), mark injury / notes.
+2. **Club owner / director:** today's numbers on the phone — payments today, debts, attendance, new students,
+   alerts (like the dashboard), approve things.
+3. **Front desk:** look up a student, take a payment (without ՀԴՄ — fiscal receipts stay on the main PC).
+4. **Parents:** debts, last payment, timetable, attendance, announcements — **already covered by the Telegram bot
+   (BL-18/19)**; a parents' app only if clubs ask for it (parents rarely install one more app).
+
+### How it can work with our architecture (main PC = source of truth)
+- The phone talks to the **club's main PC**, like a secondary PC does today (same `/rpc` calls, same users,
+  roles and permissions — a coach sees only coach things).
+- **In the club (Wi-Fi):** reaches the main PC directly. **Outside (on the field, at home):** through the VPN
+  (BL-10) or later a relay on our server — the data still lives on the main PC.
+- **Offline on the field:** attendance is saved on the phone and sent when the connection is back; the existing
+  request ids (`rid`) stop double saves. Conflicts (two coaches mark the same student) → the latest wins and both
+  are in Մատյան.
+
+### Ways to build it
+- **A. Phone web app (PWA) — recommended first:** the browser version from BL-15 part A, made for small screens,
+  "Add to home screen" → icon like an app, no app stores, one code for Android and iPhone. Medium.
+- **B. Store app (React Native / Expo, or Capacitor around the web screens):** real app in Google Play / App Store,
+  push notifications, camera (student photos), better offline. Large; Apple developer account $99/year,
+  Google $25 once; store reviews for every update.
+- Start with A for coaches; move to B only if clubs need push notifications / store presence.
+
+### Notes
+- Security: phone login with the club user + PIN / fingerprint; a lost phone → staff sign it out from the app.
+- Phones on a club's Wi-Fi need the firewall rule (already checked in Settings) and browser access (BL-15).
+- Licence: the mobile app can be a Pro / Academy feature (BL-24).
+- Languages hy + en; tests on cheap Android phones too (most coaches).
+
+### Open questions for the owner
+- Who first: coaches (attendance on the field), the owner (numbers), or parents?
+- Is a phone web app (no store) fine to start, or must it be in Google Play / App Store?
 
 ---
 
