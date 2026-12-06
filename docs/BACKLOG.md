@@ -1220,7 +1220,12 @@ There is no log file and no `uncaughtException` / `unhandledRejection` handler.
 
 ## BL-01 · VPS: encrypted client backups, tied to licences
 
-**Priority:** P1 · **Added:** 2026-12-01 · **Status:** IN PROGRESS — designed (server repo `docs/spec-copies.md`); server tasks C1–C5 done, C6–C9 and app K1–K4 to do; licences (the second half of this item) not started · **Size:** large (licence + crypto + server)
+**Priority:** P1 · **Added:** 2026-12-01 · **Status:** half done (checked 2026-12-06). **Part 1 encrypted copies: BUILT and RELEASED** — server C1–C9
+deployed 2026-12-04 (upload, storage, thinning, alerts, panel section, one-click restore test, Caddy route,
+master key id set); app K1–K3 in FC Manager **1.11.0** (encryption, uploader, wiring, real master key pinned),
+K4 QA 46 PASS + Opus review. **Switched off per client** until turned on in the panel: next = a test client,
+then Pyunik only after the agreement is signed. Open minor: Diagnostics text does not mention copies.
+**Part 2 licences: not started** (→ BL-08 / BL-24) · **Size:** large (licence + crypto + server)
 
 ### What we want
 1. Each client's app sends its database to our VPS (public IP), **encrypted on the client PC before
