@@ -132,7 +132,7 @@ name, phone **or** email (at least one), company / club, message (optional); for
 - **"What we do" = 4 cards:** FC Manager + the 3 services (websites & web apps, business systems, AI
   integrations). "Anything" means these three cover all custom work; no fourth service.
 - **Logo** sits in the nav, footer, favicon and OG image; the constellation's gold centre node stays abstract
-  (not the logo). Build with the old 160 px PNG as a stand-in, swap when the owner's file arrives. *My call.*
+  (not the logo). *My call.*
 - **Email from the form:** a mail API (**Resend**, free tier) rather than Zoho SMTP (Zoho's free plan may not
   allow SMTP). The owner creates the Resend account and adds its DNS records for cortixsoft.com. **Telegram is the
   primary alert**; email is the second channel. *My call.*
@@ -141,8 +141,10 @@ name, phone **or** email (at least one), company / club, message (optional); for
 - **ToolNinja** is ours: we take our own screenshots of toolninja.io for the case study.
 
 ## 7. Content & assets the owner provides
-- **Logo:** received 2026-12-06 (`docs/website/logo-source.png`, 1024 px PNG: white mark on a red circle). Recolour to the palette (owner picks the variant); redraw it as a clean SVG for the site. An older
-  `branding/cortixsoft-logo-160.png` exists in the FC Manager repo; use it only as a stand-in.
+- **Logo:** received 2026-12-06 (`docs/website/logo-source.png`, 1024 px PNG: white mark on a red circle). **Owner picked "B · Glowing mark":** the mark alone (no circle), a teal→gold gradient
+  (`#5fd6c8` → `#9fe0c0` → `#e9c46a`, from bottom-left to top-right) with a soft teal glow; the two round ends
+  read as stars joined by a line. Redraw it as a clean SVG for the site (nav, footer, favicon, OG image). On light
+  backgrounds (documents) it is faint: use a darker gradient or a solid deep-blue version there.
 - Pyunik's yes/no (name + logo + optionally a quote).
 - **Legal entity:** the business is an **ԱՁ** (sole proprietor). Privacy/Terms name the ԱՁ; the owner gives its ՀՎՀՀ and address.
 - Real AI-integration examples we can name (the mockups use placeholders: assistants on company data,
