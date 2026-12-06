@@ -427,7 +427,8 @@ without the collaborator part — after the move everything (gh, git, Vercel) ru
   only redirects while that account exists. If it were deleted, anyone could register the name, create
   `footballclubmanager` and installed apps that still have the old address could download *their* "update".
   Leave it dormant: no repos created there, 2FA on, password kept.
-- `questynator` / `crimsonmediamark`: earlier decided to stay — to be confirmed now that "all products" go to `cortixsoft`.
+- `questynator` / `crimsonmediamark`: **confirmed (owner, 2026-12-06) — they stay**; only the two FC Manager repos move.
+  (They are why `arzakanyanprojects` keeps a couple of repos; it is still not used for FC Manager.)
 - After the move: `gh auth switch -u cortixsoft`, then `gh auth logout -u arzakanyanprojects` on the dev PC (and the
   new PC only gets `cortixsoft`).
 
