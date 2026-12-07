@@ -57,7 +57,7 @@ export default function Reports({ session, api, club, version, onLogout, onRefre
   const account = meta?.account || {};
   const perms = new Set(account.perms || []);
   const can = (p) => !!account.is_admin || perms.has(p);
-  const auth = { required: true, user: { ...meta?.user, perms: [...perms], is_admin: !!account.is_admin }, can, canAny: (...l) => l.some(can), groups: account.groups ?? null };
+  const auth = { required: true, user: { ...meta?.user, perms: [...perms], is_admin: !!account.is_admin }, can, canAny: (...l) => l.some(can), groups: account.is_admin ? null : account.groups ?? null };
   const clubName = meta?.clubName || club?.name || '';
   const person = meta?.user?.fullName || meta?.user?.username || session.username || '';
 
@@ -76,7 +76,7 @@ export default function Reports({ session, api, club, version, onLogout, onRefre
   }
 
   return (
-    <ClubCtx.Provider value={{ currency: 'AMD', club_name: clubName }}>
+    <ClubCtx.Provider value={{ currency: meta?.currency || 'AMD', club_name: clubName }}>
       <AuthCtx.Provider value={auth}>
         <DataVersion.Provider value={version}>
           <div className="wb-shell">

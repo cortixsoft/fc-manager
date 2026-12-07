@@ -64,7 +64,8 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
   const startIdle = () => { lastActive = now(); lastServer = now(); warned = false; arm(); };
 
   // Forget everything; `reason`: 'logout' | 'idle' | 'session'.
-  async function end(reason, { callServer = true } = {}) {
+  // The server call is fired, not awaited: the screen must leave at once, the cookie dies by idle anyway.
+  async function end(reason, { callServer = true, code } = {}) {
     gen += 1;
     t.clearTimeout(timer);
     const was = signedIn;
@@ -72,8 +73,8 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
     expired = false;
     signedIn = false; privateKey = null; ownPub = null; webRpc = null; madeAt = null; warned = false;
     if (adapter) { try { adapter.close(); } catch { /* already closed */ } adapter = null; }
-    if (was && callServer) { try { await api.logout(); } catch { /* the cookie dies by idle anyway */ } }
-    onState('loggedOut', { reason });
+    if (was && callServer) { try { Promise.resolve(api.logout()).catch(() => {}); } catch { /* ignored */ } }
+    onState('loggedOut', { reason, code });
   }
 
   // Every call of a signed-in user: a 401 SESSION means the server forgot us (unless we already ended ourselves).
@@ -175,7 +176,14 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
     startIdle();
     const unlockKey = p.unlockKey;
     dropPending(); // authKey wiped; unlockKey (non-extractable) is used once below and then unreachable
-    return authed(() => afterTotp(unlockKey, g));
+    try {
+      return await authed(() => afterTotp(unlockKey, g));
+    } catch (e) {
+      // Signed in at the server but the data could not be opened: end it all; the page shows the error on the login form.
+      const err = toErr(e);
+      if (g === gen && err.code !== 'SESSION') await end('failed', { code: err.code });
+      throw err;
+    }
   }
 
   async function afterTotp(unlockKey, g) {
@@ -189,8 +197,7 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
     try {
       priv = await crypto.unlockPrivate(b64u.decode(key.lockedPriv), unlockKey);
     } catch {
-      await end('logout');
-      throw fail('LOGIN_FAILED'); // same words as a wrong password
+      throw fail('LOGIN_FAILED'); // same words as a wrong password; runCode ends the session
     }
     guard(g);
     privateKey = priv;

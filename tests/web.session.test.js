@@ -383,3 +383,19 @@ test('acceptInvite: BAD_REQUEST and unknown codes -> UNEXPECTED; INVITE_INVALID 
   mode = 'invalid';
   await assert.rejects(session.acceptInvite(args), { code: 'INVITE_INVALID' });
 });
+
+test('a failure after the code step (tampered extract) ends the session itself: EXTRACT_BAD, loggedOut "failed", nothing kept', async () => {
+  const u = users.get('anna');
+  await giveExtract(444);
+  const saved = u.extract;
+  const bad = new Uint8Array(saved.bytes);
+  bad[Math.floor(bad.length / 2)] ^= 1;
+  u.extract = { ...saved, bytes: bad };
+  try {
+    const { session, events } = setup();
+    await session.login({ username: 'anna', password: 'another long password' });
+    await assert.rejects(session.code(GOOD_CODE), { code: 'EXTRACT_BAD' });
+    assert.deepEqual(events, [['loggedOut', 'failed']]);
+    assert.throws(() => session.rpc('groups.list', {}), { code: 'NOT_READY' });
+  } finally { u.extract = saved; }
+});

@@ -11,12 +11,14 @@ export default function ChangePassword({ session, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [sawNetwork, setSawNetwork] = useState(false); // a dropped answer may hide a change that did go through
 
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
     if ([...pw].length < 12) return setError(t('web.page.passwordShort'));
     if (pw !== pw2) return setError(t('web.page.passwordMismatch'));
+    if (pw === oldPw) return setError(t('web.page.passwordSame'));
     setBusy(true);
     setError('');
     try {
@@ -27,7 +29,9 @@ export default function ChangePassword({ session, onClose }) {
       setDone(true);
     } catch (err) {
       // A wrong old password: the session says PASSWORD, the server LOGIN_FAILED.
-      setError(t(err.code === 'LOGIN_FAILED' ? 'web.page.oldWrong' : errorKey(err)));
+      if (err.code === 'NETWORK') setSawNetwork(true);
+      const wrongOld = err.code === 'LOGIN_FAILED' || err.code === 'PASSWORD';
+      setError(t(wrongOld ? (sawNetwork ? 'web.page.oldWrongMaybeDone' : 'web.page.oldWrong') : errorKey(err)));
     } finally { setBusy(false); }
   }
 

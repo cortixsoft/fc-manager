@@ -15,8 +15,14 @@ import Reports from './screens/Reports';
 import IdleNotice from './screens/IdleNotice';
 import ErrorScreen from './screens/ErrorScreen';
 
-const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'pointerdown', 'touchstart', 'scroll'];
+const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'pointerdown', 'touchstart'];
 const THROTTLE_MS = 1000;
+// «?err=CODE» comes from the reload after a session ended; only a plain code is accepted.
+function noticeFromLocation() {
+  const q = new URLSearchParams(window.location.search);
+  const code = q.get('err') || (q.has('ended') ? 'SESSION' : '');
+  return /^[A-Z_]{1,30}$/.test(code) ? code : '';
+}
 const locateFile = (name) => (name.endsWith('.wasm') ? wasmUrl : name);
 
 // Language: hy by default, a switch on the login / invite screens; kept in memory only.
@@ -49,11 +55,12 @@ function Pages({ invite, lang, setLang }) {
   }
   const [view, setView] = useState(invite ? 'invite' : 'login'); // login | code | invite | inviteDone | waiting | reports | fatal
   const [club, setClub] = useState(null);
-  const [notice, setNotice] = useState(() => (new URLSearchParams(window.location.search).has('ended') ? 'ended' : ''));
+  const [notice, setNotice] = useState(noticeFromLocation);
   const [idle, setIdle] = useState(false);
   const [waitKind, setWaitKind] = useState('waiting');
   const [fatal, setFatal] = useState(null);
   const [version, setVersion] = useState(0);
+  const [waitError, setWaitError] = useState('');
 
   // The server forgot us, or we logged out / idled: reload so every key and the extract are gone from memory.
   function onSessionState(name, info) {
@@ -61,7 +68,8 @@ function Pages({ invite, lang, setLang }) {
     else if (name === 'idleCleared') setIdle(false);
     else if (name === 'loggedOut') {
       if (info && info.reason === 'logout') window.location.reload();
-      else window.location.replace('/?ended=1'); // the notice «Մուտքի ժամանակը ավարտվեց» survives the reload
+      // The message survives the reload as a plain error code in the address (never a secret).
+      else window.location.replace(`/?err=${info?.code || 'SESSION'}`);
     }
   }
 
@@ -91,7 +99,7 @@ function Pages({ invite, lang, setLang }) {
 
   const failToLogin = (err) => {
     if (err.code === 'EXTRACT_BAD') { setFatal(err); return setView('fatal'); }
-    setNotice(t(errorKey(err)));
+    setNotice(err.code || 'ERROR');
     return setView('login');
   };
   const toFatal = (err) => { setFatal(err); setView('fatal'); };
@@ -100,11 +108,13 @@ function Pages({ invite, lang, setLang }) {
   const stay = () => { session.current.touch(); setIdle(false); };
 
   async function refreshWaiting() {
+    setWaitError('');
     try {
       toReady(await session.current.refresh());
     } catch (err) {
       if (err.code === 'EXTRACT_BAD') toFatal(err);
       else if (err.code === 'RELOGIN') logout();
+      else setWaitError(t(errorKey(err)));
     }
   }
 
@@ -118,7 +128,7 @@ function Pages({ invite, lang, setLang }) {
   } else if (view === 'code') {
     body = <Code session={session.current} onDone={toReady} onFail={failToLogin} onBack={() => { setNotice(''); setView('login'); }} />;
   } else if (view === 'waiting') {
-    body = <Waiting kind={waitKind} onRefresh={refreshWaiting} onLogout={logout} />;
+    body = <Waiting kind={waitKind} error={waitError} onRefresh={refreshWaiting} onLogout={logout} />;
   } else if (view === 'fatal') {
     body = <ErrorScreen text={t(errorKey(fatal))} buttonLabel={t('web.page.logout')} onButton={logout} />;
   } else if (view === 'reports') {
@@ -129,7 +139,7 @@ function Pages({ invite, lang, setLang }) {
   } else {
     body = (
       <Login session={session.current} club={club} lang={lang} setLang={setLang}
-        notice={notice === 'ended' ? t('web.page.errSessionEnded') : notice} onNeedCode={() => { setNotice(''); setView('code'); }} />
+        notice={notice ? t(errorKey({ code: notice })) : ''} onNeedCode={() => { setNotice(''); setView('code'); }} />
     );
   }
 

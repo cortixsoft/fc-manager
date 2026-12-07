@@ -81,3 +81,31 @@ test('a loggedOut state reloads the page', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'web', 'src', 'App.jsx'), 'utf8');
   assert.ok(/loggedOut/.test(src) && /location\.reload\(\)/.test(src));
 });
+
+test('every web.page.* key written anywhere in web/src (ternaries, maps) exists in both languages', async () => {
+  const { dictionaries } = await import('../electron/locales.mjs');
+  const { ERROR_KEYS } = await import('../web/src/errorText.mjs');
+  const found = new Set(Object.values(ERROR_KEYS));
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) return walk(p);
+    if (/\.(jsx|mjs)$/.test(e.name)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/'(web\.page\.[\w.]+)'/g)) found.add(m[1]);
+    return undefined;
+  });
+  walk(path.join(__dirname, '..', 'web', 'src'));
+  assert.ok(found.size > 40);
+  for (const k of found) {
+    assert.ok(dictionaries.en[k], `en ${k}`);
+    assert.ok(dictionaries.hy[k], `hy ${k}`);
+  }
+});
+
+test('errorKey falls back to the unexpected text; fmtMadeAt formats and tolerates junk', async () => {
+  const { errorKey, fmtMadeAt } = await import('../web/src/errorText.mjs');
+  assert.equal(errorKey({ code: 'LOGIN_FAILED' }), 'web.page.errLogin');
+  assert.equal(errorKey({ code: 'WHATEVER' }), 'web.page.errUnexpected');
+  assert.equal(errorKey(null), 'web.page.errUnexpected');
+  assert.equal(fmtMadeAt('2026-12-07T14:30:05+04:00'), '07.12.2026, 14:30');
+  assert.equal(fmtMadeAt('junk'), '');
+  assert.equal(fmtMadeAt(null), '');
+});

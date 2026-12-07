@@ -1,5 +1,5 @@
 // Session / API error code -> the web.page.* text key. Pure, so the screens stay small.
-const KEYS = {
+export const ERROR_KEYS = {
   LOGIN_FAILED: 'web.page.errLogin',
   LOCKED: 'web.page.errLocked',
   RATE_LIMIT: 'web.page.errLocked',
@@ -11,7 +11,7 @@ const KEYS = {
   PASSWORD_SHORT: 'web.page.passwordShort',
   PASSWORD: 'web.page.oldWrong',
 };
-export const errorKey = (err) => KEYS[err && err.code] || 'web.page.errUnexpected';
+export const errorKey = (err) => ERROR_KEYS[err && err.code] || 'web.page.errUnexpected';
 
 // «dd.mm.yyyy, hh:mm» from the extract's made-at (the club's own wall clock, kept as written).
 export function fmtMadeAt(madeAt) {
