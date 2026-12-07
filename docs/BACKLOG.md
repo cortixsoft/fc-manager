@@ -29,7 +29,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
 | BL-21 | P2 | Student without a group missing from the Students list | small |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
-| BL-26 | P2 | Move the product repos to the GitHub organization `cortixsoft` | small |
+| BL-29 | P2 | Accountant's web access: read-only Reports from the server copy (login + 2FA, export) | medium–large |
 | BL-28 | P2 (ready before the 2nd client) | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-04 | P3 | A separate codebase per client (tenant) on our server | medium |
 | BL-05 | P3 | Demo version (7 days) | small–medium |
@@ -44,6 +44,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
 | BL-23 | Done (live 2026-12-06) | cortixsoft.com — a sales-ready company website | medium |
+| BL-26 | Done (2026-12-06, 1.11.7) | Move the product repos to `cortixsoft` (`fc-manager`, `cortixsoft-server`) | small |
 
 ---
 
@@ -250,6 +251,62 @@ a "download the 7-day demo" button (BL-05), news / changelog, a login link to th
 - Brand look: same colours / logo as the app's About tab and the panel, or a fresh brand style?
 - Show prices on the site, or "price on request"?
 - Can we name Pyunik as a client (and use their logo)?
+
+---
+
+## BL-29 · Accountant's web access: read-only Reports from the server copy
+
+**Priority:** P2 · **Added:** 2026-12-07 · **Status:** idea (owner's design) · **Size:** medium–large (~3–4 weeks; needs BL-01 copies switched on for the client)
+
+### What the owner wants
+The client's **accountant** (often working elsewhere) sees the club's reports without being at the club:
+1. The club's main PC already sends encrypted copies of its data to our server (BL-01).
+2. With an **agreement** with the client, we open a **web page, read-only, Reports only**
+   («Հաշվետվություններ»): all the reports as in the app, and **export** (Excel / Word as in the app).
+3. Login: **username + password + 2FA**. **Nothing can be changed** — no other screens, no saving.
+
+### The key question: the server cannot read the copies (by design)
+The copies are encrypted **on the club's PC** with our master public key (`electron/copies`); the server only stores
+them and **cannot open them** — that is the promise of BL-01 ("encrypted, we can't read it"). Two ways to give the
+accountant reports anyway:
+- **A. Decrypt in the accountant's browser (recommended).** The club's PC also wraps each copy's data key for a
+  **club reports key**; that key is stored on the server only locked with the accountant's password (+ 2FA to fetch it).
+  After login the browser downloads the latest copy, unlocks it **in the browser** (WebCrypto + SQLite in WebAssembly)
+  and shows the reports there. The server still never sees the data or the key → BL-01's promise holds.
+  Cost: copy format v2 (two wrapped keys), a few MB download per visit (fine), forgotten password → the club re-invites
+  the accountant from the app (no recovery by us — by design).
+- **B. A separate "reports copy" the server can read.** The club's PC sends, next to the encrypted copy, a reports-only
+  extract encrypted for the server; the server renders the reports. Simpler (~1 week less), but **we can read that club's
+  report data** (names, debts, payments) → must be in the agreement; breaks "we can't read it" for that client.
+- Not an option: keeping our master private key on the server (it opens **every** client's copies).
+
+### How it works (both ways)
+- **Accounts:** created by the club's admin **in FC Manager** (Settings → Users → "Accountant web access": name,
+  email) → the accountant gets an invite link, sets a password and 2FA (authenticator app). The club can remove access
+  at once. Only on clients with the agreement / package (BL-24: Pro / Academy or an add-on); switched on per client in
+  our panel (BL-07).
+- **Security:** HTTPS (`reports.cortixsoft.com`), password + TOTP, lock after wrong tries, session timeout (e.g. 30 min),
+  every login and every export logged and visible to the club ("who looked at what, when") and in our panel;
+  Telegram alert to the club on a new device login (optional).
+- **Read-only by construction:** the web page has **no write API at all** — only "log in", "get my copy",
+  "log out"; the reports screens and export code are the app's own (`Reports`, `reportSheets.mjs`), run in the
+  browser on the copy; other menu items don't exist there.
+- **How fresh:** as fresh as the last copy (copies run at most every 5 minutes when something changed, while the main
+  PC is on and online); the page always shows «Տվյալները՝ 07.12.2026 14:05 դրությամբ». Power cut at the club → the
+  accountant sees the last copy, clearly dated.
+- **Languages:** hy + en, the same texts as the app.
+
+### Depends on / ties in
+- BL-01 copies on for that client (test client first, Pyunik after the agreement).
+- BL-15 part A (web screens) — shares the browser version of the Reports screens.
+- BL-24 packages (which package includes it), BL-07 panel (switch per client), BL-06 (password recovery = re-invite).
+- Legal: the agreement says who may access, that data is stored encrypted outside the club, and (way B only) that we can
+  read the report data.
+
+### Open questions for the owner
+- Way **A** (browser decrypts, we still can't read — recommended) or **B** (simpler, we can read the reports data)?
+- Which reports exactly — all of «Հաշվետվություններ», or the accounting ones (payments, debts, ՀԴՄ receipts, discounts)?
+- One accountant per client, or several (e.g. accountant + director)?
 
 ---
 
