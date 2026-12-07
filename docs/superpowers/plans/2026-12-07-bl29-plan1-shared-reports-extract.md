@@ -238,3 +238,19 @@ clock (Task 1). The 12 SQL `'now'` places are in write methods and stay as they 
 ---
 **After Plan 1:** reviewer agent on `git diff main...HEAD` (focus: no behaviour change in the app, leaks), then
 Plan 2 (server) is written against `REPORT_API`, the extract file and `meta` defined here.
+
+---
+## Result (2026-12-07) and items carried to later plans
+Done: Tasks 1–7, each reviewed; final Opus review + one fix wave, clean. 556 tests pass; BL-29 tests also pass under
+Electron's own runtime (34/34). Measured extract: ~1.8 MB (0.4 MB gzip), ~0.1 s build.
+Carry into Plan 3 (app wiring) — must land before any extract leaves the PC:
+- `buildExtract` caller must pass `publicUser`-shaped accounts; tighten the guard to `user.groups === undefined`.
+- Only ever upload `outPath`, never `*.tmp`; a removeStale error in the catch can mask the original error.
+- `buildExtract` is synchronous (~0.1 s now): run off the main thread if clubs grow.
+- Users with `students.personal` but no `payments.view` get money values in activity `meta` (same as the app returns;
+  never rendered) — decide with the owner.
+- Packaged-app smoke (asar + require(esm)) and all 8 report calls on host + LAN client → QA.
+Later (minor): import-guard regex; direct module tests; index-creation `catch {}`; COLLATE guard test; tie-order tests
+for joinsLeaves / hdmReceipts / debts periods; extract-size stats range + refusal names.
+Behaviour notes for the owner: debts «periods» text is now ordered by due date; «Անհատականներ» hides the parent's
+phone without personal-data access.
