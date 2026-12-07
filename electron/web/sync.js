@@ -13,6 +13,8 @@ const TIMEOUT_MS = 30 * 1000;
 const MAX_REPLY_BYTES = 1024 * 1024;
 const MAX_LOGO_BYTES = 100 * 1024;
 const MAX_ROUNDS = 5; // pages of audit per sync (the server sends 500 at a time)
+const MIN_AT = Date.UTC(2020, 0, 1);
+const MAX_AT = Date.UTC(2100, 0, 1);
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 // Outcome of a request that is not a plain success. kind: fail (ladder) | quiet (wait, no ladder) | off (web off).
@@ -104,6 +106,7 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
   // The statuses every call treats the same way.
   function refusal(r) {
     if (r.status === 403 && errCode(r) === 'WEB_OFF') return new Stop('off');
+    if (r.status === 404) return new Stop('off'); // a server without a web domain has no /v1/web routes
     if (r.status === 403) return new Stop('fail', 'NOT_ACTIVE_HOST');
     if (r.status === 429) return new Stop('quiet', 'RATE', r.retryAfterMs || DEFAULT_QUIET_MS);
     if (r.status === 503 && r.retryAfterMs) return new Stop('quiet', 'BUSY', r.retryAfterMs);
@@ -155,13 +158,38 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
     });
   }
 
-  async function answerKeys(keys, token) {
+  // The server moved on after we had said yes (key changed / no longer pending): the local "active" would be a
+  // lie, so it becomes refused and the admin invites again. Never activates anything.
+  function revertActivation(entry) {
+    const t = now();
+    atomically(() => {
+      const row = one('SELECT state, pub FROM web_users WHERE user_id = ?', entry.appUserId);
+      if (!row || row.state !== 'active' || row.pub !== entry.pub) return;
+      run(`UPDATE web_users SET state = 'refused', pub = NULL, pub_ok_at = NULL, accepted_at = NULL, invite_secret = NULL, updated_at = ? WHERE user_id = ?`, t, entry.appUserId);
+      const name = one('SELECT username FROM users WHERE id = ?', entry.appUserId)?.username || null;
+      run('INSERT INTO activity_log (user, action, details) VALUES (?, ?, ?)', '—', 'web.key_refused', name);
+    });
+  }
+
+  // snap: invite_id + reset_count of each web user as they were BEFORE the users request. A user re-invited while
+  // that request was in flight has a new invite: the old key must not decide anything for it.
+  async function answerKeys(keys, token, snap) {
     for (const entry of Array.isArray(keys) ? keys : []) {
       if (!Number.isInteger(entry?.appUserId) || typeof entry.pub !== 'string') continue;
+      const now_ = one('SELECT invite_id, reset_count FROM web_users WHERE user_id = ?', entry.appUserId);
+      const was = snap.get(entry.appUserId);
+      if (!was || !now_ || was.invite_id !== now_.invite_id || was.reset_count !== now_.reset_count) {
+        log('web', 'key answer skipped: invite changed');
+        continue; // the next sync meets the new invite
+      }
       const { ok, again } = decideKey(entry);
       if (!again) recordDecision(entry, ok); // local first: the server's retry path is idempotent, ours is too
       const r = await send(`/v1/web/users/${entry.appUserId}/key`, { pub: entry.pub, ok }, token);
-      if (r.status === 409) { log('web', 'key answer already settled'); continue; } // NOT_PENDING / PUB_CHANGED: nothing more to do
+      if (r.status === 409 || r.status === 404) {
+        log('web', 'key answer already settled');
+        if (ok) revertActivation(entry); // only a refusal may treat this as done
+        continue;
+      }
       if (r.status !== 200) throw refusal(r);
       if (ok) { try { onActivated(entry.appUserId); } catch {} }
     }
@@ -180,7 +208,8 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
          VALUES (CASE WHEN ? IS NULL THEN datetime('now','localtime') ELSE datetime(? / 1000, 'unixepoch', 'localtime') END, ?, ?, ?, ?)`
       );
       for (const e of fresh) {
-        const at = Number.isFinite(e.at) ? Math.floor(e.at) : null;
+        if (!Number.isInteger(e.at) || e.at < MIN_AT || e.at > MAX_AT) continue; // a bad event is skipped, the cursor still moves past it
+        const at = e.at;
         ins.run(at, at, names.get(e.appUserId) || '—', `web.${safeKind(e.kind)}`, safeText(e.ip, 64), metaText(e.meta));
       }
       putSetting('web_audit_after', fresh[fresh.length - 1].id);
@@ -188,23 +217,42 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
     return fresh.length;
   }
 
-  // ---- 6. rows the server has dropped (we sent them as removed and they are still removed here)
-  function dropRemoved(sent) {
+  // ---- 6. users sent as removed. Rows already 'removed' here (admin untick) are deleted now that the server has
+  // dropped them. Rows sent as removed only because the user became inactive / lost the Reports right become
+  // 'removed' (deleted at the next sync, as for an untick); regaining the right then needs a fresh invite.
+  function dropRemoved(sent, snap) {
     const ids = sent.filter((u) => u.state === 'removed').map((u) => u.appUserId);
-    const del = db.prepare(`DELETE FROM web_users WHERE user_id = ? AND state = 'removed'`);
-    for (const id of ids) del.run(id);
+    if (!ids.length) return;
+    const t = now();
+    atomically(() => {
+      const del = db.prepare(`DELETE FROM web_users WHERE user_id = ? AND state = 'removed'`);
+      const mark = db.prepare(`UPDATE web_users SET state = 'removed', invite_secret = NULL, invite_expires_at = NULL, synced_at = NULL, updated_at = ? WHERE user_id = ? AND state <> 'removed' AND reset_count = ?`); // a re-invite during the request is left alone
+      for (const id of ids) {
+        if (del.run(id).changes) continue;
+        if (!snap.has(id) || !mark.run(t, id, snap.get(id).reset_count).changes) continue;
+        const name = one('SELECT username FROM users WHERE id = ?', id)?.username || String(id);
+        run('INSERT INTO activity_log (user, action, details) VALUES (?, ?, ?)', '—', 'web.remove', `${name} (no access)`);
+      }
+    });
   }
 
   async function round(token) {
     const users = listUsers(); // service.webUsers.listForSync: the permission code decides who is eligible
+    const snap = new Map(db.prepare('SELECT user_id, invite_id, reset_count FROM web_users').all().map((w) => [w.user_id, w]));
     const r = await send('/v1/web/users', { users, auditAfter: Number(setting('web_audit_after')) || 0 }, token);
     if (r.status !== 200 || !r.json) throw refusal(r);
     const reply = r.json;
-    dropRemoved(users);
-    const imported = importAudit(reply.audit);
+    dropRemoved(users, snap);
     if (reply.webEnabled === false) throw new Stop('off');
-    await answerKeys(reply.pendingKeys, token);
-    return imported >= 500 || (Array.isArray(reply.audit) && reply.audit.length >= 500);
+    // Keys first: a key answer is time-critical for the user waiting in the browser, the audit import is not.
+    await answerKeys(reply.pendingKeys, token, snap);
+    try {
+      importAudit(reply.audit);
+    } catch (err) {
+      log('web', 'audit import failed', err && err.message);
+      throw new Stop('fail', 'AUDIT');
+    }
+    return Array.isArray(reply.audit) && reply.audit.length >= 500;
   }
 
   async function work() {

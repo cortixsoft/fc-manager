@@ -421,7 +421,11 @@ function startWebSync() {
       getToken: () => (config.telemetry && typeof config.telemetry.token === 'string' && config.telemetry.token) || null,
       clubInfo: webClubInfo,
       onActivated: () => {}, // Task 5 hooks the first extract upload here
-      log: (area, msg) => logger.error(area, msg),
+      // Fixed messages only (the logger groups by text); 'settled' / 'skipped' are normal, not errors.
+      log: (area, msg, detail) => {
+        if (/settled|skipped/.test(String(msg))) console.info(`[${area}] ${msg}`);
+        else logger.error(area, msg, detail);
+      },
     });
     webWiring.start();
   } catch (err) {

@@ -238,7 +238,7 @@ test('audit import is atomic: a failing cursor write leaves no activity rows; th
 
 test('audit text is plain: a weird kind and a huge meta are neutralised', async () => {
   const t = await setup();
-  t.server.usersReply = () => ({ pendingKeys: [], webName: 'c', webEnabled: true, audit: [{ id: 1, appUserId: null, kind: '<b>x</b>', at: 1, ip: 'i'.repeat(500), meta: { big: 'z'.repeat(5000) } }] });
+  t.server.usersReply = () => ({ pendingKeys: [], webName: 'c', webEnabled: true, audit: [{ id: 1, appUserId: null, kind: '<b>x</b>', at: 1_800_000_000_000, ip: 'i'.repeat(500), meta: { big: 'z'.repeat(5000) } }] });
   await t.sync.syncOnce();
   const a = acts(t.db, 'web.%');
   assert.equal(a.length, 1);
@@ -389,4 +389,84 @@ test('the service reports invites, removals and users/roles saves (not reads) to
   assert.ok(kicks >= after + 2);
   db.close();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a bad audit event (at=1e300) is skipped, the cursor passes it, and a pending key in the same reply is still answered', async () => {
+  const t = await setup();
+  const uid = t.mk('boss');
+  const { secret } = t.invite(uid);
+  t.server.usersReply = () => ({
+    pendingKeys: [{ appUserId: uid, pub: PUB, pubMac: mac(secret, PUB) }], webName: 'c', webEnabled: true,
+    audit: [{ id: 4, appUserId: null, kind: 'login', at: 1e300, ip: 'a', meta: null }, { id: 5, appUserId: null, kind: 'logout', at: 1_800_000_000_000, ip: 'a', meta: null }],
+  });
+  assert.deepEqual(await t.sync.syncOnce(), { ok: true });
+  assert.equal(cursor(t.db), '5');
+  assert.equal(acts(t.db, 'web.login').length, 0);
+  assert.equal(acts(t.db, 'web.logout').length, 1);
+  assert.equal(row(t.db, uid).state, 'active');
+});
+
+test('key answered while the audit import fails: the key still goes through', async () => {
+  const t = await setup();
+  const uid = t.mk('boss');
+  const { secret } = t.invite(uid);
+  t.server.usersReply = () => ({ pendingKeys: [{ appUserId: uid, pub: PUB, pubMac: mac(secret, PUB) }], webName: 'c', webEnabled: true, audit: [{ id: 1, appUserId: null, kind: 'login', at: 1_800_000_000_000, ip: 'a', meta: null }] });
+  t.db.exec(`CREATE TRIGGER no_cursor BEFORE INSERT ON settings WHEN NEW.key = 'web_audit_after' BEGIN SELECT RAISE(ABORT, 'x'); END`);
+  assert.equal((await t.sync.syncOnce()).ok, false);
+  assert.equal(t.server.on(`/v1/web/users/${uid}/key`).length, 1);
+  assert.equal(row(t.db, uid).state, 'active');
+});
+
+for (const code of ['PUB_CHANGED', 'NOT_PENDING']) {
+  test(`409 ${code} on an ok=true answer: local row becomes refused, onActivated not called`, async () => {
+    const t = await setup();
+    const uid = t.mk('boss');
+    const { secret } = t.invite(uid);
+    t.server.usersReply = () => ({ pendingKeys: [{ appUserId: uid, pub: PUB, pubMac: mac(secret, PUB) }], audit: [], webName: 'c', webEnabled: true });
+    t.server.statusFor[`/v1/web/users/${uid}/key`] = { status: 409, body: { error: code } };
+    assert.deepEqual(await t.sync.syncOnce(), { ok: true });
+    const r = row(t.db, uid);
+    assert.equal(r.state, 'refused');
+    assert.equal(r.pub, null);
+    assert.equal(acts(t.db, 'web.key_refused').length, 1);
+    assert.deepEqual(t.activated, []);
+  });
+}
+
+test('deactivated user: sent removed, row marked removed with a "(no access)" log line, deleted at the next sync; reactivated is not sent', async () => {
+  const t = await setup();
+  const uid = t.mk('boss');
+  t.invite(uid);
+  t.db.prepare('UPDATE users SET active = 0 WHERE id = ?').run(uid);
+  await t.sync.syncOnce();
+  assert.equal(row(t.db, uid).state, 'removed');
+  const a = acts(t.db, 'web.remove');
+  assert.equal(a.length, 1);
+  assert.equal(a[0].details, 'boss (no access)');
+  t.clock.t += 1000;
+  await t.sync.syncOnce();
+  assert.equal(row(t.db, uid), undefined);
+  t.db.prepare('UPDATE users SET active = 1 WHERE id = ?').run(uid);
+  await t.sync.syncOnce();
+  assert.equal(t.server.on('/v1/web/users').at(-1).body.users.length, 0);
+});
+
+test('a key for an invite that was replaced while the request was in flight is not decided', async () => {
+  const t = await setup();
+  const uid = t.mk('boss');
+  const { secret } = t.invite(uid);
+  t.server.usersReply = () => {
+    t.invite(uid); // admin re-invites while the reply is on its way
+    return { pendingKeys: [{ appUserId: uid, pub: PUB, pubMac: mac(secret, PUB) }], audit: [], webName: 'c', webEnabled: true };
+  };
+  await t.sync.syncOnce();
+  assert.equal(t.server.on(`/v1/web/users/${uid}/key`).length, 0);
+  assert.equal(row(t.db, uid).state, 'invited');
+});
+
+test('404 from the server (no web domain) switches the policy off like WEB_OFF', async () => {
+  const t = await setup();
+  t.server.statusFor['/v1/web/club'] = { status: 404, body: { error: 'NOT_FOUND' } };
+  assert.equal((await t.sync.syncOnce()).reason, 'WEB_OFF');
+  assert.equal(t.policy.get().enabled, false);
 });
