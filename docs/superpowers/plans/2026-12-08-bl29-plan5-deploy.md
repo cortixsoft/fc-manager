@@ -112,3 +112,11 @@ Order (each live step needs the owner's OK at that moment):
 
 Done means: Tasks 1–3 merged-ready on the server branch with tests; the runbook committed. Nothing changed on the VPS,
 at GoDaddy or at Cloudflare until the owner says go.
+
+## Result (2026-12-08)
+
+Tasks 1–4 done in the server repo (e673183, efaac4b, f1e702b, 23caa99) with a review: only `*.<domain>` uses the
+Cloudflare DNS challenge (panel/api keep normal certificates; Caddy held with apt-mark), bundles live in
+/srv/cortixsoft-web-bundles (root:cortixsoft, service read-only), updating page comes from the highest installed
+bundle, bundle install is verified + atomic, hourly hash watch. Nothing live was changed. The bash install tests skip on
+Windows — run them on the VPS / Linux before go-live.

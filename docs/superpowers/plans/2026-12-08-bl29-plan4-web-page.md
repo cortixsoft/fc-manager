@@ -260,3 +260,13 @@ browser storage, and read-only gaps. Then QA (qa-tester / in-app browser): run t
 (not 47800) with the built bundle, the app from source as host + a LAN client on a copy of data, and walk: tick →
 invite link → accept in the browser → 2FA → key check on the PC → extract upload → login → Reports equal to the app
 for that user → Excel export → idle logout → untick → access gone. No merge, release or deploy without the owner.
+
+## Result (2026-12-08)
+
+Tasks 1–6 done subagent-driven, each reviewed and fixed. Notable review fixes: KDF floor refused below 600000 rounds;
+logout/idle race closes a late extract; code-step keys expire after 5 min; activity keeps the server session alive
+(at most once a minute, never a timer); post-2FA failure ends the session; one SRI-covered script (no lazy chunks) and
+the wasm fetched with a build-time sha384; the page refuses an extract for another report API; xlsx parity checked
+against a committed snapshot of all 8 builders. Whole-branch Opus review: no Critical. QA (qa-shots/bl29-qa-report.md):
+36/41 PASS; the web session (real web/src code) matched the app's numbers for 3 users. Browser look checked by the
+controller on a local server.

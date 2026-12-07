@@ -299,3 +299,13 @@ After Task 6 (per CLAUDE.md, before asking to merge): Opus review of `git diff m
 then qa-tester on host + LAN client from source and a packaged-build smoke (asar + require(esm), all 8 report calls,
 the tick → invite → (fake) key → upload path against a local server on a port other than 47800). No merge, version
 bump, installer or deploy without the owner's explicit OK.
+
+## Result (2026-12-08)
+
+All 6 tasks done subagent-driven with a review per task; Opus final review found 4 Important issues, all fixed
+(f3c6ec9, ecb744d): deleting a user with a web row (FK, migration v48 cascade), long names blocking sync (cut / refuse),
+restore of an older DB vs the server's reset counter (server reply carries resetCount/state/inviteHash; durable
+restore marker bumps counters +1000 and kills old invites once), activity flood and IPs (upload/fetch events not
+imported, IP only in meta). Also: deep money strip, stop aborts uploads, early refusals recognised, per-start data stamp,
+rid-safe invite, currency in the extract meta. QA found the web policy was never passed to the sender (dde51ef, fixed).
+Open for the owner: money for users with reports.view but no payments.view — see the BL-29 summary.
