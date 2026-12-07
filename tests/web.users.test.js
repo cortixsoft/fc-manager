@@ -180,7 +180,7 @@ test('expired invite gives inviteHash null', () => {
   assert.throws(() => listForSync(db, 0), /eligible/);
 });
 
-test('invite and link with a request id leave no secret in rpc_requests; a trailing slash in the address is dropped', () => {
+test('invite and link with a request id leave no secret in rpc_requests (invite keeps a marker only); a trailing slash in the address is dropped', () => {
   const { db, service, mk, policy } = setup();
   const token = service.call('auth.login', { username: 'admin', password: 'admin1' }).result.token;
   const uid = mk('boss', ['reports.dashboard', 'reports.view']);
@@ -191,5 +191,6 @@ test('invite and link with a request id leave no secret in rpc_requests; a trail
   const secret = inv.link.split('#')[1];
   const dump = JSON.stringify(db.prepare('SELECT * FROM rpc_requests').all());
   assert.ok(!dump.includes(secret));
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM rpc_requests WHERE rid IN ('r1','r2')").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM rpc_requests WHERE rid = 'r2'").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM rpc_requests WHERE rid = 'r1'").get().n, 1, 'a marker, so a repeat is not a second invite');
 });

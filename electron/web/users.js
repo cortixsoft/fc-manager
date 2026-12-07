@@ -4,6 +4,10 @@
 const crypto = require('crypto');
 
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_USERNAME = 64; // the server's limits (code points): longer is never sent, one bad row must not block the sync
+const MAX_DISPLAY_NAME = 80;
+const RESET_JUMP = 1000; // after a data restore: far above any counter the server can hold for this club
+const cps = (s) => Array.from(String(s));
 const b64url = (n) => crypto.randomBytes(n).toString('base64url');
 const sha256Hex = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 
@@ -20,14 +24,14 @@ function listForSync(db, now, eligible) {
          FROM web_users w JOIN users u ON u.id = w.user_id ORDER BY w.user_id`
     )
     .all();
-  return rows.map((r) => {
+  return rows.filter((r) => cps(r.username).length <= MAX_USERNAME).map((r) => {
     const live = r.state !== 'removed' && !!r.active && eligible(r);
     const state = !live ? 'removed' : r.state === 'active' ? 'active' : 'invited';
     const inviteHash = live && validInvite(r, now) ? sha256Hex(r.invite_id) : null;
     return {
       appUserId: r.user_id,
       username: r.username,
-      displayName: r.full_name || r.username,
+      displayName: cps(r.full_name || r.username).slice(0, MAX_DISPLAY_NAME).join(''),
       state,
       inviteHash,
       inviteExpiresAt: inviteHash ? r.invite_expires_at : null,
@@ -89,6 +93,7 @@ function createWebUsers({ db, crypt, policy, now = () => Date.now(), log, AppErr
       if (!user) throw new AppError('NOT_FOUND');
       if (!policy.get().enabled) throw new AppError('WEB_OFF');
       if (!user.active || !eligible(user)) throw new AppError('WEB_NOT_ELIGIBLE');
+      if (cps(user.username).length > MAX_USERNAME) throw new AppError('WEB_USERNAME_LONG');
       const { address } = policy.get();
       const id = b64url(16);
       const secret = b64url(32);
@@ -129,7 +134,17 @@ function createWebUsers({ db, crypt, policy, now = () => Date.now(), log, AppErr
     },
   };
 
-  return { methods, listForSync: () => listForSync(db, now(), eligible) };
+  // A data restore brings an older copy of the table: the server's reset counters may be far ahead of it, and an
+  // invite link from before the restore must never work again. One transaction.
+  function afterRestore() {
+    const t = now();
+    atomically(() => {
+      run(`UPDATE web_users SET state = 'removed', invite_secret = NULL, invite_expires_at = NULL, synced_at = NULL, updated_at = ? WHERE state = 'invited'`, t);
+      run('UPDATE web_users SET reset_count = reset_count + ?', RESET_JUMP);
+    });
+  }
+
+  return { methods, afterRestore, listForSync: () => listForSync(db, now(), eligible) };
 }
 
 module.exports = { createWebUsers, listForSync, INVITE_MS };

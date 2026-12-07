@@ -21,6 +21,8 @@ const MIN_QUIET_MS = 30 * 1000;
 const SKIP_HOLD_MS = 15 * 60 * 1000; // NOT_ACTIVE / 404: the next sync fixes the state, don't ask again meanwhile
 const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_REPLY_BYTES = 65536;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // the server's limit (413 TOO_BIG): bigger is not even tried
+const PROBE_TIMEOUT_MS = 15 * 1000;
 const LEFTOVER_RE = /^web-.*\.(tmp|fcmrpt|db)$/;
 
 // http only for this machine (tests / local server); everything else must be https
@@ -123,7 +125,36 @@ function createWebExtracts({
     return b.length === 32 && b.toString('base64url') === pub ? b : null;
   }
 
-  async function put_(userId, file, size, sha256, madeAt, wrappedDk, token) {
+  // When the server answers early (409 / 429 / 503 before it reads the body) and closes the connection, fetch only
+  // reports a network error and the status is lost. After such a failure ONE tiny request with the same headers and a
+  // 1-byte body asks the same questions the server checks before reading the body; it never stores anything (a
+  // 1-byte body is no extract: 400). Returns the status answer, or null when the server is really unreachable.
+  async function probe(userId, madeAt, wrappedDk, token, signal) {
+    const body = Buffer.from('x');
+    try {
+      const res = await fetchImpl(`${base}/v1/web/extract/${userId}`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'content-length': '1',
+          'x-sha256': sha(body), 'x-made-at': madeAt, 'x-report-api': String(REPORT_API), 'x-wrapped-dk': wrappedDk.toString('base64url'),
+        },
+        body,
+        signal: AbortSignal.any([AbortSignal.timeout(PROBE_TIMEOUT_MS), ...(signal ? [signal] : [])]),
+        redirect: 'error',
+      });
+      const text = await readCapped(res);
+      let json = null;
+      try { json = text ? JSON.parse(text) : null; } catch {}
+      let retryAfterMs = 0;
+      const ra = res.headers && res.headers.get && res.headers.get('retry-after');
+      if (ra && /^d{1,6}$/.test(ra.trim())) retryAfterMs = Math.min(Number(ra) * 1000, MAX_RETRY_AFTER_MS);
+      return { status: res.status, json, retryAfterMs };
+    } catch {
+      return null;
+    }
+  }
+
+  async function put_(userId, file, size, sha256, madeAt, wrappedDk, token, signal) {
     const ctrl = new AbortController();
     try {
       const res = await fetchImpl(`${base}/v1/web/extract/${userId}`, {
@@ -139,7 +170,7 @@ function createWebExtracts({
         },
         body: Readable.toWeb(fs.createReadStream(file)),
         duplex: 'half',
-        signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(uploadTimeoutMs)]),
+        signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(uploadTimeoutMs), ...(signal ? [signal] : [])]),
         redirect: 'error',
       });
       const text = await readCapped(res);
@@ -150,7 +181,11 @@ function createWebExtracts({
       if (ra && /^\d{1,6}$/.test(ra.trim())) retryAfterMs = Math.min(Number(ra) * 1000, MAX_RETRY_AFTER_MS);
       return { status: res.status, json, retryAfterMs };
     } catch {
-      throw new Stop('fail', 'NETWORK'); // includes an early answer that closed the connection
+      // includes an early answer that closed the connection: ask what the server said (409 / 429 / 503 are then handled properly)
+      if (signal && signal.aborted) throw new Stop('abort');
+      const p = await probe(userId, madeAt, wrappedDk, token, signal);
+      if (p && [403, 404, 409, 429, 503].includes(p.status)) throw refusal(p);
+      throw new Stop('fail', 'NETWORK');
     }
   }
 
@@ -164,11 +199,12 @@ function createWebExtracts({
   }
 
   // One user: build -> lock -> upload. Returns nothing; throws Stop.
-  async function uploadFor(userId, account, pubBytes, snapFile, now, token, key) {
+  async function uploadFor(userId, account, pubBytes, snapFile, now, token, key, signal) {
     const id = `${userId}-${crypto.randomBytes(6).toString('hex')}`;
     const plain = path.join(dir, `web-${id}.sqlite.tmp`);
     const locked = path.join(dir, `web-${id}.fcmrpt`);
     try {
+      if (signal && signal.aborted) throw new Stop('abort');
       let built;
       try {
         built = await buildExtract({ snapshotPath: snapFile, user: account, clubName: clubName(), now, outPath: plain });
@@ -188,7 +224,9 @@ function createWebExtracts({
       } finally {
         rm(plain); // the plain extract never stays on disk
       }
-      const r = await put_(userId, locked, enc.size, enc.sha256, built.madeAt, wrapped, token);
+      if (signal && signal.aborted) throw new Stop('abort');
+      if (enc.size > MAX_UPLOAD_BYTES) throw new Stop('fail', 'TOO_BIG');
+      const r = await put_(userId, locked, enc.size, enc.sha256, built.madeAt, wrapped, token, signal);
       if (r.status < 200 || r.status > 299) throw refusal(r);
       remember(userId, key, now.getTime());
     } finally {
@@ -203,7 +241,7 @@ function createWebExtracts({
     return rows.filter((r) => !ids || ids.includes(r.user_id));
   }
 
-  async function doRun(ids) {
+  async function doRun(ids, signal) {
     const out = { uploaded: [], skipped: [], failed: [] };
     st.lastRunAt = clockNow().getTime();
     const token = getToken();
@@ -237,13 +275,15 @@ function createWebExtracts({
         return out;
       }
       for (const u of todo) {
+        if (signal && signal.aborted) { out.skipped.push(u.userId); continue; } // stopped: nothing more is built or sent
         try {
-          await uploadFor(u.userId, u.account, u.raw, snapFile, now, token, u.key);
+          await uploadFor(u.userId, u.account, u.raw, snapFile, now, token, u.key, signal);
           fails.delete(u.userId);
           holds.delete(u.userId);
           out.uploaded.push(u.userId);
         } catch (err) {
           const tt = clockNow().getTime();
+          if (signal && signal.aborted) { out.skipped.push(u.userId); continue; } // our own stop is no failure: no backoff
           if (err instanceof Stop && err.kind === 'skip') { hold(u.userId, tt, SKIP_HOLD_MS); out.skipped.push(u.userId); continue; }
           if (err instanceof Stop && err.kind === 'quiet') { hold(u.userId, tt, err.waitMs); out.skipped.push(u.userId); continue; }
           const code = err instanceof Stop ? err.code : 'INTERNAL';
@@ -264,10 +304,10 @@ function createWebExtracts({
   }
 
   // Waiting callers share ONE next run (ids merged; "all" wins).
-  function runOnce({ userIds } = {}) {
+  function runOnce({ userIds } = {}, signal = null) {
     const ids = Array.isArray(userIds) ? userIds.map(Number) : null;
     if (!running) {
-      running = doRun(ids).catch((err) => { log('web', 'extract run crashed', err && err.message); return { uploaded: [], skipped: [], failed: [] }; })
+      running = doRun(ids, signal).catch((err) => { log('web', 'extract run crashed', err && err.message); return { uploaded: [], skipped: [], failed: [] }; })
         .finally(() => { running = null; });
       return running;
     }
@@ -276,9 +316,10 @@ function createWebExtracts({
       queued.promise = running.then(() => {
         const q = queued;
         queued = null;
-        return runOnce(q.all ? {} : { userIds: [...q.ids] });
+        return runOnce(q.all ? {} : { userIds: [...q.ids] }, q.signal);
       });
     }
+    queued.signal = signal; // the latest caller's stop covers the waiting run
     if (ids) ids.forEach((i) => queued.ids.add(i)); else queued.all = true;
     return queued.promise;
   }

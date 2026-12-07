@@ -533,6 +533,9 @@ function createAuth({ all, one, run, AppError, log }) {
       if (u.is_admin && one('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 AND active = 1 AND id != :id', { id }).n === 0)
         throw new AppError('LAST_ADMIN');
       run('DELETE FROM sessions WHERE user_id = :id', { id });
+      // Same transaction; the server drops the user at the next sync. The extract's change key and time go with it.
+      run('DELETE FROM web_users WHERE user_id = :id', { id });
+      run('DELETE FROM settings WHERE key IN (:k, :a)', { k: `web_extract_key_${id}`, a: `web_extract_at_${id}` });
       run('DELETE FROM users WHERE id = :id', { id });
       log(ctx, 'user.delete', u.username);
       return true;

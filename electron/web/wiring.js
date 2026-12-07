@@ -31,7 +31,8 @@ function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeou
     })();
     await busy;
     busy = null;
-    if (again) { again = false; return runNow(); }
+    if (again && started) { again = false; return runNow(); } // never after stop()
+    again = false;
     return undefined;
   }
 
@@ -39,6 +40,7 @@ function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeou
   let extractTimer = null;
   let extractRetry = null;
   let extractAll = false;
+  let extractAbort = null; // aborts the upload in flight when the wiring stops
   const extractIds = new Set();
 
   async function runExtracts() {
@@ -47,13 +49,17 @@ function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeou
     extractAll = false;
     extractIds.clear();
     if (!extracts || !started || !policy.get().enabled) return;
+    const ctrl = new AbortController();
+    extractAbort = ctrl;
     try {
-      const r = await extracts.runOnce(ids ? { userIds: ids } : {});
+      const r = await extracts.runOnce(ids ? { userIds: ids } : {}, ctrl.signal);
       if (r.failed.length && started && !extractRetry) { // try again later; the extracts' own backoff decides who is due
         extractRetry = unref(setTimer(() => { extractRetry = null; extractsSoon(); }, EXTRACT_RETRY_MS));
       }
     } catch (err) {
       log('web', 'extract run crashed', err && err.message);
+    } finally {
+      if (extractAbort === ctrl) extractAbort = null;
     }
   }
 
@@ -103,6 +109,8 @@ function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeou
     },
     stop() {
       started = false;
+      again = false;
+      if (extractAbort) { try { extractAbort.abort(); } catch {} extractAbort = null; }
       for (const h of [firstTimer, everyTimer, kickTimer, extractTimer, extractRetry, extractEvery, extractPoll]) if (h) { try { clearTimer(h); } catch {} }
       firstTimer = everyTimer = kickTimer = extractTimer = extractRetry = extractEvery = extractPoll = null;
       extractAll = false;

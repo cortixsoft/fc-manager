@@ -2789,7 +2789,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     if (!fn && !method.startsWith('locks.')) return { ok: false, error: 'UNKNOWN_METHOD' };
     const write = !isRead(method);
     // Request id from a LAN client (electron/network.js): a write is done once, a repeat gets the saved answer.
-    const rid = write && !method.startsWith('auth.') && method !== 'webUsers.invite' && typeof ctx.rid === 'string' && ctx.rid.length > 0 && ctx.rid.length <= 80 ? ctx.rid : null;
+    const rid = write && !method.startsWith('auth.') && typeof ctx.rid === 'string' && ctx.rid.length > 0 && ctx.rid.length <= 80 ? ctx.rid : null;
     try {
       const pc = ctx.pc || ctx.user || null;
       const gate = auth.check(method, write, ctx, params || {});
@@ -2797,7 +2797,12 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       ctx = gate.ctx;
       if (rid) {
         const done = one('SELECT result FROM rpc_requests WHERE rid = :rid', { rid });
-        if (done) return { ok: true, result: JSON.parse(done.result) };
+        if (done) {
+          const saved = JSON.parse(done.result);
+          // An invite's answer holds the secret link: only a marker is kept; a repeat gets the current link.
+          if (saved && saved.webInviteDone) return { ok: true, result: methods['webUsers.link']({ userId: saved.webInviteDone }) };
+          return { ok: true, result: saved };
+        }
       }
       const limited = ctx.account && !ctx.account.is_admin && ctx.account.groups;
       scopeNow = limited ? new Set(ctx.account.groups.map(Number)) : null;
@@ -2842,7 +2847,8 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
         result = fn(params || {}, ctx);
         // The answer is saved in the same transaction as the write: both happen, or neither.
         if (rid) {
-          const text = JSON.stringify(result === undefined ? null : result);
+          const redacted = method === 'webUsers.invite' ? { webInviteDone: Number(params && params.userId) } : result;
+          const text = JSON.stringify(redacted === undefined ? null : redacted);
           if (text.length <= RPC_MAX_RESULT) {
             if (Date.now() - lastRpcPurge > 60 * 60 * 1000) purgeRpc();
             run('INSERT OR REPLACE INTO rpc_requests (rid, result, at) VALUES (:rid, :text, :at)', { rid, text, at: Date.now() });
@@ -2957,6 +2963,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     // accountOf: a user as auth.js builds it (with groups), the shape buildExtract needs.
     webUsers: {
       listForSync: webUsers.listForSync,
+      afterRestore: webUsers.afterRestore,
       accountOf: (id) => auth.publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)) || null,
     },
     // For the per-minute timer on the main computer (electron/notify.js): scheduled rules.

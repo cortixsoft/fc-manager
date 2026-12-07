@@ -101,8 +101,8 @@ test('sends the user list and stores the audit cursor', async () => {
   const a = acts(t.db, 'web.login%');
   assert.equal(a.length, 2);
   assert.equal(a[0].user, 'boss');
-  assert.equal(a[0].details, '1.2.3.4');
-  assert.deepEqual(JSON.parse(a[0].meta), { x: 1 });
+  assert.equal(a[0].details, null, 'the IP is never in details');
+  assert.deepEqual(JSON.parse(a[0].meta), { x: 1, ip: '1.2.3.4' });
   assert.equal(a[1].user, '—');
   assert.equal(t.sync.status().online, true);
   assert.equal(t.sync.status().lastSyncAt, t.clock.t);
@@ -243,8 +243,8 @@ test('audit text is plain: a weird kind and a huge meta are neutralised', async 
   const a = acts(t.db, 'web.%');
   assert.equal(a.length, 1);
   assert.match(a[0].action, /^web\.[a-z0-9_]+$/);
-  assert.ok(a[0].details.length <= 64);
-  assert.equal(a[0].meta, null);
+  assert.equal(a[0].details, null);
+  assert.deepEqual(JSON.parse(a[0].meta), { ip: 'i'.repeat(64) }, 'a huge meta is dropped, the (cut) IP stays');
 });
 
 test('403 WEB_OFF: policy disabled, and no retry storm over a simulated hour', async () => {

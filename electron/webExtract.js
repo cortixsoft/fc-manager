@@ -169,23 +169,57 @@ function dropUnread(db, account) {
   if (keep) blank('students', EXTRACT_TABLES.students.filter((c) => !keep.includes(c)));
 }
 
-// Money keys of the activity meta: the app never shows them without «payments.view» (owner may reverse this rule).
-const MONEY_META_KEYS = ['amount', 'paid', 'price', 'fee', 'sum', 'total', 'discount'];
+// Money keys of the activity meta (the app never shows them without «payments.view»; owner may reverse this rule).
+const MONEY_KEYS = new Set(['amount', 'paid', 'price', 'fee', 'monthly_fee', 'sum', 'total', 'discount']);
+
+// meta as JSON text -> the same without money keys at any depth (before / after objects too) and without the
+// «changes» entries [field, old, new] of a money field; `ip` too when dropIp. Not JSON / not an object: null.
+function cleanMeta(text, { money, dropIp }) {
+  let v;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (v === null || typeof v !== 'object') return null;
+  const walk = (x, key) => {
+    if (Array.isArray(x)) {
+      const items = key === 'changes' && money ? x.filter((c) => !(Array.isArray(c) && MONEY_KEYS.has(String(c[0])))) : x;
+      return items.map((i) => walk(i, null));
+    }
+    if (x && typeof x === 'object') {
+      const o = {};
+      for (const [k, val] of Object.entries(x)) if (!(money && MONEY_KEYS.has(k))) o[k] = walk(val, k);
+      return o;
+    }
+    return x;
+  };
+  const out = walk(v, null);
+  if (dropIp && !Array.isArray(out)) delete out.ip;
+  return JSON.stringify(out);
+}
+
+// The activity meta of a non-admin: the web IP is never in it; without «payments.view» no money, and the text of
+// charge.* / payment.* rows (it holds the amount) goes too.
 function hideMoneyMeta(db, account) {
-  if (has(account, 'payments.view')) return;
-  const paths = MONEY_META_KEYS.map((k) => `'$.${k}'`).join(', ');
-  // meta that isn't JSON can't be checked for money: dropped
-  db.exec(`UPDATE activity_log SET meta = CASE WHEN json_valid(meta) THEN json_remove(meta, ${paths}) ELSE NULL END WHERE meta IS NOT NULL`);
+  const money = !has(account, 'payments.view');
+  const dropIp = !account.is_admin;
+  if (!money && !dropIp) return;
+  db.function('clean_meta', (m) => (m == null ? null : cleanMeta(String(m), { money, dropIp })));
+  db.exec('UPDATE activity_log SET meta = clean_meta(meta) WHERE meta IS NOT NULL'); // not JSON can't be checked: dropped
+  if (money) db.exec(`UPDATE activity_log SET details = NULL WHERE action LIKE 'charge.%' OR action LIKE 'payment.%'`);
 }
 
 // Old / new values of changed fields (phone, ՀԾՀ, fee...) sit in the activity meta; the app blanks it in the dashboard
 // without «students.personal». The only meta a call reads is the chargeId of payment rows (today.list's taken_at).
 function hideActivityMeta(db, account) {
-  if (has(account, 'students.personal')) return hideMoneyMeta(db, account);
-  db.exec(
-    `UPDATE activity_log SET meta = CASE WHEN action IN ('charge.paid', 'charge.created_paid')
-       THEN json_object('chargeId', json_extract(meta, '$.chargeId')) ELSE NULL END WHERE meta IS NOT NULL`
-  );
+  if (!has(account, 'students.personal')) {
+    db.exec(
+      `UPDATE activity_log SET meta = CASE WHEN action IN ('charge.paid', 'charge.created_paid')
+         THEN json_object('chargeId', json_extract(meta, '$.chargeId')) ELSE NULL END WHERE meta IS NOT NULL`
+    );
+  }
+  hideMoneyMeta(db, account);
 }
 
 // Without «students.personal» the app blanks PERSONAL_FIELDS in every result; the file keeps only whether there was one.

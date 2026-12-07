@@ -15,6 +15,9 @@ const MAX_LOGO_BYTES = 100 * 1024;
 const MAX_ROUNDS = 5; // pages of audit per sync (the server sends 500 at a time)
 const MIN_AT = Date.UTC(2020, 0, 1);
 const MAX_AT = Date.UTC(2100, 0, 1);
+// Not imported: one line per extract upload would flood the log (every 12 h per user), and the app writes its own
+// «key confirmed / refused» line (recordDecision). The cursor still moves past them.
+const SKIP_KINDS = new Set(['extract_received', 'extract_fetched', 'key_ok', 'key_refused']);
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 // Outcome of a request that is not a plain success. kind: fail (ladder) | quiet (wait, no ladder) | off (web off).
@@ -46,10 +49,15 @@ function macOk(secretB64, pub, pubMac) {
 
 const safeKind = (k) => String(k ?? '').toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 40) || 'unknown';
 const safeText = (v, n) => (v == null ? null : String(v).replace(/[\u0000-\u001f]/g, ' ').slice(0, n));
-const metaText = (m) => {
-  if (m == null || typeof m !== 'object') return null;
-  const s = JSON.stringify(m);
-  return s.length <= 2000 ? s : null;
+// The IP lives only in meta (the dashboard shows `details` to everyone who sees the activity; webExtract drops meta.ip
+// for non-admins).
+const metaText = (m, ip) => {
+  const base = m != null && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  const withIp = ip ? { ...base, ip } : base;
+  if (!Object.keys(withIp).length) return null;
+  const s = JSON.stringify(withIp);
+  if (s.length <= 2000) return s;
+  return ip ? JSON.stringify({ ip }) : null; // a huge meta is dropped, the IP stays
 };
 
 function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, fetchImpl = fetch, now = () => Date.now(), onActivated = () => {}, log = () => {} }) {
@@ -210,7 +218,9 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
       for (const e of fresh) {
         if (!Number.isInteger(e.at) || e.at < MIN_AT || e.at > MAX_AT) continue; // a bad event is skipped, the cursor still moves past it
         const at = e.at;
-        ins.run(at, at, names.get(e.appUserId) || '—', `web.${safeKind(e.kind)}`, safeText(e.ip, 64), metaText(e.meta));
+        const kind = safeKind(e.kind);
+        if (SKIP_KINDS.has(kind)) continue;
+        ins.run(at, at, names.get(e.appUserId) || '—', `web.${kind}`, null, metaText(e.meta, safeText(e.ip, 64)));
       }
       putSetting('web_audit_after', fresh[fresh.length - 1].id);
     });
@@ -226,9 +236,10 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
     const t = now();
     atomically(() => {
       const del = db.prepare(`DELETE FROM web_users WHERE user_id = ? AND state = 'removed'`);
+      const forget = db.prepare('DELETE FROM settings WHERE key IN (?, ?)'); // the extract's change key and time of this user
       const mark = db.prepare(`UPDATE web_users SET state = 'removed', invite_secret = NULL, invite_expires_at = NULL, synced_at = NULL, updated_at = ? WHERE user_id = ? AND state <> 'removed' AND reset_count = ?`); // a re-invite during the request is left alone
       for (const id of ids) {
-        if (del.run(id).changes) continue;
+        if (del.run(id).changes) { forget.run(`web_extract_key_${id}`, `web_extract_at_${id}`); continue; }
         if (!snap.has(id) || !mark.run(t, id, snap.get(id).reset_count).changes) continue;
         const name = one('SELECT username FROM users WHERE id = ?', id)?.username || String(id);
         run('INSERT INTO activity_log (user, action, details) VALUES (?, ?, ?)', '—', 'web.remove', `${name} (no access)`);
@@ -236,14 +247,47 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
     });
   }
 
+  // The server's own counter and state against ours (an older copy of the data was restored, or the server was reset).
+  // - local 'invited' but the server did not take the invite (its counter is ahead, or equal with another invite):
+  //   our counter jumps above the server's; the same invite (id, secret) is sent again, so no new link is needed.
+  // - local 'active' but the server holds no key for the user: refused, so the UI offers Reset.
+  // snap holds what each row was when the request went out; a row that changed meanwhile is left alone.
+  function reconcile(sent, serverUsers, snap) {
+    if (!Array.isArray(serverUsers)) return false;
+    const sentBy = new Map(sent.map((u) => [u.appUserId, u]));
+    const t = now();
+    let bumped = false;
+    atomically(() => {
+      for (const s of serverUsers) {
+        const was = snap.get(s?.appUserId);
+        const out = sentBy.get(s?.appUserId);
+        if (!was || !out || out.state === 'removed' || !Number.isInteger(s.resetCount)) continue;
+        const row = one('SELECT state, invite_id, reset_count FROM web_users WHERE user_id = ?', s.appUserId);
+        if (!row || row.invite_id !== was.invite_id || row.reset_count !== was.reset_count || row.state !== was.state) continue;
+        const behind = s.resetCount > row.reset_count
+          || (s.resetCount === row.reset_count && s.state === 'invited' && !!out.inviteHash && typeof s.inviteHash === 'string' && s.inviteHash !== out.inviteHash);
+        if (row.state === 'invited' && out.state === 'invited' && behind) {
+          run('UPDATE web_users SET reset_count = ?, synced_at = NULL, updated_at = ? WHERE user_id = ?', Math.max(s.resetCount, row.reset_count) + 1, t, s.appUserId);
+          bumped = true;
+        } else if (row.state === 'active' && s.state !== 'active' && s.state !== 'key_pending') {
+          run(`UPDATE web_users SET state = 'refused', pub = NULL, pub_ok_at = NULL, accepted_at = NULL, invite_secret = NULL, updated_at = ? WHERE user_id = ?`, t, s.appUserId);
+          const name = one('SELECT username FROM users WHERE id = ?', s.appUserId)?.username || String(s.appUserId);
+          run('INSERT INTO activity_log (user, action, details) VALUES (?, ?, ?)', '—', 'web.key_refused', `${name} (server)`);
+        }
+      }
+    });
+    return bumped;
+  }
+
   async function round(token) {
     const users = listUsers(); // service.webUsers.listForSync: the permission code decides who is eligible
-    const snap = new Map(db.prepare('SELECT user_id, invite_id, reset_count FROM web_users').all().map((w) => [w.user_id, w]));
+    const snap = new Map(db.prepare('SELECT user_id, invite_id, reset_count, state FROM web_users').all().map((w) => [w.user_id, w]));
     const r = await send('/v1/web/users', { users, auditAfter: Number(setting('web_audit_after')) || 0 }, token);
     if (r.status !== 200 || !r.json) throw refusal(r);
     const reply = r.json;
     dropRemoved(users, snap);
     if (reply.webEnabled === false) throw new Stop('off');
+    const bumped = reconcile(users, reply.users, snap);
     // Keys first: a key answer is time-critical for the user waiting in the browser, the audit import is not.
     await answerKeys(reply.pendingKeys, token, snap);
     try {
@@ -252,13 +296,18 @@ function createWebSync({ url, db, listUsers, crypt, policy, getToken, clubInfo, 
       log('web', 'audit import failed', err && err.message);
       throw new Stop('fail', 'AUDIT');
     }
-    return Array.isArray(reply.audit) && reply.audit.length >= 500;
+    return bumped || (Array.isArray(reply.audit) && reply.audit.length >= 500); // another round: the bumped invite goes out now
   }
 
   async function work() {
     const token = getToken();
     if (!token) return { ok: false, reason: 'NO_TOKEN' };
-    await syncClub(token);
+    try {
+      await syncClub(token);
+    } catch (err) {
+      if (err instanceof Stop && err.kind === 'off') throw err;
+      log('web', 'club info failed', err instanceof Stop ? err.code : err && err.message); // never blocks the users round
+    }
     for (let i = 0; i < MAX_ROUNDS; i++) {
       if (!(await round(token))) break;
     }
