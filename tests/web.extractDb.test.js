@@ -54,16 +54,61 @@ test('web rpc equals app rpc for every role', async () => {
   assert.equal(compared, Object.keys(roles).length * PARAMS.length);
 });
 
-test('web results do not depend on the process time zone', async () => {
+// No BigInt / Uint8Array may reach a report result: node:sqlite would give numbers, so a divergence must fail loudly.
+function assertPlainValues(v, where) {
+  assert.notEqual(typeof v, 'bigint', where);
+  assert.ok(!(v instanceof Uint8Array), where);
+  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) assertPlainValues(x, where + '.' + k);
+}
+
+test('web results are real, plain values, and the same under any process time zone', async () => {
   const { roles } = await buildClub();
-  const file = roles.admin.built.path;
-  const run = (tz) => spawnSync(process.execPath, [path.join(__dirname, 'fixtures', 'webExtractTz.mjs'), file], {
-    env: { ...process.env, TZ: tz }, encoding: 'utf8',
+  const keys = Object.keys(roles);
+  const files = keys.map((k) => roles[k].built.path);
+  const run = (tz) => spawnSync(process.execPath, [path.join(__dirname, 'fixtures', 'webExtractTz.mjs'), JSON.stringify(files)], {
+    env: { ...process.env, TZ: tz, PARAMS: JSON.stringify(PARAMS) }, encoding: 'utf8', maxBuffer: 1 << 28,
   });
   const a = run('Asia/Yerevan');
   const b = run('America/New_York');
   assert.equal(a.status, 0, a.stderr);
   assert.equal(b.status, 0, b.stderr);
-  assert.equal(b.stdout, a.stdout);
-  assert.ok(a.stdout.length > 1000);
+  const [ra, rb] = [JSON.parse(a.stdout), JSON.parse(b.stdout)];
+  assert.equal(rb.tz, 'America/New_York');
+  assert.deepStrictEqual(rb.web, ra.web); // the zone changes nothing
+  assert.deepStrictEqual(rb.web, rb.node); // and the web results equal node:sqlite's, per role, under New York time
+  const admin = keys.indexOf('admin');
+  for (const [i, [method]] of PARAMS.entries()) {
+    if (method === 'students.save') continue;
+    const r = rb.web[admin][i];
+    if (r.ok === false) assert.equal(r.error, 'NOT_FOUND', method); // only the bad report kind
+    else assert.ok(r.data && Object.keys(r.data).length > 0, method + ' is empty');
+  }
+});
+
+test('plain values only, in every result of every role', async () => {
+  const { roles } = await buildClub();
+  for (const [key, role] of Object.entries(roles)) {
+    const { rpc, adapter } = await webRpcOf(role.built.path);
+    for (const [method, params] of PARAMS) assertPlainValues(rpc.call(method, params), `${key} ${method}`);
+    adapter.close();
+  }
+});
+
+test('bad bytes are EXTRACT_BAD_DB, and the db is read-only', async () => {
+  const { loadSqlite, openExtractDb } = await import('../web/src/extractDb.mjs');
+  const sqlite3 = await loadSqlite();
+  const junk = new Uint8Array(4096).fill(7);
+  assert.throws(() => openExtractDb(sqlite3, junk), /EXTRACT_BAD_DB/);
+  assert.throws(() => openExtractDb(sqlite3, new Uint8Array(0)), /EXTRACT_BAD_DB/);
+  const { roles } = await buildClub();
+  const adapter = openExtractDb(sqlite3, new Uint8Array(fs.readFileSync(roles.admin.built.path)));
+  assert.throws(() => adapter.all('DELETE FROM settings'), /readonly|read-only/i);
+  adapter.close();
+});
+
+test('loadSqlite is once-only: a different locateFile throws', async () => {
+  const { loadSqlite } = await import('../web/src/extractDb.mjs');
+  const first = await loadSqlite();
+  assert.equal(await loadSqlite(), first);
+  assert.throws(() => loadSqlite({ locateFile: (n) => n }), /ALREADY_LOADED/);
 });

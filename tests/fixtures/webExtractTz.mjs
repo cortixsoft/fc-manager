@@ -1,13 +1,19 @@
-// Run as a child with a chosen TZ: prints every report result of the extract (argv[2]) via the WebAssembly adapter.
+// Run as a child with a chosen TZ. argv[2] = JSON list of extract files, env PARAMS = JSON [[method, params]].
+// Prints { web, node }: every call's result through the WebAssembly adapter and through node:sqlite.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { loadSqlite, openExtractDb, createWebRpc } from '../../web/src/extractDb.mjs';
-import { REPORT_METHODS } from '../../electron/reportQueries.mjs';
+import { createExtractRpc } from '../../electron/extractRpc.mjs';
 
-const rpc = createWebRpc(openExtractDb(await loadSqlite(), new Uint8Array(fs.readFileSync(process.argv[2]))));
-const params = { 'dashboard.today.list': { mine: false, date: 'week' }, 'reports.list': { from: '2025-01-01', to: '2026-12-31' },
-  'reports.sheet': { kind: 'debts' }, 'stats.sheet': { from: '2025-12', to: '2026-11' }, 'individual.sheet': { from: '2025-12', to: '2026-11' } };
-const out = {};
-for (const m of REPORT_METHODS) out[m] = rpc.call(m, params[m] || {});
-out.attendance = rpc.call('reports.sheet', { kind: 'attendance', period: '2026-10' });
-out.joins = rpc.call('reports.sheet', { kind: 'joinsLeaves', from: '2025-01-01', to: '2026-11-30' });
+const { openAdapter } = createRequire(import.meta.url)('../helpers/extractAdapter.js');
+const files = JSON.parse(process.argv[2]);
+const params = JSON.parse(process.env.PARAMS);
+const sqlite3 = await loadSqlite();
+const out = { tz: process.env.TZ, web: [], node: [] };
+for (const file of files) {
+  const web = createWebRpc(openExtractDb(sqlite3, new Uint8Array(fs.readFileSync(file))));
+  const node = createExtractRpc(await openAdapter(file, { readOnly: true }));
+  out.web.push(params.map(([m, p]) => web.call(m, p)));
+  out.node.push(params.map(([m, p]) => node.call(m, p)));
+}
 console.log(JSON.stringify(out));

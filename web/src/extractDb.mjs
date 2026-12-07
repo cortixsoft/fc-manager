@@ -4,13 +4,21 @@ import { createExtractRpc, bindParams } from '../../electron/extractRpc.mjs';
 
 // loadSqlite({ locateFile }): the browser build passes Vite's URL of sqlite3.wasm (e.g.
 // `(name) => name.endsWith('.wasm') ? wasmUrl : name`); in Node the package finds its own .wasm.
+// Loaded once: a later call with a different locateFile throws instead of silently ignoring it.
+// OPFS: the package has no switch to turn its OPFS VFS off. It needs a worker plus SharedArrayBuffer
+// (COOP/COEP), neither of which this page has, so it does not install; we never use it.
 let loading = null;
+let loadedWith = null;
 export function loadSqlite(options = {}) {
-  if (!loading) {
-    loading = import('@sqlite.org/sqlite-wasm')
-      .then((m) => m.default(options.locateFile ? { locateFile: options.locateFile } : {}))
-      .catch((err) => { loading = null; throw err; });
+  const locate = options.locateFile || null;
+  if (loading) {
+    if (locate !== loadedWith) throw new Error('SQLITE_ALREADY_LOADED_WITH_OTHER_OPTIONS');
+    return loading;
   }
+  loadedWith = locate;
+  loading = import('@sqlite.org/sqlite-wasm')
+    .then((m) => m.default(locate ? { locateFile: locate } : {}))
+    .catch((err) => { loading = null; loadedWith = null; throw err; });
   return loading;
 }
 
@@ -30,12 +38,22 @@ const plain = (row) => Object.assign(Object.create(null), row);
 export function openExtractDb(sqlite3, bytes) {
   const { capi, wasm, oo1 } = sqlite3;
   const db = new oo1.DB(':memory:', 'c');
-  const p = wasm.allocFromTypedArray(bytes); // sqlite takes over this memory (FREEONCLOSE)
-  const rc = capi.sqlite3_deserialize(
-    db.pointer, 'main', p, bytes.length, bytes.length,
-    capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE,
-  );
-  if (rc) { db.close(); throw new Error(`EXTRACT_BAD_DB ${rc}`); }
+  let p = 0;
+  try {
+    p = wasm.allocFromTypedArray(bytes);
+    const rc = capi.sqlite3_deserialize(
+      db.pointer, 'main', p, bytes.length, bytes.length,
+      capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_READONLY, // read-only: nothing can write
+    );
+    p = 0; // sqlite owns the buffer now, also when it fails (FREEONCLOSE)
+    if (rc) throw new Error(`deserialize ${rc}`);
+    // Not a database -> throws; zero bytes make a valid but empty one, which is no extract either.
+    if (!db.selectValue('SELECT count(*) FROM sqlite_master')) throw new Error('empty');
+  } catch (err) {
+    if (p) wasm.dealloc(p);
+    db.close();
+    throw new Error('EXTRACT_BAD_DB', { cause: err });
+  }
   const rows = (sql, params) => db.exec({ sql, bind: withPrefixes(sql, params), rowMode: 'object', returnValue: 'resultRows' });
   return {
     all: (sql, params) => rows(sql, params).map(plain),
