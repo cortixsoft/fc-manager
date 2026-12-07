@@ -476,6 +476,20 @@ test('M6: an upload that dies without a status is explained by a tiny probe: 409
   assert.deepEqual(fs.readdirSync(t.tmp), []);
 });
 
+test('M1: a 503 probe answer with Retry-After is honoured (the header is parsed as digits)', async () => {
+  const calls = [];
+  const t = await extractsSetup((url, opts) => {
+    calls.push(opts.headers['content-length']);
+    if (opts.headers['content-length'] !== '1') return Promise.reject(new TypeError('fetch failed'));
+    return Promise.resolve(jsonRes(503, { error: 'BUSY' }, { 'retry-after': '120' }));
+  });
+  await t.ex.runOnce({ userIds: [t.people[0]] });
+  t.clock.t += 60 * 1000;
+  const n = calls.length;
+  await t.ex.runOnce({ userIds: [t.people[0]] });
+  assert.equal(calls.length, n, 'Retry-After is honoured for a 503 too');
+});
+
 // ---------------------------------------------------------------- M2
 
 test('M2: a repeated request id for an invite returns the current link, no second invite, and no secret is stored', async () => {

@@ -77,6 +77,13 @@ test('nothing in the web sources writes browser storage', () => {
   }
 });
 
+test('I3: wheel and scroll count as activity (passive, capture)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'web', 'src', 'App.jsx'), 'utf8');
+  const list = /const ACTIVITY_EVENTS = \[([^\]]*)\]/.exec(src)[1];
+  for (const e of ['mousemove', 'keydown', 'pointerdown', 'touchstart', 'wheel', 'scroll']) assert.ok(list.includes(`'${e}'`), e);
+  assert.ok(/passive: true, capture: true/.test(src));
+});
+
 test('a loggedOut state reloads the page', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'web', 'src', 'App.jsx'), 'utf8');
   assert.ok(/loggedOut/.test(src) && /location\.reload\(\)/.test(src));

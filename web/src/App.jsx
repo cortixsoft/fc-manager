@@ -15,7 +15,10 @@ import Reports from './screens/Reports';
 import IdleNotice from './screens/IdleNotice';
 import ErrorScreen from './screens/ErrorScreen';
 
-const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'pointerdown', 'touchstart'];
+import { fetchWasm as fetchWasmBytes } from './wasmFetch.mjs';
+
+// wheel / scroll count too: reading a long report with the wheel must not end the session as idle.
+const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'pointerdown', 'touchstart', 'wheel', 'scroll'];
 const THROTTLE_MS = 1000;
 // «?err=CODE» comes from the reload after a session ended; only a plain code is accepted.
 function noticeFromLocation() {
@@ -24,12 +27,7 @@ function noticeFromLocation() {
   return /^[A-Z_]{1,30}$/.test(code) ? code : '';
 }
 const locateFile = (name) => (name.endsWith('.wasm') ? wasmUrl : name);
-// The wasm is code too: fetch it with its build-time sha384 (the browser refuses a changed file) and hand the bytes over.
-async function fetchWasm() {
-  const res = await fetch(wasmUrl, { integrity: __SQLITE_WASM_SHA384__, credentials: 'omit' });
-  if (!res.ok) throw new Error('WASM_FETCH_FAILED');
-  return new Uint8Array(await res.arrayBuffer());
-}
+const fetchWasm = () => fetchWasmBytes((...a) => fetch(...a), wasmUrl, __SQLITE_WASM_SHA384__);
 
 // Language: hy by default, a switch on the login / invite screens; kept in memory only.
 export default function App({ invite }) {
@@ -74,6 +72,8 @@ function Pages({ invite, lang, setLang }) {
     else if (name === 'idleCleared') setIdle(false);
     else if (name === 'loggedOut') {
       if (info && info.reason === 'logout') window.location.reload();
+      // A reload is the cure here, so stay on a screen with a Reload button instead of bouncing to the login form.
+      else if (info && info.code === 'PAGE_OUTDATED') { setFatal({ code: info.code }); setView('fatal'); }
       // The message survives the reload as a plain error code in the address (never a secret).
       else window.location.replace(`/?err=${info?.code || 'SESSION'}`);
     }
@@ -104,7 +104,7 @@ function Pages({ invite, lang, setLang }) {
   }, []);
 
   const failToLogin = (err) => {
-    if (err.code === 'EXTRACT_BAD') { setFatal(err); return setView('fatal'); }
+    if (err.code === 'EXTRACT_BAD' || err.code === 'PAGE_OUTDATED') { setFatal(err); return setView('fatal'); }
     setNotice(err.code || 'ERROR');
     return setView('login');
   };
@@ -136,7 +136,10 @@ function Pages({ invite, lang, setLang }) {
   } else if (view === 'waiting') {
     body = <Waiting kind={waitKind} error={waitError} onRefresh={refreshWaiting} onLogout={logout} />;
   } else if (view === 'fatal') {
-    body = <ErrorScreen text={t(errorKey(fatal))} buttonLabel={t('web.page.logout')} onButton={logout} />;
+    const outdated = fatal && fatal.code === 'PAGE_OUTDATED';
+    body = outdated
+      ? <ErrorScreen text={t(errorKey(fatal))} buttonLabel={t('web.page.reload')} onButton={() => window.location.reload()} />
+      : <ErrorScreen text={t(errorKey(fatal))} buttonLabel={t('web.page.logout')} onButton={logout} />;
   } else if (view === 'reports') {
     body = (
       <Reports session={session.current} api={api.current} club={club} version={version} onLogout={logout}

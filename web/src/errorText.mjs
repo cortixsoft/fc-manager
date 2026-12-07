@@ -5,6 +5,8 @@ export const ERROR_KEYS = {
   RATE_LIMIT: 'web.page.errLocked',
   INVITE_INVALID: 'web.page.errInvite',
   EXTRACT_BAD: 'web.page.errExtract',
+  EXTRACT_OLD_API: 'web.page.errOldApi',
+  PAGE_OUTDATED: 'web.page.errPageOutdated',
   SESSION: 'web.page.errSessionEnded',
   NETWORK: 'web.page.errNetwork',
   CODE_EXPIRED: 'web.page.errCodeExpired',

@@ -3,6 +3,7 @@
 // code() (at most 5 min); after that only the non-extractable private key stays (to fetch a newer extract on
 // «Թարմացնել»). Every async step checks a generation number, so a logout / idle end during a download wins.
 import { openExtractDb, createWebRpc } from './extractDb.mjs';
+import { REPORT_API } from '../../electron/reportQueries.mjs';
 
 const MIN_PASSWORD = 12;
 const WARN_MS = 4 * 60 * 1000;
@@ -210,7 +211,9 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
   async function openLatest(g) {
     const f = await api.extract();
     guard(g);
-    let next = null;
+    // An extract made for another report API would show wrong numbers or fail oddly: refuse before opening anything.
+    if (f.reportApi !== REPORT_API) throw fail('EXTRACT_OLD_API');
+    let next = null, rpcNext = null;
     try {
       const dk = await crypto.unwrapDataKey(f.wrappedDk, privateKey, ownPub);
       guard(g);
@@ -221,14 +224,17 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
       guard(g);
       next = openExtractDb(sqlite3, plain);
       guard(g); // ended while sqlite opened: the new adapter must not outlive the session
+      rpcNext = createWebRpc(next);
+      if (rpcNext.meta.reportApi !== REPORT_API) throw fail('EXTRACT_OLD_API'); // the header lied: the file decides
     } catch (e) {
       if (next) { try { next.close(); } catch { /* closed */ } }
       if (e && e.code === 'SESSION' && g !== gen) throw e;
+      if (e && (e.code === 'EXTRACT_OLD_API' || e.code === 'PAGE_OUTDATED')) throw e;
       throw fail('EXTRACT_BAD', e); // never partial data: the old one (if any) stays untouched
     }
     if (adapter) adapter.close();
     adapter = next;
-    webRpc = createWebRpc(adapter);
+    webRpc = rpcNext;
     madeAt = f.madeAt;
   }
 

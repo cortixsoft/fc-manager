@@ -147,7 +147,7 @@ function createWebExtracts({
       try { json = text ? JSON.parse(text) : null; } catch {}
       let retryAfterMs = 0;
       const ra = res.headers && res.headers.get && res.headers.get('retry-after');
-      if (ra && /^d{1,6}$/.test(ra.trim())) retryAfterMs = Math.min(Number(ra) * 1000, MAX_RETRY_AFTER_MS);
+      if (ra && /^\d{1,6}$/.test(ra.trim())) retryAfterMs = Math.min(Number(ra) * 1000, MAX_RETRY_AFTER_MS);
       return { status: res.status, json, retryAfterMs };
     } catch {
       return null;

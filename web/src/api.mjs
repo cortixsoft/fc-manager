@@ -13,13 +13,14 @@ export class ApiError extends Error {
 
 // fetchImpl is injectable for tests; the page uses the global one.
 export function createApi(fetchImpl = (...a) => globalThis.fetch(...a)) {
-  async function send(path, { method = 'GET', body } = {}) {
+  async function send(path, { method = 'GET', body, keepalive } = {}) {
     let res;
     try {
       res = await fetchImpl(path, {
         method,
         credentials: 'same-origin',
         cache: 'no-store',
+        ...(keepalive ? { keepalive: true } : {}),
         headers: body === undefined ? {} : { 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -33,7 +34,7 @@ export function createApi(fetchImpl = (...a) => globalThis.fetch(...a)) {
     return res;
   }
   const json = async (path, opts) => (await send(path, opts)).json();
-  const post = (path, body) => json(path, { method: 'POST', body });
+  const post = (path, body, extra) => json(path, { method: 'POST', body, ...extra });
 
   return {
     kdf: (username) => json(`/api/kdf?u=${encodeURIComponent(username)}`),
@@ -41,7 +42,8 @@ export function createApi(fetchImpl = (...a) => globalThis.fetch(...a)) {
     inviteTotp: ({ enrollTicket, code }) => post('/api/invite/totp', { enrollTicket, code }),
     login: ({ username, authKey }) => post('/api/login', { username, authKey }),
     totp: ({ ticket, code }) => post('/api/totp', { ticket, code }),
-    logout: () => post('/api/logout', {}),
+    // keepalive: the page reloads right after, which would cancel a plain request and leave the cookie alive
+    logout: () => post('/api/logout', {}, { keepalive: true }),
     password: (body) => post('/api/password', body),
     club: () => json('/api/club'),
     clubLogoUrl: () => '/api/club/logo',

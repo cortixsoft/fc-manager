@@ -384,6 +384,70 @@ test('acceptInvite: BAD_REQUEST and unknown codes -> UNEXPECTED; INVITE_INVALID 
   await assert.rejects(session.acceptInvite(args), { code: 'INVITE_INVALID' });
 });
 
+test('I2: an extract for another report API (x-report-api header) is refused with EXTRACT_OLD_API, nothing opened', async () => {
+  const u = users.get('anna');
+  await giveExtract(445);
+  const saved = u.extract;
+  try {
+    const server = fakeServer();
+    const inner = server.fetch;
+    server.fetch = async (url, init) => {
+      const res = await inner(url, init);
+      if (url !== '/api/extract') return res;
+      return new Response(await res.arrayBuffer(), { headers: { ...Object.fromEntries(res.headers), 'x-report-api': '2' } });
+    };
+    const { session, events } = setup({ server });
+    await session.login({ username: 'anna', password: 'another long password' });
+    await assert.rejects(session.code(GOOD_CODE), { code: 'EXTRACT_OLD_API' });
+    assert.deepEqual(events, [['loggedOut', 'failed']]);
+    assert.throws(() => session.rpc('groups.list', {}), { code: 'NOT_READY' });
+  } finally { u.extract = saved; }
+});
+
+test('I2: errorKey maps EXTRACT_OLD_API and PAGE_OUTDATED to their own texts (hy + en)', async () => {
+  const { errorKey } = await import('../web/src/errorText.mjs');
+  const { dictionaries } = await import('../electron/locales.mjs');
+  for (const [code, key] of [['EXTRACT_OLD_API', 'web.page.errOldApi'], ['PAGE_OUTDATED', 'web.page.errPageOutdated']]) {
+    assert.equal(errorKey({ code }), key);
+    assert.ok(dictionaries.en[key] && dictionaries.hy[key]);
+  }
+  assert.ok(dictionaries.en['web.page.reload'] && dictionaries.hy['web.page.reload']);
+});
+
+test('M5: a failed wasm fetch (404, integrity error) is PAGE_OUTDATED; a good one returns the bytes', async () => {
+  const { fetchWasm } = await import('../web/src/wasmFetch.mjs');
+  let seen;
+  const ok = async (url, opts) => { seen = [url, opts]; return new Response(new Uint8Array([1, 2, 3])); };
+  assert.deepEqual([...await fetchWasm(ok, '/a.wasm', 'sha384-x')], [1, 2, 3]);
+  assert.deepEqual(seen, ['/a.wasm', { integrity: 'sha384-x', credentials: 'omit' }]);
+  await assert.rejects(fetchWasm(async () => new Response('', { status: 404 }), '/a.wasm', 'sha384-x'), { code: 'PAGE_OUTDATED' });
+  await assert.rejects(fetchWasm(async () => { throw new TypeError('integrity'); }, '/a.wasm', 'sha384-x'), { code: 'PAGE_OUTDATED' });
+});
+
+test('M5: a PAGE_OUTDATED from the sqlite loader is not turned into EXTRACT_BAD', async () => {
+  const u = users.get('anna');
+  await giveExtract(446);
+  const saved = u.extract;
+  try {
+    const session = sessionMod.createSession({
+      api: apiMod.createApi(fakeServer().fetch), crypto: C, sqlite: () => Promise.reject(Object.assign(new Error('x'), { code: 'PAGE_OUTDATED' })),
+    });
+    await session.login({ username: 'anna', password: 'another long password' });
+    await assert.rejects(session.code(GOOD_CODE), { code: 'PAGE_OUTDATED' });
+  } finally { u.extract = saved; }
+});
+
+test('M4: logout is sent with keepalive and no-store', async () => {
+  const seen = [];
+  const api = apiMod.createApi(async (url, init) => { seen.push([url, init]); return new Response('{"ok":true}'); });
+  await api.logout();
+  assert.equal(seen[0][0], '/api/logout');
+  assert.equal(seen[0][1].keepalive, true);
+  assert.equal(seen[0][1].cache, 'no-store');
+  await api.me();
+  assert.equal(seen[1][1].keepalive, undefined);
+});
+
 test('a failure after the code step (tampered extract) ends the session itself: EXTRACT_BAD, loggedOut "failed", nothing kept', async () => {
   const u = users.get('anna');
   await giveExtract(444);

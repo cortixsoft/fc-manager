@@ -21,18 +21,18 @@
     "cross-env": "^10.1.0",
     "electron": "^45.2.1",
     "electron-builder": "^26.18.0",
+    "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
+    "qrcode": "^1.5.4",
     "vite": "^8.3.5",
     "wait-on": "^9.5.1"
   },
   "dependencies": {
-    "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "docxtemplater": "^3.71.1",
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "lucide-react": "^1.67.0",
     "nodemailer": "^7.0.13",
     "pizzip": "^3.3.0",
-    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
