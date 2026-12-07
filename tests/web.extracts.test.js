@@ -80,6 +80,7 @@ async function openLocked(put, priv) {
   const body = put.body;
   const wrapped = Buffer.from(put.headers['x-wrapped-dk'], 'base64url');
   assert.equal(wrapped.length, 101);
+  assert.match(put.headers['x-wrapped-dk'], /^[A-Za-z0-9_-]{135}$/, 'the exact shape the server accepts');
   assert.equal(wrapped.toString('base64url'), put.headers['x-wrapped-dk'], 'base64url, no padding');
   assert.equal(format.dkIdOf(wrapped), body.subarray(16, 24).toString('hex'), 'dkId in the file header');
   assert.equal(format.kidOf(dec.publicRawFromKey(priv)), body.subarray(8, 16).toString('hex'), 'kid in the file header');
