@@ -12,7 +12,8 @@ const validInvite = (row, now) => row && row.state === 'invited' && row.invite_i
 
 // What the server is told about each web user. A user who is inactive or has lost the reports rights is
 // sent as removed, so their web access closes at the next sync.
-function listForSync(db, now, eligible = () => true) {
+function listForSync(db, now, eligible) {
+  if (typeof eligible !== 'function') throw new Error('listForSync needs an eligible() check');
   const rows = db
     .prepare(
       `SELECT w.*, u.username, u.full_name, u.is_admin, u.rights, u.role_id, u.active, u.group_ids
@@ -22,13 +23,14 @@ function listForSync(db, now, eligible = () => true) {
   return rows.map((r) => {
     const live = r.state !== 'removed' && !!r.active && eligible(r);
     const state = !live ? 'removed' : r.state === 'active' ? 'active' : 'invited';
+    const inviteHash = live && validInvite(r, now) ? sha256Hex(r.invite_id) : null;
     return {
       appUserId: r.user_id,
       username: r.username,
       displayName: r.full_name || r.username,
       state,
-      inviteHash: live && validInvite(r, now) ? sha256Hex(r.invite_id) : null,
-      inviteExpiresAt: r.invite_expires_at,
+      inviteHash,
+      inviteExpiresAt: inviteHash ? r.invite_expires_at : null,
       resetCount: r.reset_count,
     };
   });
@@ -54,7 +56,7 @@ function createWebUsers({ db, crypt, policy, now = () => Date.now(), log, AppErr
   }
 
   const userRow = (id) => one('SELECT * FROM users WHERE id = ?', Number(id));
-  const linkOf = (id, secret, address) => `${address}/invite/${id}#${secret}`;
+  const linkOf = (id, secret, address) => `${String(address).replace(/\/+$/, '')}/invite/${id}#${secret}`;
 
   function currentLink(row) {
     const { enabled, address } = policy.get();

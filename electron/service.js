@@ -2611,6 +2611,8 @@ function createService(db, { onWrite, getNotify, getWebPolicy, crypt, clock = ()
   }
 
   const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|export|history|runs|links)$/;
+  // webUsers.link only reads, and its answer holds the invite secret: it must never reach rpc_requests.
+  const isRead = (m) => READ_ONLY.test(m) || m === 'webUsers.link';
   Object.assign(methods, auth.methods);
   // Web reports users (electron/web/users.js): who may open Reports on the web, and their invite links.
   const webUsers = createWebUsers({
@@ -2784,9 +2786,9 @@ function createService(db, { onWrite, getNotify, getWebPolicy, crypt, clock = ()
   function call(method, params, ctx = {}) {
     const fn = methods[method];
     if (!fn && !method.startsWith('locks.')) return { ok: false, error: 'UNKNOWN_METHOD' };
-    const write = !READ_ONLY.test(method);
+    const write = !isRead(method);
     // Request id from a LAN client (electron/network.js): a write is done once, a repeat gets the saved answer.
-    const rid = write && !method.startsWith('auth.') && typeof ctx.rid === 'string' && ctx.rid.length > 0 && ctx.rid.length <= 80 ? ctx.rid : null;
+    const rid = write && !method.startsWith('auth.') && method !== 'webUsers.invite' && typeof ctx.rid === 'string' && ctx.rid.length > 0 && ctx.rid.length <= 80 ? ctx.rid : null;
     try {
       const pc = ctx.pc || ctx.user || null;
       const gate = auth.check(method, write, ctx, params || {});

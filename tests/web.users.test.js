@@ -171,9 +171,25 @@ test('expired invite gives inviteHash null', () => {
   const uid = mk('boss', ['reports.dashboard', 'reports.view']);
   call('webUsers.invite', { userId: uid });
   const row = db.prepare('SELECT invite_expires_at FROM web_users WHERE user_id = ?').get(uid);
-  const live = listForSync(db, row.invite_expires_at - 1);
+  const live = listForSync(db, row.invite_expires_at - 1, () => true);
   assert.match(live[0].inviteHash, /^[0-9a-f]{64}$/);
-  const late = listForSync(db, row.invite_expires_at + 1);
+  const late = listForSync(db, row.invite_expires_at + 1, () => true);
   assert.equal(late[0].inviteHash, null);
   assert.equal(late[0].state, 'invited');
+  assert.equal(late[0].inviteExpiresAt, null);
+  assert.throws(() => listForSync(db, 0), /eligible/);
+});
+
+test('invite and link with a request id leave no secret in rpc_requests; a trailing slash in the address is dropped', () => {
+  const { db, service, mk, policy } = setup();
+  const token = service.call('auth.login', { username: 'admin', password: 'admin1' }).result.token;
+  const uid = mk('boss', ['reports.dashboard', 'reports.view']);
+  policy.get = () => ({ enabled: true, address: ADDRESS + '/' });
+  const inv = service.call('webUsers.invite', { userId: uid }, { token, rid: 'r1' }).result;
+  service.call('webUsers.link', { userId: uid }, { token, rid: 'r2' });
+  assert.ok(!inv.link.includes('com//'));
+  const secret = inv.link.split('#')[1];
+  const dump = JSON.stringify(db.prepare('SELECT * FROM rpc_requests').all());
+  assert.ok(!dump.includes(secret));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM rpc_requests WHERE rid IN ('r1','r2')").get().n, 0);
 });
