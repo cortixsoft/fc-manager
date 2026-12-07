@@ -39,12 +39,56 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-14 | P3 | Server control from the CortixSoft Telegram bot (maintenance buttons) | medium |
 | BL-22 | P3 | More in the parents' bot: announcements, attendance, timetable, Telegram reminders for overdue | medium |
 | BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
+| BL-30 | P3 (with BL-05 / BL-08) | New installer: CortixSoft look + choose Demo or Licensed (key checked before install) | medium |
 | BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
 | BL-23 | Done (live 2026-12-06) | cortixsoft.com — a sales-ready company website | medium |
 | BL-26 | Done (2026-12-06, 1.11.7) | Move the product repos to `cortixsoft` (`fc-manager`, `cortixsoft-server`) | small |
 | BL-27 | Done (2026-12-07) | Rename the server side from "fcm" to "cortixsoft" (service, folders, data, user, host, keys) | small–medium |
+
+---
+
+## BL-30 · New installer: CortixSoft look + choose Demo or Licensed
+
+**Priority:** P3 (comes with BL-05 demo and BL-08 licences) · **Added:** 2026-12-07 · **Status:** idea ·
+**Size:** medium (custom installer pages + licence check; small for the look alone)
+
+### What we want
+The installer should look like a CortixSoft product, and before installing ask how the client wants to use
+FC Manager:
+1. **CortixSoft look:** logo, colours, name on every page (welcome, progress, finish); "CortixSoft" as
+   publisher, website and support contact on the finish page. Overlaps BL-12 point 4 (installer logo) — do
+   them together.
+2. **Choose the version** (names proposed, owner to pick):
+   - **«Փորձել անվճար — 7 օր» / "Try free for 7 days"** (the demo, BL-05).
+   - **«Ունեմ լիցենզիա» / "I have a licence"** (the full version).
+3. **"I have a licence" → a field for the licence key.** The installer checks it; only a valid key continues
+   to the install. A wrong / expired key shows a clear message and a "contact us" link, and does not install.
+4. Then the usual pages: folder, install, finish (start FC Manager).
+
+### Design notes
+- **The installer check is for convenience, not protection.** Anyone can copy installed files, so the app
+  itself must check the licence at every start (BL-01 / BL-08); the installer only stops a wrong key early
+  and saves the key so the app does not ask again.
+- **How the key is checked:** online at api.cortixsoft.com (key → valid / expired / used on too many PCs,
+  plus the client name to show "Licensed to: …"). No internet: say so and offer "Try again" or install as
+  demo now and enter the key later in the app (data is kept, as in BL-05).
+- **Demo picked:** install as usual; the app registers the 7 days with our server on first run (BL-05).
+- **Updates must not show these pages.** Auto-updates run silently and keep the licence and data; a
+  reinstall over an existing install finds the saved key and skips the question.
+- **Client-ready installer (BL-28):** when we build an installer for a specific client the key is already
+  inside, so the page is filled in (or skipped).
+- **Secondary PCs:** the licence belongs to the club, not to each PC — a secondary PC joining the main PC
+  over the network should not need its own key (decide with BL-24 packages: max PCs per package).
+- **Technical:** electron-builder NSIS with an assisted (non one-click) installer, custom pages from an
+  `installer.nsh` include, header / sidebar images in `build/`. Texts in hy and en (installer language =
+  Windows language or a choice on the first page).
+
+### Open questions for the owner
+- Final names for the two choices.
+- Should a wrong key allow "install as demo instead", or stop completely?
+- Is installing without internet allowed for licensed clients (key checked later by the app)?
 
 ---
 
