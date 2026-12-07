@@ -22,28 +22,48 @@ const CALLS = [
   ['individual.sheet', { from: '2026-01', to: '2026-12' }], ['groups.list', {}], ['students.list', {}],
 ];
 
-async function main() {
-  const src = process.argv[2];
-  if (!src || !fs.existsSync(src)) throw new Error('usage: node tools/extract-size.js <copy-of-club.db>');
-  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'extract-size-'));
-  const { createExtractRpc } = await import('../electron/extractRpc.mjs');
-  console.log(`source: ${mb(fs.statSync(src).size)} MB`);
-  for (const { key, user } of ROLES) {
-    const outPath = path.join(outDir, `${key}.db`);
-    let t0 = performance.now();
-    const built = await buildExtract({ snapshotPath: src, user, clubName: 'Size test', now: new Date(), outPath });
-    const buildMs = ms(t0);
-    const gz = zlib.gzipSync(fs.readFileSync(outPath)).length;
-    t0 = performance.now();
-    const rpc = createExtractRpc(await openAdapter(outPath, { readOnly: true }));
+// Extracts hold club data: always close the databases, then remove the temp folder (with retries:
+// Windows releases file locks a moment late).
+function removeDir(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+    console.error(`temp folder not removed: ${dir}`);
+  }
+}
+
+async function measureRole({ key, user }, src, outDir, createExtractRpc) {
+  const outPath = path.join(outDir, `${key}.db`);
+  let t0 = performance.now();
+  const built = await buildExtract({ snapshotPath: src, user, clubName: 'Size test', now: new Date(), outPath });
+  const buildMs = ms(t0);
+  const gz = zlib.gzipSync(fs.readFileSync(outPath)).length;
+  t0 = performance.now();
+  const adapter = await openAdapter(outPath, { readOnly: true });
+  try {
+    const rpc = createExtractRpc(adapter);
     const openMs = ms(t0);
     t0 = performance.now();
     const results = CALLS.map(([m, p]) => rpc.call(m, p));
     const callsMs = ms(t0);
-    console.log(`${key}: extract ${mb(built.bytes)} MB, gzip ${mb(gz)} MB, build ${buildMs} ms, open ${openMs} ms, 8 calls ${callsMs} ms (${results.filter((r) => r.ok).length}/8 ok)`);
+    const okCount = results.filter((r) => r.ok).length;
+    console.log(`${key}: extract ${mb(built.bytes)} MB, gzip ${mb(gz)} MB, build ${buildMs} ms, open ${openMs} ms, 8 calls ${callsMs} ms (${okCount}/8 ok)`);
+  } finally {
+    adapter.db.close();
   }
-  // Windows keeps the open databases locked until exit; the OS temp folder is cleaned later anyway.
-  try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* still locked */ }
+}
+
+async function main() {
+  const src = process.argv[2];
+  if (!src || !fs.existsSync(src)) throw new Error('usage: node tools/extract-size.js <copy-of-club.db>');
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'extract-size-'));
+  try {
+    const { createExtractRpc } = await import('../electron/extractRpc.mjs');
+    console.log(`source: ${mb(fs.statSync(src).size)} MB`);
+    for (const role of ROLES) await measureRole(role, src, outDir, createExtractRpc);
+  } finally {
+    removeDir(outDir);
+  }
 }
 
 main().catch((e) => { console.error(e.message); process.exit(1); });
