@@ -303,10 +303,12 @@ accountant reports anyway:
 - Legal: the agreement says who may access, that data is stored encrypted outside the club, and (way B only) that we can
   read the report data.
 
+### Decided (owner, 2026-12-07)
+- **All reports** — everything in «Հաշվետվություններ», with all its exports.
+- **Several people per client** (e.g. accountant + director), each with their own login + 2FA, each removable on its own.
+
 ### Open questions for the owner
 - Way **A** (browser decrypts, we still can't read — recommended) or **B** (simpler, we can read the reports data)?
-- Which reports exactly — all of «Հաշվետվություններ», or the accounting ones (payments, debts, ՀԴՄ receipts, discounts)?
-- One accountant per client, or several (e.g. accountant + director)?
 
 ---
 
