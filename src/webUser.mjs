@@ -24,3 +24,9 @@ export function webUserStatusText(row, now, t) {
   if (row.state === 'invited') return row.inviteExpiresAt && row.inviteExpiresAt <= now ? t('web.stateExpired') : t('web.stateInvited');
   return '';
 }
+
+// The host's own answer (webUsers.list `eligible`) wins when the user is in the list; canTickWeb is the fallback.
+export function mayTickWeb(row, user, policy) {
+  if (!policy || !policy.enabled) return false;
+  return row && typeof row.eligible === 'boolean' ? row.eligible : canTickWeb(user, policy);
+}

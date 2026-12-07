@@ -387,7 +387,10 @@ export function UsersSettings() {
           user={editing}
           roles={roles}
           groups={groups}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            setEditing(null);
+            load(); // the Web badge may have changed inside the form
+          }}
           onSaved={async (r) => {
             setEditing(null);
             // The first admin signs this computer in straight away.

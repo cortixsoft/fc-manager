@@ -2553,7 +2553,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
         groups: ['group.%', 'schedule.%'],
         contracts: ['contract.%', 'template.%', 'file.%'],
         notes: ['note.%'],
-        users: ['auth.%', 'user.%', 'role.%'],
+        users: ['auth.%', 'user.%', 'role.%', 'web.%'],
         system: ['settings.%', 'data.%', 'demo.%', 'feature.%'],
       };
       const where = ['(scope_all() OR in_scope(s.group_id))'];
