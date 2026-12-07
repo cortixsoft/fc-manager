@@ -4,7 +4,7 @@
 
 import { readMeta } from './extractMeta.mjs';
 import { createReportQueries, REPORT_METHODS, ReportError } from './reportQueries.mjs';
-import { allowed, filterResult, has } from './reportAccess.mjs';
+import { allowed, filterResult, has, outOfScope } from './reportAccess.mjs';
 
 // Named parameters the SQL does not use are dropped (node:sqlite rejects extras); missing ones become null.
 export function bindParams(sql, params = {}) {
@@ -40,13 +40,14 @@ export function createExtractRpc(adapter) {
     clock: () => new Date(fixed.getTime()),
     settings: () => Object.fromEntries(adapter.all('SELECT key, value FROM settings').map((r) => [r.key, r.value])),
     may: (perm) => has(account, perm),
-    user: meta.user.username,
+    user: meta.user.fullName || meta.user.username, // as the app names the signed-in user (ctx.user = paid_by)
   };
 
   function call(method, params) {
     try {
       if (!REPORT_METHODS.includes(method)) return { ok: false, error: 'READ_ONLY' };
       if (!allowed(method, params, account)) return { ok: false, error: 'FORBIDDEN' };
+      if (outOfScope(method, account)) return { ok: false, error: 'OUT_OF_SCOPE' };
       const data = filterResult(method, queries[method](params || {}, env), account);
       return { ok: true, data };
     } catch (err) {

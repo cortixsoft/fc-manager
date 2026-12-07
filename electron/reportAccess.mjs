@@ -46,11 +46,28 @@ export function hideMoney(s, account) {
 // «Անհատական»: the packages' amounts only for those who see payments.
 export const hideRowMoney = (r) => ({ ...r, monthly_fee: null, overdue: 0, package: r.package ? { ...r.package, amount: null, status: null } : null });
 
+// «Անհատական» sheet: amounts only with «payments.view», the parent's phone only with «students.personal».
+function hideIndividual(result, account) {
+  const pay = has(account, 'payments.view');
+  const personal = has(account, 'students.personal');
+  const phoneShown = (r) => r.parent_phone != null;
+  if (pay && (personal || !result.months.some((m) => m.rows.some(phoneShown)))) return result;
+  const row = (r) => {
+    const x = pay ? r : hideRowMoney(r);
+    return !personal && 'parent_phone' in x ? { ...x, parent_phone: null } : x;
+  };
+  return { months: result.months.map((m) => ({ ...m, rows: m.rows.map(row) })) };
+}
+
+// Calls a user limited to some groups may not make: they show the whole club (the app answers OUT_OF_SCOPE).
+export const WHOLE_CLUB_METHODS = ['individual.sheet', 'stats.sheet'];
+export const outOfScope = (method, account) =>
+  !!account && !account.is_admin && Array.isArray(account.groups) && WHOLE_CLUB_METHODS.includes(method);
+
 export function filterResult(method, result, account) {
   if (!account || account.is_admin || !result) return result;
   if (method === 'students.list') return result.map((s) => hideMoney(hidePersonal(s, account), account));
-  if (method === 'individual.sheet' && !has(account, 'payments.view'))
-    return { months: result.months.map((m) => ({ ...m, rows: m.rows.map(hideRowMoney) })) };
+  if (method === 'individual.sheet') return hideIndividual(result, account);
   if ((method === 'reports.list' || method === 'reports.sheet') && !has(account, 'students.personal') && Array.isArray(result)) {
     return result.map((r) => {
       const x = { ...r };

@@ -68,3 +68,26 @@ test('reports.list / reports.sheet blank personal fields without students.person
     assert.equal(filterResult(m, rows, ACCOUNTS.personal), rows);
   }
 });
+
+test('individual.sheet hides the parent phone without students.personal', async () => {
+  const { filterResult } = await import('../electron/reportAccess.mjs');
+  const r = { months: [{ period: '2026-12', rows: [{ id: 1, parent_phone: '099', monthly_fee: 9, overdue: 0, package: null }] }] };
+  const pay = acc(...base, 'payments.view');
+  assert.equal(filterResult('individual.sheet', r, pay).months[0].rows[0].parent_phone, null);
+  assert.equal(filterResult('individual.sheet', r, pay).months[0].rows[0].monthly_fee, 9);
+  assert.equal(filterResult('individual.sheet', r, ACCOUNTS.base).months[0].rows[0].parent_phone, null);
+  assert.equal(filterResult('individual.sheet', r, acc(...base, 'payments.view', 'students.personal')), r);
+  assert.equal(filterResult('individual.sheet', r, acc(...base, 'students.personal')).months[0].rows[0].parent_phone, '099');
+});
+
+test('a user limited to groups may not open the whole-club reports', async () => {
+  const { outOfScope, WHOLE_CLUB_METHODS } = await import('../electron/reportAccess.mjs');
+  assert.deepEqual(WHOLE_CLUB_METHODS, ['individual.sheet', 'stats.sheet']);
+  for (const m of WHOLE_CLUB_METHODS) {
+    assert.equal(outOfScope(m, { is_admin: false, perms: base, groups: [1] }), true);
+    assert.equal(outOfScope(m, { is_admin: false, perms: base, groups: [] }), true);
+    assert.equal(outOfScope(m, { is_admin: false, perms: base, groups: null }), false);
+    assert.equal(outOfScope(m, { is_admin: true, perms: [], groups: [1] }), false);
+  }
+  assert.equal(outOfScope('reports.sheet', { is_admin: false, perms: base, groups: [1] }), false);
+});

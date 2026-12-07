@@ -5,6 +5,7 @@ const { freeHalves, parseHolidays } = require('./holidays');
 const { pad, dateOf, addMonths, addDays, blank, str } = require('./dates.mjs');
 const { makeFees } = require('./feeShares.mjs');
 const { createReportQueries, individualRowsOf, ReportError, FEATURES } = require('./reportQueries.mjs');
+const { WHOLE_CLUB_METHODS } = require('./reportAccess.mjs');
 const word = require('./word');
 const { createAuth } = require('./auth');
 
@@ -2630,6 +2631,7 @@ function createService(db, { onWrite, getNotify, clock = () => new Date() } = {}
   // with those groups' students. false: the call is about the whole club (not for a limited user).
   function inScope(method, p) {
     if (scopeNow === null) return true;
+    if (WHOLE_CLUB_METHODS.includes(method)) return false; // whole-club reports: one list, shared with the web extract
     const students = [];
     const groups = [];
     const studentOf = (table, id) => {
@@ -2736,8 +2738,6 @@ function createService(db, { onWrite, getNotify, clock = () => new Date() } = {}
       case 'individual.lesson':
       case 'individual.delete':
       case 'individual.addToMonth':
-      case 'individual.sheet':
-      case 'stats.sheet':
         return false;
       default:
         return true;
