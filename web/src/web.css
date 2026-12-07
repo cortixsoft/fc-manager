@@ -36,6 +36,9 @@
 .wb-spacer { flex: 1; }
 .wb-meta { font-size: 13px; color: var(--text-2); }
 .wb-body { flex: 1; min-height: 0; display: flex; }
+/* The top bar and the footer take height the app has, so the dashboard gets a taller minimum here and the page
+   scrolls on a small window rather than squeezing the chart. */
+.wb-body .dash-page { min-height: 900px; }
 .wb-foot { font-size: 12px; color: var(--text-3); padding: 8px 20px 12px; text-align: center; flex-shrink: 0; }
 .wb-usermenu { position: relative; }
 .wb-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; z-index: 30; display: flex; flex-direction: column; }
