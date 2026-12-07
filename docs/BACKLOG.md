@@ -39,12 +39,12 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-14 | P3 | Server control from the CortixSoft Telegram bot (maintenance buttons) | medium |
 | BL-22 | P3 | More in the parents' bot: announcements, attendance, timetable, Telegram reminders for overdue | medium |
 | BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
-| BL-27 | P3 (after BL-26) | Rename the server side from "fcm" to "cortixsoft" (VPS service, folders, config) | small–medium |
 | BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
 | BL-23 | Done (live 2026-12-06) | cortixsoft.com — a sales-ready company website | medium |
 | BL-26 | Done (2026-12-06, 1.11.7) | Move the product repos to `cortixsoft` (`fc-manager`, `cortixsoft-server`) | small |
+| BL-27 | Done (2026-12-07) | Rename the server side from "fcm" to "cortixsoft" (service, folders, data, user, host, keys) | small–medium |
 
 ---
 
@@ -443,7 +443,7 @@ Builds run on GitHub Actions; per-client versions come from BL-03.
 
 ## BL-27 · Rename the server side from "fcm" to "cortixsoft"
 
-**Priority:** P3 (after BL-26) · **Added:** 2026-12-06 · **Status:** DONE on the VPS 2026-12-06 (step1/main = 51f7035; service `cortixsoft-server` in `/opt/cortixsoft-server`, env `/etc/cortixsoft-server/env` with CX_* keys, jail `cortixsoft-admin`; old units disabled, old folder/env kept for rollback). Left: data dirs + user `fcm`, SSH alias / host name, and a cleanup release removing the old units and the FCM_/fcm_session/fcm- fallbacks. Was: code ready — branch `bl-27-rename` in the server repo (478 tests, two Opus reviews, all findings fixed; scripts `deploy/rename-to-cortixsoft.sh` / `rollback-from-cortixsoft.sh`, procedure in deploy/README.md «The rename window»). Next: merge into step1/main + normal deploy (code reads both names), then the window on a quiet night. Data dirs (`/var/lib/fcm-server`, `/var/backups/fcm-server`, user `fcm`) keep their names for now · **Size:** small–medium (~1 day + a planned deploy window of ~30 min)
+**Priority:** P3 (after BL-26) · **Added:** 2026-12-06 · **Status:** FULLY DONE 2026-12-07 (step1/main = ad39a15): data `/var/lib/cortixsoft-server/cortixsoft.db`, backups `/var/backups/cortixsoft-server/cortixsoft-*.db`, `/var/lib/cortixsoft-maint`, user/group `cortixsoft` (uid/gid 999/990), Caddy `cortixsoft.env`/`cx_headers`, host `cx-main-01`, VPS deploy key `~/.ssh/cortixsoft_deploy` (GitHub title `cortixsoft-vps`), dev-PC SSH alias `cortixsoft-vps`; all old units/folders/jail removed and the FCM_/fcm_session/fcm- fallbacks dropped (one-release fallback left only for the maint result dir). Copies of everything overwritten: `/root/cortixsoft-finish.20261207T083122Z` (contains the old env with secrets, 0700 — delete when no longer needed). Before that: DONE on the VPS 2026-12-06 (step1/main = 51f7035; service `cortixsoft-server` in `/opt/cortixsoft-server`, env `/etc/cortixsoft-server/env` with CX_* keys, jail `cortixsoft-admin`; old units disabled, old folder/env kept for rollback). Left: data dirs + user `fcm`, SSH alias / host name, and a cleanup release removing the old units and the FCM_/fcm_session/fcm- fallbacks. Was: code ready — branch `bl-27-rename` in the server repo (478 tests, two Opus reviews, all findings fixed; scripts `deploy/rename-to-cortixsoft.sh` / `rollback-from-cortixsoft.sh`, procedure in deploy/README.md «The rename window»). Next: merge into step1/main + normal deploy (code reads both names), then the window on a quiet night. Data dirs (`/var/lib/fcm-server`, `/var/backups/fcm-server`, user `fcm`) keep their names for now · **Size:** small–medium (~1 day + a planned deploy window of ~30 min)
 
 ### What the owner wants
 The server is the company's server for all products, so its names should say **cortixsoft**, not `fcm`
