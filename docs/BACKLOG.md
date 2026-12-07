@@ -306,10 +306,19 @@ accountant reports anyway:
 ### Decided (owner, 2026-12-07)
 - **All reports** — everything in «Հաշվետվություններ», with all its exports.
 - **Several people per client** (e.g. accountant + director), each with their own login + 2FA, each removable on its own.
-- **What the web user sees (mockup shown to the owner 2026-12-07):** `reports.cortixsoft.com` → username + password
-  → 6-digit 2FA code → one page: top bar (club name, «Միայն դիտում», user, «Ելք»), a yellow line «Տվյալները՝ … դրությամբ»,
-  the list of all 14 reports on the left (Վիճակագրություն … Բոլոր սաները, as in the app), the chosen report on the right
-  with the same filters and the same Excel / print buttons as in the app; no other menu items, no edit buttons.
+- **What the web user sees — DECIDED (owner, 2026-12-07, with screenshots of the app):** after username + password
+  + 2FA, **the app's own «Հաշվետվություններ» page as it is** (the dashboard): the cards (Ակտիվ սաներ, Հավաքված այս ամիս,
+  Այսօրվա վաճառքներ, Ժամկետանց, Անհատականներ), «Ամսավճարներ — <ամիս>» progress, «Հավաքված գումարն ըստ ամիսների»
+  chart (both views), «Ժամկետանց վճարներ», «Վերջին վճարումները», «Վերջին գործողությունները». The green
+  **«Հաշվետվություններ» button** opens the same window with all report cards (Վիճակագրություն … Բոլոր սաները); choosing one
+  opens that report with its filters and Excel / print, exactly as in the app.
+  - Side menu: only «Հաշվետվություններ»; top: club name + «Միայն դիտում» + user + «Ելք»; a line «Տվյալները՝ … դրությամբ».
+  - **Removed in the web version** (they change things or open other screens): «Հիշեցնել բոլորին», the message icons
+    next to debtors («Գրել ծնողին»), «Տեսնել բոլորը», clicking a student / payment to open it, anything that saves.
+    Lists stay as plain lists.
+  - «Վերջին գործողությունները» shows the club's log, as in the app (also shows the web logins / exports).
+  - Way A+ then sends a "reports extract" that holds everything this page and the reports need (and nothing else).
+  - First mockup (separate report list on the left) is replaced by this.
 - **In the app's user form: a tick «☐ Վեբ օգտատեր» / "Web user"** — ticking it gives that user access to the web
   Reports page (invite link → password + 2FA); unticking removes it at once. A web user is still a normal app user
   (same name, role); the tick only adds the web access. Shown only when the client has the feature.
