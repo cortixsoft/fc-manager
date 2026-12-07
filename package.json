@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -k -n vite,electron \"vite\" \"wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
     "build": "vite build",
+    "build:web": "node tools/build-web.mjs",
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder --win --publish never",
     "release": "vite build && electron-builder --win --publish always",
