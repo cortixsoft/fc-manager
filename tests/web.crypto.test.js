@@ -29,8 +29,8 @@ test('deriveKeys matches node:crypto pbkdf2 + hkdf; authKey differs from unlockK
 });
 
 test('lock/unlock round-trip; wrong password -> WRONG_PASSWORD; length 60..128', async () => {
-  const { unlockKey } = await C.deriveKeys('pw one', SALT, 1000);
-  const other = await C.deriveKeys('pw two', SALT, 1000);
+  const { unlockKey } = await C.deriveKeys('pw one', SALT, 600000);
+  const other = await C.deriveKeys('pw two', SALT, 600000);
   const { pub, privateKey } = await C.newKeyPair();
   assert.strictEqual(pub.length, 32);
   const locked = await C.lockPrivate(privateKey, unlockKey);
@@ -172,4 +172,92 @@ test('trailer size/sha mismatches are caught (authentic frames, wrong trailer)',
   await assert.rejects(C.openExtract(seal(mk(sha, f.plain.length + 1)), dk, opts), { code: 'SIZE' });
   await assert.rejects(C.openExtract(seal(mk(crypto.randomBytes(32), f.plain.length)), dk, opts), { code: 'SHA' });
   await assert.rejects(C.openExtract(seal(Buffer.alloc(39)), dk, opts), { code: 'SIZE' });
+});
+
+test('deriveKeys refuses a cheap or odd KDF (BAD_KDF)', async () => {
+  const bad = [[SALT, 1000], [SALT, 599999], [SALT, 10000001], [SALT, 600000.5], [SALT, '600000'],
+    [new Uint8Array(15), 600000], [new Uint8Array(17), 600000], [[...SALT], 600000]];
+  for (const [salt, rounds] of bad) await assert.rejects(C.deriveKeys('x', salt, rounds), { code: 'BAD_KDF' });
+});
+
+test('unlockPrivate: short, truncated and garbage blobs -> WRONG_PASSWORD', async () => {
+  const { unlockKey } = await C.deriveKeys('pw', SALT, 600000);
+  const { privateKey } = await C.newKeyPair();
+  const locked = await C.lockPrivate(privateKey, unlockKey);
+  for (const blob of [new Uint8Array(0), new Uint8Array(12), new Uint8Array(20), locked.subarray(0, locked.length - 1),
+    locked.subarray(0, 40), crypto.randomBytes(76)]) {
+    await assert.rejects(C.unlockPrivate(new Uint8Array(blob), unlockKey), { code: 'WRONG_PASSWORD' });
+  }
+  // authentic ciphertext that is not a PKCS8 key
+  const nonce = crypto.randomBytes(12);
+  const ct = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, unlockKey, new Uint8Array(48)));
+  const odd = new Uint8Array(12 + ct.length); odd.set(nonce, 0); odd.set(ct, 12);
+  await assert.rejects(C.unlockPrivate(odd, unlockKey), { code: 'WRONG_PASSWORD' });
+});
+
+// Re-seals hand-made frames with the fixture's keys so framing rules can be tested with authentic tags.
+function resealed(f, dk, frames) {
+  const header = Buffer.from(f.file.subarray(0, 100));
+  const key = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(dk), header.subarray(24, 56), 'fcm-v1-chunk-key', 32));
+  const out = [header];
+  frames.forEach(({ flag, payload, index }, i) => {
+    const idx = index === undefined ? i : index;
+    const nonce = Buffer.alloc(12); header.copy(nonce, 0, 56, 64); nonce.writeUInt32BE(idx, 8);
+    const aad = Buffer.alloc(105); header.copy(aad, 0); aad.writeUInt32BE(idx, 100); aad[104] = flag;
+    const c = crypto.createCipheriv('aes-256-gcm', key, nonce); c.setAAD(aad);
+    const ct = Buffer.concat([c.update(payload), c.final()]);
+    const head = Buffer.alloc(9); head.writeUInt32BE(idx, 0); head[4] = flag; head.writeUInt32BE(payload.length, 5);
+    out.push(head, ct, c.getAuthTag());
+  });
+  return new Uint8Array(Buffer.concat(out));
+}
+
+test('framing rules and header limits', async () => {
+  const f = await fixture();
+  const dk = await C.unwrapDataKey(f.wrapped, f.privateKey, f.pub);
+  const opts = { wrappedDk: f.wrapped, ownPub: f.pub };
+  const tr = Buffer.alloc(40);
+  const fr = (flag, payload, index) => ({ flag, payload, index });
+  // a short data frame followed by another data frame
+  await assert.rejects(C.openExtract(resealed(f, dk, [fr(0, Buffer.alloc(100), 0), fr(0, Buffer.alloc(100), 1), fr(1, tr, 2)]), dk, opts), { code: 'AUTH' });
+  // the trailer as frame 0: no gzip data at all
+  await assert.rejects(C.openExtract(resealed(f, dk, [fr(1, tr, 0)]), dk, opts), { code: 'SIZE' });
+  // chunkSize 0 and above the maximum
+  for (const v of [0, 1023, 16 * 1024 * 1024 + 1]) {
+    const b = f.file.slice(); new DataView(b.buffer).setUint32(64, v, false);
+    await assert.rejects(C.openExtract(b, dk, opts), { code: 'TOO_LARGE_HEADER' });
+  }
+});
+
+test('maxPlainBytes stops a big result; non-Uint8Array input is a coded error', async () => {
+  const f = await fixture();
+  const dk = await C.unwrapDataKey(f.wrapped, f.privateKey, f.pub);
+  const opts = { wrappedDk: f.wrapped, ownPub: f.pub };
+  await assert.rejects(C.openExtract(f.file, dk, { ...opts, maxPlainBytes: 1000 }), { code: 'TOO_LARGE' });
+  assert.strictEqual((await C.openExtract(f.file, dk, { ...opts, maxPlainBytes: f.plain.length })).length, f.plain.length);
+  await assert.rejects(C.openExtract(Buffer.from(f.file).toString('base64'), dk, opts), { code: 'BAD_INPUT' });
+  await assert.rejects(C.openExtract(f.file, [...dk], opts), { code: 'BAD_INPUT' });
+  await assert.rejects(C.openExtract(f.file, dk, { wrappedDk: null, ownPub: f.pub }), { code: 'BAD_INPUT' });
+});
+
+test('trailing bytes after the gzip member are refused (SIZE)', async () => {
+  const f = await fixture({ chunkSize: 1 << 20 });
+  const dk = await C.unwrapDataKey(f.wrapped, f.privateKey, f.pub);
+  const opts = { wrappedDk: f.wrapped, ownPub: f.pub };
+  const header = Buffer.from(f.file.subarray(0, 100));
+  const first = Buffer.from(f.file.subarray(100));
+  const dlen = first.readUInt32BE(5);
+  // recover the gzip stream by decrypting frame 0 with node, then append junk and re-seal
+  const key = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(dk), header.subarray(24, 56), 'fcm-v1-chunk-key', 32));
+  const nonce = Buffer.alloc(12); header.copy(nonce, 0, 56, 64);
+  const aad = Buffer.alloc(105); header.copy(aad, 0);
+  const d = crypto.createDecipheriv('aes-256-gcm', key, nonce); d.setAAD(aad);
+  d.setAuthTag(first.subarray(9 + dlen, 9 + dlen + 16));
+  const gz = Buffer.concat([d.update(first.subarray(9, 9 + dlen)), d.final()]);
+  const sha = crypto.createHash('sha256').update(f.plain).digest();
+  const trailer = Buffer.alloc(40); sha.copy(trailer, 0); trailer.writeBigUInt64BE(BigInt(f.plain.length), 32);
+  const junk = resealed(f, dk, [{ flag: 0, payload: Buffer.concat([gz, Buffer.from([0, 0, 0, 0])]), index: 0 }, { flag: 1, payload: trailer, index: 1 }]);
+  await assert.rejects(C.openExtract(junk, dk, opts), { code: 'SIZE' });
+  const clean = resealed(f, dk, [{ flag: 0, payload: gz, index: 0 }, { flag: 1, payload: trailer, index: 1 }]);
+  assert.strictEqual((await C.openExtract(clean, dk, opts)).length, f.plain.length);
 });

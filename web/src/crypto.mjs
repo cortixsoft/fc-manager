@@ -1,8 +1,14 @@
 // Browser-side crypto for the web reports page. Only WebCrypto, TextEncoder, DecompressionStream and Uint8Array
 // (no node: imports, no Buffer) so it runs in the tab and in Node tests. Formats: copy format v1
 // (fcmanager-server docs/copies-format.md) and the app's electron/copies/format.js. Never logs key material.
-const subtle = globalThis.crypto.subtle;
 const enc = new TextEncoder();
+
+// Looked up on use, not at import: a page without WebCrypto (plain http, old browser) gets a coded error to show.
+function sub() {
+  const s = globalThis.crypto && globalThis.crypto.subtle;
+  if (!s) throw Object.assign(new Error('NO_WEBCRYPTO'), { code: 'NO_WEBCRYPTO' });
+  return s;
+}
 
 const HEADER_LEN = 100;
 const MIN_CHUNK = 1024;
@@ -18,7 +24,7 @@ function concat(...parts) {
   for (const p of parts) { out.set(p, off); off += p.length; }
   return out;
 }
-const sha256 = async (b) => new Uint8Array(await subtle.digest('SHA-256', b));
+const sha256 = async (b) => new Uint8Array(await sub().digest('SHA-256', b));
 const hex8 = async (b) => [...(await sha256(b)).subarray(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]); // not secret-dependent enough to matter here
 const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -57,45 +63,55 @@ const b64u = {
 
 // ---- password -> authKey / unlockKey ----
 const hkdfBits = async (baseKey, salt, info, bits = 256) =>
-  subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode(info) }, baseKey, bits);
+  sub().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode(info) }, baseKey, bits);
+
+// The server supplies salt and rounds: a hostile one must not get a cheap authKey to brute-force offline.
+const MIN_ROUNDS = 600000;
+const MAX_ROUNDS = 10000000;
 
 async function deriveKeys(password, salt, rounds) {
-  const pw = await subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const master = await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, pw, 256);
-  const hk = await subtle.importKey('raw', master, 'HKDF', false, ['deriveBits']);
+  if (!(salt instanceof Uint8Array) || salt.length !== 16 || !Number.isInteger(rounds)
+    || rounds < MIN_ROUNDS || rounds > MAX_ROUNDS) throw fail('BAD_KDF');
+  const pw = await sub().importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const master = await sub().deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, pw, 256);
+  const hk = await sub().importKey('raw', master, 'HKDF', false, ['deriveBits']);
   const authKey = new Uint8Array(await hkdfBits(hk, EMPTY, 'fcm-web-auth-v1'));
   const unlockRaw = await hkdfBits(hk, EMPTY, 'fcm-web-unlock-v1');
-  const unlockKey = await subtle.importKey('raw', unlockRaw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const unlockKey = await sub().importKey('raw', unlockRaw, 'AES-GCM', false, ['encrypt', 'decrypt']);
   return { authKey, unlockKey };
 }
 
 // ---- key pair, locked private key ----
+// The privateKey returned here is extractable ONLY so lockPrivate can export it: use it for nothing else and drop it
+// right after locking; the working key comes from unlockPrivate (non-extractable).
 async function newKeyPair() {
-  const kp = await subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
-  const pub = new Uint8Array(await subtle.exportKey('raw', kp.publicKey));
+  const kp = await sub().generateKey({ name: 'X25519' }, true, ['deriveBits']);
+  const pub = new Uint8Array(await sub().exportKey('raw', kp.publicKey));
   return { pub, privateKey: kp.privateKey };
 }
 
 async function lockPrivate(privateKey, unlockKey) {
-  const pkcs8 = await subtle.exportKey('pkcs8', privateKey);
+  const pkcs8 = await sub().exportKey('pkcs8', privateKey);
   const nonce = globalThis.crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce }, unlockKey, pkcs8));
+  const ct = new Uint8Array(await sub().encrypt({ name: 'AES-GCM', iv: nonce }, unlockKey, pkcs8));
   return concat(nonce, ct);
 }
 
 async function unlockPrivate(lockedPriv, unlockKey) {
   if (!(lockedPriv instanceof Uint8Array) || lockedPriv.length < 29) throw fail('WRONG_PASSWORD');
-  let pkcs8;
   try {
-    pkcs8 = await subtle.decrypt({ name: 'AES-GCM', iv: lockedPriv.subarray(0, 12) }, unlockKey, lockedPriv.subarray(12));
-  } catch { throw fail('WRONG_PASSWORD'); }
-  // non-extractable: the private key can be used but never read back out of the tab
-  return subtle.importKey('pkcs8', pkcs8, { name: 'X25519' }, false, ['deriveBits']);
+    const pkcs8 = await sub().decrypt({ name: 'AES-GCM', iv: lockedPriv.subarray(0, 12) }, unlockKey, lockedPriv.subarray(12));
+    // non-extractable: the private key can be used but never read back out of the tab
+    return await sub().importKey('pkcs8', pkcs8, { name: 'X25519' }, false, ['deriveBits']);
+  } catch (e) {
+    if (e && e.code === 'NO_WEBCRYPTO') throw e;
+    throw fail('WRONG_PASSWORD');
+  }
 }
 
 async function macPub(secret, pub) {
-  const key = await subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return new Uint8Array(await subtle.sign('HMAC', key, pub));
+  const key = await sub().importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await sub().sign('HMAC', key, pub));
 }
 
 // ---- data key (wrapped data key, format section 4) ----
@@ -104,23 +120,36 @@ async function unwrapDataKey(wrappedDk, privateKey, ownPub) {
     if (!(wrappedDk instanceof Uint8Array) || wrappedDk.length !== WRAP_LEN || wrappedDk[0] !== 1) throw 0;
     const head = wrappedDk.subarray(0, 41); // version(1) kid(8) ephPub(32): also the AAD
     const ephPub = wrappedDk.subarray(9, 41);
-    const ephKey = await subtle.importKey('raw', ephPub, { name: 'X25519' }, false, []);
-    const shared = new Uint8Array(await subtle.deriveBits({ name: 'X25519', public: ephKey }, privateKey, 256));
+    const ephKey = await sub().importKey('raw', ephPub, { name: 'X25519' }, false, []);
+    const shared = new Uint8Array(await sub().deriveBits({ name: 'X25519', public: ephKey }, privateKey, 256));
     if (shared.every((x) => x === 0)) throw 0; // low-order point
-    const hk = await subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits']);
-    const wrapRaw = await subtle.deriveBits(
+    const hk = await sub().importKey('raw', shared, 'HKDF', false, ['deriveBits']);
+    const wrapRaw = await sub().deriveBits(
       { name: 'HKDF', hash: 'SHA-256', salt: concat(ephPub, ownPub), info: enc.encode('fcm-v1-wrap-key') }, hk, 256);
-    const wrapKey = await subtle.importKey('raw', wrapRaw, 'AES-GCM', false, ['decrypt']);
-    const dk = await subtle.decrypt(
+    const wrapKey = await sub().importKey('raw', wrapRaw, 'AES-GCM', false, ['decrypt']);
+    const dk = await sub().decrypt(
       { name: 'AES-GCM', iv: wrappedDk.subarray(41, 53), additionalData: head }, wrapKey, wrappedDk.subarray(53));
     return new Uint8Array(dk);
   } catch { throw fail('BAD_WRAP'); }
 }
 
 // ---- extract ----
-async function gunzip(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+const DEFAULT_MAX_PLAIN = 1024 * 1024 * 1024;
+
+// Reads the output piece by piece so a gzip bomb stops at maxPlain (TOO_LARGE) instead of filling memory.
+// DecompressionStream itself errors on bytes after the gzip member, which the caller maps to SIZE.
+async function gunzip(bytes, maxPlain) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const parts = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxPlain) { await reader.cancel().catch(() => {}); throw fail('TOO_LARGE'); }
+    parts.push(value);
+  }
+  return concat(...parts);
 }
 
 async function checkHeader(h, dataKey, { wrappedDk, ownPub }) {
@@ -142,12 +171,13 @@ async function checkHeader(h, dataKey, { wrappedDk, ownPub }) {
 }
 
 // Decrypts every frame first and only returns once the trailer (size + sha256) has verified.
-async function openExtract(fileBytes, dataKey, { wrappedDk, ownPub }) {
+async function openExtract(fileBytes, dataKey, { wrappedDk, ownPub, maxPlainBytes = DEFAULT_MAX_PLAIN } = {}) {
+  for (const x of [fileBytes, dataKey, wrappedDk, ownPub]) if (!(x instanceof Uint8Array)) throw fail('BAD_INPUT');
   const header = fileBytes.subarray(0, HEADER_LEN);
   const chunkSize = await checkHeader(header, dataKey, { wrappedDk, ownPub });
-  const hk = await subtle.importKey('raw', dataKey, 'HKDF', false, ['deriveBits']);
+  const hk = await sub().importKey('raw', dataKey, 'HKDF', false, ['deriveBits']);
   const chunkRaw = await hkdfBits(hk, header.subarray(24, 56), 'fcm-v1-chunk-key');
-  const chunkKey = await subtle.importKey('raw', chunkRaw, 'AES-GCM', false, ['decrypt']);
+  const chunkKey = await sub().importKey('raw', chunkRaw, 'AES-GCM', false, ['decrypt']);
   const noncePrefix = header.subarray(56, 64);
 
   const pieces = [];
@@ -170,7 +200,7 @@ async function openExtract(fileBytes, dataKey, { wrappedDk, ownPub }) {
     const aad = concat(header, fileBytes.subarray(pos, pos + 4), fileBytes.subarray(pos + 4, pos + 5));
     let piece;
     try {
-      piece = new Uint8Array(await subtle.decrypt(
+      piece = new Uint8Array(await sub().decrypt(
         { name: 'AES-GCM', iv: nonce, additionalData: aad }, chunkKey, fileBytes.subarray(pos + 9, pos + 9 + len + 16)));
     } catch { throw fail('AUTH'); }
     pos += 9 + len + 16;
@@ -183,7 +213,7 @@ async function openExtract(fileBytes, dataKey, { wrappedDk, ownPub }) {
     if (len !== 40) throw fail('SIZE');
     if (pos !== fileBytes.length) throw fail('AUTH'); // bytes after the final frame
     let plain;
-    try { plain = await gunzip(concat(...pieces)); } catch { throw fail('SIZE'); }
+    try { plain = await gunzip(concat(...pieces), maxPlainBytes); } catch (e) { throw e.code === 'TOO_LARGE' ? e : fail('SIZE'); }
     if (BigInt(plain.length) !== view(piece).getBigUint64(32, false)) throw fail('SIZE');
     if (!same(await sha256(plain), piece.subarray(0, 32))) throw fail('SHA');
     return plain;
