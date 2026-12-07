@@ -448,3 +448,36 @@ Merge to `main` needs the owner's OK.
 - Version choice by the latest extract's `REPORT_API`.
 - Alert thresholds: 10 failures in 15 min; 24 h stale.
 - Audit kept for 400 days.
+
+---
+
+## Result (2026-12-07) and items carried to later plans
+
+Done on branch `bl-29-web-reports` of the server repo (from origin/main ad39a15), last commit d3e099c, pushed, **not merged,
+not deployed**. 594 server tests pass. Every task reviewed; final Opus review → 3 Important (username swap blocked sync,
+id reuse in audit, usernames in request log) + minors, all fixed in d3e099c.
+
+Changes from the plan (accepted):
+- Extract uploads get a unique file name each time (`<webExtractsDir>/<clubId>/<webUserId>-<random>.fcmrpt`), row switch +
+  rename in one transaction, old file removed after COMMIT, startup sweep removes orphans. Files live in their own
+  `web-extracts/` folder next to the server DB (`CX_WEB_EXTRACTS_DIR`), not under `copies/`.
+- Migration 16: `web_login_fails` (lockout counters, pruned after 1 day) + unique `lower(username)` per club.
+- Club hosts answer only an exact allow-list of web API paths + the page paths (`/`, `/invite/*`, `/assets/*`, `/favicon.ico`).
+- Panel shows the club's web user events too, not only admin changes. Clearing the web name switches web off.
+
+Carried to **Plan 3 (app)**:
+- Bump `resetCount` on EVERY new invite (incl. re-invite after the club refused a key); the server resets only on a higher count.
+- A retried key refusal can get 409 NOT_PENDING → treat as done.
+- Audit `report`/`params` from the web are user-controlled → show only as plain text in the activity log.
+- Plus the Plan 1 carried items.
+
+Carried to **Plan 4 (web page)**:
+- KDF rounds always 600000 (other values let someone tell real users apart).
+- Never poll on a timer (every signed-in call extends the 5-min idle timer); 429 on `/api/audit` is not an error.
+- A lost reply on invite accept / enrol code leaves the user "enrolling" until the club re-invites — say so in the page text.
+- `/api/audit` has no idempotency key (a retry logs an export twice) — acceptable or add one.
+- The bundle is chosen per club (latest extract); handle a user whose own extract has an older REPORT_API.
+
+Carried to **Plan 5 (deploy)**:
+- `updating.html` must have no inline style/script (CSP). Keep old bundle folders until no club's extract uses them.
+- Set `CX_WEB_DOMAIN`; ensure `web-extracts/` and `web-bundles/` are inside the service's writable paths.
