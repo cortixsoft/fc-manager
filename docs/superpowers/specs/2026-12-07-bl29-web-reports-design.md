@@ -164,6 +164,9 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
 - **History: everything** since the club started using FC Manager (owner, 2026-12-07) — any month / range must work. Measure the extract size on a copy of Pyunik's data in
   build step 2; the browser opens it in memory. If one user's extract is over ~20 MB, stop and revisit (e.g. drop
   old activity-log rows beyond what «Վերջին գործողությունները» shows).
+  **Measured 2026-12-07, on a local backup copy** of the club's data (source file 7.7 MB): admin extract 1.81 MB
+  (gzip 0.38 MB), built in ~120 ms; accountant extract 1.70 MB (gzip 0.32 MB), ~100 ms. Opening an extract and
+  running the 8 report calls once: ~0.25–0.4 s. Far below the 20 MB / 10 s limits (`node tools/extract-size.js <copy>`).
 - Keep `reportRows` (`service.js` ~3420, used by automations, calls `methods['reports.sheet']` without a ctx) working
   after the move.
 - **"Now" is frozen:** the report handlers take "today" / the current month from the JS helpers `today()` /
