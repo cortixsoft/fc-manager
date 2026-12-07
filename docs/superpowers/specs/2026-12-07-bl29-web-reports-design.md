@@ -188,8 +188,10 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
 - Screens: login (club name + logo, username, password) → 2FA code → Reports page. First visit via invite:
   set password (min 12 chars, as the panel) → scan QR in an authenticator → enter code → done.
 - After 2FA: fetch locked private key → unlock with password → fetch extract → unlock → open in memory → show.
-  Nothing is stored in localStorage / IndexedDB; logout or closing the tab forgets everything. Idle 30 min → logged
-  out (owner's example in BACKLOG); absolute session 8 h **(Claude's call)**.
+  Nothing is stored in localStorage / IndexedDB; logout or closing the tab forgets everything. **Idle 5 min → logged
+  out; a session lasts at most 1 hour** (owner, 2026-12-07), then password + 2FA again. A short notice a minute before
+  the idle logout ("still there?") **(Claude's call)**. Server enforces both limits; the browser forgets the data at
+  logout.
 - **Version match (Claude's call):** the shared module has a whole-number `REPORT_API` version, raised only when the
   report queries / extract layout change (not every app release). The extract's `meta` carries it; the server keeps
   one bundle per `REPORT_API` version still used by any club (installed from release assets by `deploy.sh`; old ones
