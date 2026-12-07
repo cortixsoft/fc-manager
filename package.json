@@ -24,6 +24,7 @@
     "wait-on": "^9.5.1"
   },
   "dependencies": {
+    "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "docxtemplater": "^3.71.1",
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
