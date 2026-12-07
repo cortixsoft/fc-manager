@@ -66,6 +66,8 @@ const COLUMN_NEEDS = {
   },
   // Money: the students list hides the fee without «payments.view»; the reports show it.
   students: { monthly_fee: ['payments.view', 'reports.view'] },
+  // groups.list counts marked days only; the statuses are read by the reports and the dashboard.
+  attendance: { status: ['reports.view', 'reports.dashboard'] },
 };
 // groups.list counts a group's active students: these students columns everyone's extract needs.
 const STUDENT_BASE = ['id', 'group_id', 'status'];

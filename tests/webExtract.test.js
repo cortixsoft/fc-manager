@@ -4,19 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { makeService, ok } = require('./helpers');
+const { ok } = require('./helpers');
 const { openAdapter } = require('./helpers/extractAdapter');
-const { richSeed, NOW, MADE_AT, CASHIER_A } = require('./helpers/richSeed');
+const { buildClub } = require('./helpers/extractClub');
+const { NOW, MADE_AT, CASHIER_A } = require('./helpers/richSeed');
 const { buildExtract } = require('../electron/webExtract');
-
-const ROLES = [
-  { key: 'accountant', username: 'acc', full_name: 'Accountant', perms: ['reports.view', 'reports.dashboard', 'payments.view'] },
-  { key: 'noPayments', username: 'nopay', full_name: 'No Pay', perms: ['reports.view', 'reports.dashboard', 'students.view', 'students.personal', 'individual.view'] },
-  { key: 'noPersonal', username: 'nopers', full_name: 'No Personal', perms: ['reports.view', 'reports.dashboard', 'reports.salesAll', 'payments.view', 'students.view', 'individual.view'] },
-  // Cashier A: sales of their own today, others' not (no «reports.salesAll», no «reports.view»).
-  { key: 'salesNoAll', username: 'kassa1', full_name: CASHIER_A, perms: ['reports.dashboard', 'reports.sales', 'payments.view', 'payments.take', 'students.view'] },
-  { key: 'limited', username: 'coach', full_name: 'Coach One', perms: ['reports.view', 'reports.dashboard', 'payments.view', 'students.view', 'students.personal', 'individual.view'], groups: [1, 2] },
-];
 
 const range = { from: '2025-12', to: '2026-11' };
 const sheets = [
@@ -45,26 +37,9 @@ const PARAMS = [
   ['groups.list', {}], ['groups.list', { month: '2026-10' }],
 ];
 
-// One seeded club, a snapshot of it (as the copies cycle makes), and an extract per role.
 let setup;
 async function club() {
-  if (setup) return setup;
-  const { service, db, dir } = makeService({}, () => new Date(NOW));
-  const { tokens } = richSeed(service, db, { users: ROLES });
-  const snapshotPath = path.join(dir, 'snapshot.db');
-  db.exec(`VACUUM INTO '${snapshotPath.replace(/'/g, "''")}'`);
-  const accounts = ok(service.call('users.list', {}, { token: tokens.admin }));
-  const { createExtractRpc } = await import('../electron/extractRpc.mjs');
-  const roles = {};
-  for (const key of ['admin', ...ROLES.map((r) => r.key)]) {
-    const username = key === 'admin' ? 'admin' : ROLES.find((r) => r.key === key).username;
-    const user = accounts.find((u) => u.username === username);
-    const outPath = path.join(dir, 'extracts', `${key}.db`);
-    const built = await buildExtract({ snapshotPath, user, clubName: 'Test FC', now: new Date(NOW), outPath });
-    const adapter = await openAdapter(outPath, { readOnly: true });
-    roles[key] = { token: tokens[key], user, built, adapter, rpc: createExtractRpc(adapter) };
-  }
-  setup = { service, db, dir, roles, snapshotPath };
+  if (!setup) setup = await buildClub();
   return setup;
 }
 
