@@ -158,7 +158,7 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   can reach (a real subset), so the file holds nothing outside them. Equivalence oracle = the app's own result for U.
 - Students' names stay in every extract (all reports show them); only `PERSONAL_FIELDS` are blanked without
   `students.personal`.
-- **History:** full history (any month / range must work). Measure the extract size on a copy of Pyunik's data in
+- **History: everything** since the club started using FC Manager (owner, 2026-12-07) — any month / range must work. Measure the extract size on a copy of Pyunik's data in
   build step 2; the browser opens it in memory. If one user's extract is over ~20 MB, stop and revisit (e.g. drop
   old activity-log rows beyond what «Վերջին գործողությունները» shows).
 - Keep `reportRows` (`service.js` ~3420, used by automations, calls `methods['reports.sheet']` without a ctx) working
