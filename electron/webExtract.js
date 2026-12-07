@@ -305,6 +305,7 @@ async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
     db.function('scope_all', () => (scope === null ? 1 : 0));
     db.function('ulower', (s) => (s == null ? null : String(s).toLowerCase()));
     const schemaVersion = db.prepare('PRAGMA src.user_version').get().user_version;
+    const currency = db.prepare("SELECT value FROM src.settings WHERE key = 'currency'").get()?.value || 'AMD'; // the web page shows amounts in it
 
     db.exec('BEGIN');
     for (const [table, cols] of Object.entries(EXTRACT_TABLES)) copyTable(db, table, cols);
@@ -322,7 +323,7 @@ async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
     dropOrphans(db);
     writeMeta(adapter, {
       club_name: String(clubName || ''), made_at: madeAt, time_zone: 'Asia/Yerevan', report_api: String(REPORT_API),
-      schema_version: String(schemaVersion), user_id: user.id != null ? String(user.id) : null, username: user.username,
+      schema_version: String(schemaVersion), currency: String(currency), user_id: user.id != null ? String(user.id) : null, username: user.username,
       full_name: user.full_name ?? null, is_admin: account.is_admin ? '1' : '0', perms: account.perms, groups: account.groups,
     });
     db.exec('COMMIT');

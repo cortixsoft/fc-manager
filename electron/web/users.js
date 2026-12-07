@@ -136,9 +136,13 @@ function createWebUsers({ db, crypt, policy, now = () => Date.now(), log, AppErr
 
   // A data restore brings an older copy of the table: the server's reset counters may be far ahead of it, and an
   // invite link from before the restore must never work again. One transaction.
-  function afterRestore() {
+  // markerId: the id of the restore (from the durable marker file); it is stored with the bump in the same
+  // transaction, so a crash after the commit but before the marker is deleted can never bump twice.
+  function afterRestore(markerId = null) {
     const t = now();
     atomically(() => {
+      if (markerId && one("SELECT 1 AS x FROM settings WHERE key = 'web_restore_done' AND value = ?", String(markerId))) return;
+      if (markerId) run("INSERT INTO settings (key, value) VALUES ('web_restore_done', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(markerId));
       run(`UPDATE web_users SET state = 'removed', invite_secret = NULL, invite_expires_at = NULL, synced_at = NULL, updated_at = ? WHERE state = 'invited'`, t);
       run('UPDATE web_users SET reset_count = reset_count + ?', RESET_JUMP);
     });

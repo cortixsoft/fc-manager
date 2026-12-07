@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { openDatabase, checkIntegrity } = require('./db');
 const runMarker = require('./runMarker');
+const { readJsonSafe, writeJsonSafe } = require('./safeFile');
 const { createService, DEFAULT_TEMPLATES } = require('./service');
 const notify = require('./notify');
 const { startParentBot, checkParentBot } = require('./parentBotPoller');
@@ -55,7 +56,16 @@ let dataVersion = 0;
 // The data stamp the web extracts compare is `<per-start prefix>.<dataVersion>`: after a restart the counter begins at 0
 // again and must not match a key stored by an earlier run that reached the same number.
 const DATA_STAMP_PREFIX = crypto.randomBytes(6).toString('hex');
-let webRestoreNext = false; // a data restore swapped the files: the web users' counters are fixed at the next start of the service
+// A data restore leaves a marker file (written BEFORE the swap, atomically); the next start of the service applies the
+// web users' bump once and deletes the marker (the bump stores the marker's id in the same transaction).
+const webRestoreMarker = () => path.join(userDir(), 'web-restore.json');
+const dropWebRestoreMarker = () => ['', '.tmp', '.bak'].forEach((x) => fs.rmSync(webRestoreMarker() + x, { force: true }));
+function applyWebRestoreMarker() {
+  const marker = readJsonSafe(webRestoreMarker());
+  if (!marker || typeof marker.id !== 'string') return;
+  service.webUsers.afterRestore(marker.id);
+  dropWebRestoreMarker();
+}
 let backupTimer = null;
 let cloudTimer = null;
 let cloudFirstTimer = null;
@@ -245,11 +255,10 @@ async function startBackend() {
       notifier?.sendNow(); // receipts / alerts go out right away
     };
     service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox, onWebChange: () => { webWiring?.kick(); webWiring?.extractsSoon(); } });
-    if (webRestoreNext) {
+    {
       // The restored copy may be older than what the web server holds (see webUsers.afterRestore).
       try {
-        service.webUsers.afterRestore();
-        webRestoreNext = false;
+        applyWebRestoreMarker();
       } catch (err) {
         logger.error('restore', 'web users not adjusted', err);
       }
@@ -1239,8 +1248,13 @@ function registerIpc() {
           }
         }
         for (const suffix of ['-wal', '-shm']) fs.rmSync(dbFile() + suffix, { force: true });
-        copyReplace(source, dbFile());
-        webRestoreNext = true;
+        writeJsonSafe(webRestoreMarker(), { id: crypto.randomUUID() }, 2, { backup: false }); // before the swap: a crash in between still bumps
+        try {
+          copyReplace(source, dbFile());
+        } catch (err) {
+          dropWebRestoreMarker(); // nothing was swapped
+          throw err;
+        }
         // A backup is back: the notice about the power cut is done, and the database is checked once more on start.
         dbDamaged = false;
         verifyNext = true;

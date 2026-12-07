@@ -504,3 +504,39 @@ test('M7: the extract key / time settings go when the server confirms a removed 
   assert.equal(row(t.db, id), undefined);
   assert.equal(t.db.prepare("SELECT COUNT(*) n FROM settings WHERE key LIKE 'web_extract_%'").get().n, 0);
 });
+
+test('restore marker: the bump happens once per marker id even when the start is repeated (crash before the marker is deleted)', async () => {
+  const t = await setup();
+  const inv = t.mk('inv'); const act = t.mk('act');
+  for (const id of [inv, act]) t.call('webUsers.invite', { userId: id });
+  t.db.prepare("UPDATE web_users SET state = 'active', pub = 'P', invite_secret = NULL WHERE user_id = ?").run(act);
+  t.service.webUsers.afterRestore('marker-1'); // committed, then the app dies before deleting the marker file
+  t.service.webUsers.afterRestore('marker-1'); // next start meets the same marker
+  assert.deepEqual([inv, act].map((id) => row(t.db, id).reset_count), [1001, 1001]);
+  assert.equal(row(t.db, inv).state, 'removed');
+  t.service.webUsers.afterRestore('marker-2'); // a later, second restore bumps again
+  assert.equal(row(t.db, act).reset_count, 2001);
+});
+
+test('currency: the extract meta carries the club currency (default AMD)', async () => {
+  const mk = (cur) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-finalfix-cur-'));
+    const db = openDatabase(path.join(dir, 'test.db'));
+    if (cur) db.prepare("INSERT INTO settings (key, value) VALUES ('currency', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(cur);
+    const snapshotPath = path.join(dir, 'snap.db');
+    db.exec(`VACUUM INTO '${sqlq(snapshotPath)}'`);
+    db.close();
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    return { dir, snapshotPath };
+  };
+  const { readMeta } = await import('../electron/extractMeta.mjs');
+  for (const [cur, want] of [['USD', 'USD'], [null, 'AMD']]) {
+    const club = mk(cur);
+    const outPath = path.join(club.dir, 'x.sqlite');
+    await buildExtract({ snapshotPath: club.snapshotPath, user: { id: 3, username: 'a', full_name: 'a', is_admin: true, perms: [], groups: null }, clubName: 'T', now: new Date(), outPath });
+    const x = new DatabaseSync(outPath, { readOnly: true });
+    assert.equal(x.prepare("SELECT value FROM meta WHERE key = 'currency'").get().value, want);
+    assert.equal(readMeta({ all: (q) => x.prepare(q).all() }).currency, want);
+    x.close();
+  }
+});

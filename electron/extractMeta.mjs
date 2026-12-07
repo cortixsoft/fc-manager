@@ -14,6 +14,7 @@ export function readMeta(adapter) {
   const groups = parseJson(m.groups, null); // 'null' = all groups
   return {
     clubName: m.club_name ?? '',
+    currency: m.currency ?? 'AMD',
     madeAt: m.made_at ?? null,
     timeZone: m.time_zone ?? 'Asia/Yerevan',
     reportApi: Number(m.report_api),
