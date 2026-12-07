@@ -21,7 +21,12 @@ export function makeWebSaveXlsx({ onExport } = {}) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      onExport?.('export', report.kind, { from: report.from, to: report.to });
+      // The file is already saved; a failing audit must not turn that into an error.
+      try {
+        Promise.resolve(onExport?.('export', report.kind, { from: report.from, to: report.to })).catch(() => {});
+      } catch {
+        /* audit only */
+      }
       return { ok: true };
     } catch (err) {
       return { ok: false, error: 'EXPORT_FAILED', detail: err.message };

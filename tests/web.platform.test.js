@@ -3,46 +3,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const Module = require('node:module');
 const ExcelJS = require('exceljs');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const dump = require('./fixtures/xlsxDump');
+const specs = require('./fixtures/xlsxSpecs');
+const snapshot = require('./fixtures/xlsx.snapshot.json'); // made once from the CommonJS builders before the move
 
-// The builders as they were before the move (commit before Task 4), loaded as CommonJS.
-function loadOldXlsx() {
-  const src = execFileSync('git', ['show', '7b0fefb:electron/xlsx.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
-  const m = new Module(path.join(root, 'electron', 'xlsx.old.js'));
-  m.filename = m.id;
-  m.paths = Module._nodeModulePaths(path.join(root, 'electron'));
-  m._compile(src, m.filename);
-  return m.exports;
-}
+const BUILDERS = { report: 'buildReport', form: 'buildForm', schedule: 'buildSchedule', students: 'buildStudentsTransfer', groups: 'buildGroups', salesAnalysis: 'buildSalesAnalysis', table: 'buildTable', workbook: 'buildWorkbook' };
 
-const dump = async (buf) => {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buf);
-  return wb.worksheets.map((ws) => ({
-    name: ws.name,
-    cells: ws.getSheetValues().map((r) => (Array.isArray(r) ? r.map((v) => (v instanceof Date ? v.toISOString() : v)) : r)),
-  }));
-};
-
-const tableSpec = {
-  sheetName: 'Debts', title: 'Club — Debts', subtitle: 'May', totalLabel: 'Total', currencySymbol: '֏',
-  columns: [{ key: 'i', header: '#', type: 'index' }, { key: 'n', header: 'Name', width: 20 }, { key: 'd', header: 'Date', type: 'date' }, { key: 'a', header: 'Amount', type: 'money' }],
-  rows: [{ n: 'Ani', d: '2026-05-01', a: 5000 }, { n: 'Karen', d: '2026-05-02', a: 7000 }],
-};
-const bookSpec = { currencySymbol: '֏', sheets: [{ ...tableSpec, kind: 'table' }, { ...tableSpec, sheetName: 'Second', kind: 'table' }] };
-
-test('xlsx.mjs builds the same workbook as before (table and workbook kinds)', async () => {
-  const oldX = loadOldXlsx();
-  const newX = await import('../electron/xlsx.mjs');
-  assert.deepEqual(await dump(await newX.buildTable(tableSpec)), await dump(await oldX.buildTable(tableSpec)));
-  const a = await dump(await newX.buildWorkbook(bookSpec));
-  assert.deepEqual(a, await dump(await oldX.buildWorkbook(bookSpec)));
-  assert.deepEqual(a.map((s) => s.name), ['Debts', 'Second']);
+test('xlsx.mjs builds the same workbooks as the old CommonJS builders (every builder kind)', async () => {
+  const x = await import('../electron/xlsx.mjs');
+  for (const [kind, fn] of Object.entries(BUILDERS)) {
+    assert.deepEqual(await dump(ExcelJS, await x[fn](specs[kind])), snapshot[kind], kind);
+  }
+  assert.deepEqual(snapshot.workbook.map((s) => s.name), ['Debts', 'Debts (2)', 'Matrix', 'Grid']);
 });
 
 test('xlsx.js still serves main.js through require(esm), and the shared module has no Node APIs', () => {
