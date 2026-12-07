@@ -1,14 +1,19 @@
 // The whole web sign-in flow without UI: invite -> enrol -> login (password + authenticator code) -> extract opened
 // in memory. Nothing here touches browser storage. Password-derived keys live only between login() and the end of
-// code(); after that only the non-extractable private key stays (to fetch a newer extract on «Թարմացնել»).
+// code() (at most 5 min); after that only the non-extractable private key stays (to fetch a newer extract on
+// «Թարմացնել»). Every async step checks a generation number, so a logout / idle end during a download wins.
 import { openExtractDb, createWebRpc } from './extractDb.mjs';
 
 const MIN_PASSWORD = 12;
 const WARN_MS = 4 * 60 * 1000;
 const IDLE_MS = 5 * 60 * 1000;
+const PENDING_MS = 5 * 60 * 1000;  // password keys wait this long for the authenticator code
+const KEEPALIVE_MS = 60 * 1000;    // the server's idle timer is moved by calls: user activity pings at most this often
 const REAL_ROUNDS = 600000;
+const INVITE_PASSTHROUGH = new Set(['INVITE_INVALID', 'NETWORK', 'LOCKED', 'RATE_LIMIT']);
 const fail = (code, cause) => Object.assign(new Error(code), { code, cause });
 const toErr = (e) => (e && e.code ? e : fail('ERROR', e));
+const zero = (b) => { if (b && b.fill) b.fill(0); };
 
 export function createSession({ api, crypto, sqlite, now = () => Date.now(), onState = () => {}, timers }) {
   const rounds = REAL_ROUNDS; // new keys always 600000; also the floor accepted at login
@@ -16,10 +21,21 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
   const { b64u } = crypto;
   const rand = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n));
 
-  let pending = null;   // between login() and code(): { username, authKey, unlockKey, ticket }
+  let gen = 0;          // bumped by end(): work started before it must not touch state afterwards
+  let pending = null;   // between login() and code(): { username, authKey, unlockKey, ticket, expiresAt }
+  let pendTimer = null, expired = false, inflight = null;
   let signedIn = false; // a server session cookie exists
   let privateKey = null, ownPub = null, adapter = null, webRpc = null, madeAt = null, username = null;
-  let lastActive = 0, timer = null, warned = false;
+  let lastActive = 0, lastServer = 0, timer = null, warned = false, pinging = false;
+
+  const guard = (g) => { if (g !== gen) throw fail('SESSION'); };
+
+  // ---- the password-step keys ----
+  function dropPending() {
+    t.clearTimeout(pendTimer);
+    if (pending) zero(pending.authKey);
+    pending = null;
+  }
 
   // ---- idle: one timer that sleeps until the next deadline (no polling) ----
   function arm() {
@@ -34,27 +50,41 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
     if (idle >= WARN_MS && !warned) { warned = true; onState('idleWarning'); }
     return arm();
   }
+  // User activity. It also keeps the server session alive (its own idle timer moves only on calls), but only from
+  // here, never from a timer, and at most once a minute.
   function touch() {
     if (!signedIn) return;
     lastActive = now();
     if (warned) { warned = false; onState('idleCleared'); arm(); }
+    if (!pinging && now() - lastServer >= KEEPALIVE_MS) {
+      pinging = true;
+      authed(() => api.me()).catch(() => {}).finally(() => { pinging = false; });
+    }
   }
-  const startIdle = () => { lastActive = now(); warned = false; arm(); };
+  const startIdle = () => { lastActive = now(); lastServer = now(); warned = false; arm(); };
 
   // Forget everything; `reason`: 'logout' | 'idle' | 'session'.
   async function end(reason, { callServer = true } = {}) {
+    gen += 1;
     t.clearTimeout(timer);
     const was = signedIn;
-    signedIn = false; pending = null; privateKey = null; ownPub = null; webRpc = null; madeAt = null; warned = false;
+    dropPending();
+    expired = false;
+    signedIn = false; privateKey = null; ownPub = null; webRpc = null; madeAt = null; warned = false;
     if (adapter) { try { adapter.close(); } catch { /* already closed */ } adapter = null; }
     if (was && callServer) { try { await api.logout(); } catch { /* the cookie dies by idle anyway */ } }
     onState('loggedOut', { reason });
   }
 
-  // Every call of a signed-in user: a 401 SESSION means the server forgot us.
+  // Every call of a signed-in user: a 401 SESSION means the server forgot us (unless we already ended ourselves).
   async function authed(fn) {
-    try { return await fn(); } catch (e) {
-      if (e && e.code === 'SESSION') await end('session', { callServer: false });
+    const g = gen;
+    try {
+      const out = await fn();
+      if (g === gen) lastServer = now();
+      return out;
+    } catch (e) {
+      if (e && e.code === 'SESSION' && g === gen) await end('session', { callServer: false });
       throw e;
     }
   }
@@ -70,14 +100,20 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
     if (typeof password !== 'string' || [...password].length < MIN_PASSWORD) throw fail('PASSWORD_SHORT');
     const salt = rand(16);
     const { authKey, unlockKey } = await crypto.deriveKeys(password, salt, rounds);
-    const kp = await crypto.newKeyPair();
-    const lockedPriv = await crypto.lockPrivate(kp.privateKey, unlockKey);
-    const pubMac = await crypto.macPub(b64u.decode(secret), kp.pub);
-    const res = await api.inviteAccept({
-      inviteId, authKey: b64u.encode(authKey), kdf: { salt: b64u.encode(salt), rounds },
-      pub: b64u.encode(kp.pub), pubMac: b64u.encode(pubMac), lockedPriv: b64u.encode(lockedPriv),
-    });
-    return { totpUri: res.totpUri, enrollTicket: res.enrollTicket, username: res.username };
+    try {
+      const kp = await crypto.newKeyPair();
+      const lockedPriv = await crypto.lockPrivate(kp.privateKey, unlockKey);
+      const pubMac = await crypto.macPub(b64u.decode(secret), kp.pub);
+      const res = await api.inviteAccept({
+        inviteId, authKey: b64u.encode(authKey), kdf: { salt: b64u.encode(salt), rounds },
+        pub: b64u.encode(kp.pub), pubMac: b64u.encode(pubMac), lockedPriv: b64u.encode(lockedPriv),
+      });
+      return { totpUri: res.totpUri, enrollTicket: res.enrollTicket, username: res.username };
+    } catch (e) {
+      // Bad request, unknown codes: one generic error; an invalid invite stays distinct (own screen text).
+      if (e && e.name === 'ApiError' && !INVITE_PASSTHROUGH.has(e.code)) throw fail('UNEXPECTED', e);
+      throw e;
+    } finally { zero(authKey); }
   }
   async function finishEnrol({ enrollTicket, code }) {
     await api.inviteTotp({ enrollTicket, code });
@@ -86,84 +122,121 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
 
   // ---- login ----
   async function login({ username: name, password }) {
-    pending = null;
+    const g = gen;
+    dropPending();
+    expired = false;
     let authKey, unlockKey;
     try {
       const kdf = await checkedKdf(name);
+      guard(g);
       ({ authKey, unlockKey } = await crypto.deriveKeys(password, kdf.salt, kdf.rounds));
     } catch (e) {
       if (e && e.code === 'BAD_KDF') throw fail('LOGIN_FAILED'); // odd salt / cheap rounds: plain login failure
       throw e;
     }
-    const { ticket } = await api.login({ username: name, authKey: b64u.encode(authKey) });
-    pending = { username: name, authKey, unlockKey, ticket };
+    let ticket;
+    try {
+      guard(g);
+      ({ ticket } = await api.login({ username: name, authKey: b64u.encode(authKey) }));
+      guard(g);
+    } catch (e) { zero(authKey); throw e; }
+    pending = { username: name, authKey, unlockKey, ticket, expiresAt: now() + PENDING_MS };
+    pendTimer = t.setTimeout(() => { dropPending(); expired = true; }, PENDING_MS);
     return { needCode: true };
   }
 
+  // One call at a time: a double click must not send a second /api/totp (the ticket is single use).
+  function code(value) {
+    if (!inflight) inflight = runCode(value).finally(() => { inflight = null; });
+    return inflight;
+  }
+
   // The server uses the ticket up on every attempt. After a wrong code we ask for a fresh ticket with the authKey we
-  // still hold (memory only, dropped when this step ends), so the user just retypes the code, not the password.
-  async function code(value) {
-    if (!pending) throw fail('NO_LOGIN');
+  // still hold (memory only, wiped when this step ends or after 5 min), so the user retypes only the code.
+  async function runCode(value) {
+    if (pending && now() >= pending.expiresAt) { dropPending(); expired = true; }
+    if (!pending) throw fail(expired ? 'CODE_EXPIRED' : 'NO_LOGIN');
+    const g = gen;
     const p = pending;
     try {
       await api.totp({ ticket: p.ticket, code: value });
     } catch (e) {
+      if (g !== gen) throw fail('SESSION');
       if (e.code === 'LOGIN_FAILED') {
-        try { p.ticket = (await api.login({ username: p.username, authKey: b64u.encode(p.authKey) })).ticket; }
-        catch (e2) { pending = null; throw toErr(e2); }
-      } else pending = null;
+        try {
+          p.ticket = (await api.login({ username: p.username, authKey: b64u.encode(p.authKey) })).ticket;
+          guard(g);
+        } catch (e2) { dropPending(); throw toErr(e2); }
+      } else dropPending();
       throw e;
     }
+    if (g !== gen) { api.logout().catch(() => {}); throw fail('SESSION'); } // ended while the code was checked
     signedIn = true;
     startIdle();
     const unlockKey = p.unlockKey;
-    pending = null; // authKey and unlockKey: gone after this function's last use of unlockKey
-    return authed(() => afterTotp(unlockKey));
+    dropPending(); // authKey wiped; unlockKey (non-extractable) is used once below and then unreachable
+    return authed(() => afterTotp(unlockKey, g));
   }
 
-  async function afterTotp(unlockKey) {
+  async function afterTotp(unlockKey, g) {
     const me = await api.me();
+    guard(g);
     username = me.username;
     if (me.state !== 'active') return { state: 'waiting' }; // the club's PC has not confirmed the key yet
     const key = await api.key();
+    guard(g);
+    let priv;
     try {
-      privateKey = await crypto.unlockPrivate(b64u.decode(key.lockedPriv), unlockKey);
+      priv = await crypto.unlockPrivate(b64u.decode(key.lockedPriv), unlockKey);
     } catch {
       await end('logout');
       throw fail('LOGIN_FAILED'); // same words as a wrong password
     }
+    guard(g);
+    privateKey = priv;
     ownPub = b64u.decode(key.pub);
     if (!me.extract) return { state: 'noExtract' };
-    await openLatest();
+    await openLatest(g);
     return { state: 'ready' };
   }
 
-  async function openLatest() {
+  async function openLatest(g) {
     const f = await api.extract();
+    guard(g);
+    let next = null;
     try {
       const dk = await crypto.unwrapDataKey(f.wrappedDk, privateKey, ownPub);
+      guard(g);
       const plain = await crypto.openExtract(f.bytes, dk, { wrappedDk: f.wrappedDk, ownPub });
+      zero(dk);
+      guard(g);
       const sqlite3 = await (typeof sqlite === 'function' ? sqlite() : sqlite);
-      const next = openExtractDb(sqlite3, plain);
-      if (adapter) adapter.close();
-      adapter = next;
-      webRpc = createWebRpc(adapter);
-      madeAt = f.madeAt;
+      guard(g);
+      next = openExtractDb(sqlite3, plain);
+      guard(g); // ended while sqlite opened: the new adapter must not outlive the session
     } catch (e) {
+      if (next) { try { next.close(); } catch { /* closed */ } }
+      if (e && e.code === 'SESSION' && g !== gen) throw e;
       throw fail('EXTRACT_BAD', e); // never partial data: the old one (if any) stays untouched
     }
+    if (adapter) adapter.close();
+    adapter = next;
+    webRpc = createWebRpc(adapter);
+    madeAt = f.madeAt;
   }
 
   // «Թարմացնել»: me() first, the file only when the club made a newer one.
   async function refresh() {
     if (!signedIn) throw fail('SESSION');
+    const g = gen;
     return authed(async () => {
       const me = await api.me();
+      guard(g);
       if (me.state !== 'active') return { state: 'waiting', changed: false };
       if (!privateKey) throw fail('RELOGIN'); // we signed in while the key was pending; a new login unlocks it
       if (!me.extract) return { state: 'noExtract', changed: false };
       if (adapter && String(me.extract.madeAt) === String(madeAt)) return { state: 'ready', changed: false };
-      await openLatest();
+      await openLatest(g);
       return { state: 'ready', changed: true };
     });
   }
@@ -180,11 +253,14 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
       const key = await api.key();
       const oldKdf = { salt: b64u.decode(key.kdf.salt), rounds: key.kdf.rounds };
       const old = await crypto.deriveKeys(oldPassword, oldKdf.salt, oldKdf.rounds);
-      const lockedPriv = await rewrap(b64u.decode(key.lockedPriv), old.unlockKey, newPassword);
-      await api.password({
-        oldAuthKey: b64u.encode(old.authKey), authKey: b64u.encode(lockedPriv.authKey),
-        kdf: { salt: b64u.encode(lockedPriv.salt), rounds }, lockedPriv: b64u.encode(lockedPriv.locked),
-      });
+      let fresh = null;
+      try {
+        fresh = await rewrap(b64u.decode(key.lockedPriv), old.unlockKey, newPassword);
+        await api.password({
+          oldAuthKey: b64u.encode(old.authKey), authKey: b64u.encode(fresh.authKey),
+          kdf: { salt: b64u.encode(fresh.salt), rounds }, lockedPriv: b64u.encode(fresh.locked),
+        });
+      } finally { zero(old.authKey); if (fresh) zero(fresh.authKey); }
       return { ok: true };
     });
   }
@@ -194,15 +270,17 @@ export function createSession({ api, crypto, sqlite, now = () => Date.now(), onS
   async function rewrap(locked, oldUnlockKey, newPassword) {
     const subtle = globalThis.crypto.subtle;
     let pkcs8;
-    try { pkcs8 = await subtle.decrypt({ name: 'AES-GCM', iv: locked.subarray(0, 12) }, oldUnlockKey, locked.subarray(12)); }
+    try { pkcs8 = new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: locked.subarray(0, 12) }, oldUnlockKey, locked.subarray(12))); }
     catch { throw fail('PASSWORD'); } // wrong old password: same code the server uses
     const salt = rand(16);
-    const { authKey, unlockKey } = await crypto.deriveKeys(newPassword, salt, rounds);
-    const nonce = rand(12);
-    const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce }, unlockKey, pkcs8));
-    const out = new Uint8Array(12 + ct.length);
-    out.set(nonce, 0); out.set(ct, 12);
-    return { locked: out, authKey, salt };
+    try {
+      const { authKey, unlockKey } = await crypto.deriveKeys(newPassword, salt, rounds);
+      const nonce = rand(12);
+      const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce }, unlockKey, pkcs8));
+      const out = new Uint8Array(12 + ct.length);
+      out.set(nonce, 0); out.set(ct, 12);
+      return { locked: out, authKey, salt };
+    } finally { zero(pkcs8); }
   }
 
   const logout = () => end('logout');

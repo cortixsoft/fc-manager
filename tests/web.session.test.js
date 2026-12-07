@@ -279,3 +279,107 @@ test('changePassword re-locks the same private key; old password stops working; 
   assert.deepEqual(await s2.session.code(GOOD_CODE), { state: 'ready' });
   await assert.rejects(setup({ server }).session.login({ username: 'anna', password: PASSWORD }), { code: 'LOGIN_FAILED' });
 });
+
+// ---- review fixes ----
+const flush = () => new Promise((r) => setImmediate(r));
+// Holds the answer of one route until release() is called.
+function gateRoute(server, route) {
+  const inner = server.fetch;
+  let release; const gate = new Promise((r) => { release = r; });
+  let hit; const hitP = new Promise((r) => { hit = r; });
+  server.fetch = async (url, init) => { if (url.split('?')[0] === route) { hit(); await gate; } return inner(url, init); };
+  return { release, hit: hitP };
+}
+
+test('logout while the extract is downloading: code() rejects SESSION, nothing is opened, rpc refuses', async () => {
+  const server = fakeServer();
+  const g = gateRoute(server, '/api/extract');
+  const { session, events } = setup({ server });
+  await session.login({ username: 'anna', password: 'another long password' });
+  const run = session.code(GOOD_CODE);
+  run.catch(() => {});
+  await g.hit;
+  await session.logout();
+  g.release();
+  await assert.rejects(run, { code: 'SESSION' });
+  assert.throws(() => session.rpc('groups.list', {}), { code: 'NOT_READY' });
+  assert.deepEqual(events, [['loggedOut', 'logout']]); // no second loggedOut from the late failure
+});
+
+test('idle end while sqlite opens: the late adapter is closed, rpc refuses', async () => {
+  const clock = fakeClock();
+  let release; const gate = new Promise((r) => { release = r; });
+  let entered; const enteredP = new Promise((r) => { entered = r; });
+  const events = [];
+  const server = fakeServer();
+  const session = sessionMod.createSession({
+    api: apiMod.createApi(server.fetch), crypto: C, now: clock.now, timers: clock.timers,
+    sqlite: async () => { entered(); await gate; return extractDb.loadSqlite(); },
+    onState: (n, d) => events.push(d ? [n, d.reason] : [n]),
+  });
+  await session.login({ username: 'anna', password: 'another long password' });
+  const run = session.code(GOOD_CODE);
+  run.catch(() => {});
+  await enteredP;
+  await clock.advance(5 * 60 * 1000 + 1);
+  release();
+  await assert.rejects(run, { code: 'SESSION' });
+  assert.throws(() => session.rpc('groups.list', {}), { code: 'NOT_READY' });
+  assert.deepEqual(events.filter((e) => e[0] === 'loggedOut'), [['loggedOut', 'idle']]);
+});
+
+test('password keys wait 5 min for the code, then CODE_EXPIRED', async () => {
+  const { session, clock } = setup();
+  await session.login({ username: 'anna', password: 'another long password' });
+  await clock.advance(5 * 60 * 1000 + 1);
+  await assert.rejects(session.code(GOOD_CODE), { code: 'CODE_EXPIRED' });
+  await assert.rejects(session.code(GOOD_CODE), { code: 'CODE_EXPIRED' });
+});
+
+test('a second code() while one runs shares it: one /api/totp', async () => {
+  const server = fakeServer();
+  let totps = 0;
+  const inner = server.fetch;
+  server.fetch = async (url, init) => { if (url === '/api/totp') totps++; return inner(url, init); };
+  const { session } = setup({ server });
+  await session.login({ username: 'anna', password: 'another long password' });
+  const a = session.code(GOOD_CODE);
+  const b = session.code(GOOD_CODE);
+  assert.equal(a, b);
+  assert.deepEqual(await a, { state: 'ready' });
+  assert.equal(totps, 1);
+});
+
+test('user activity keeps the server session alive: me() at most once a minute, only from touch()', async () => {
+  const server = fakeServer();
+  const calls = [];
+  const clock = fakeClock();
+  const inner = server.fetch;
+  server.fetch = async (url, init) => { if (url === '/api/me') calls.push(clock.now()); return inner(url, init); };
+  const { session } = setup({ server, clock });
+  await session.login({ username: 'anna', password: 'another long password' });
+  await session.code(GOOD_CODE);
+  calls.length = 0;
+  await clock.advance(3 * 60 * 1000); // no touch: no calls
+  assert.equal(calls.length, 0);
+  session.touch(); await flush(); // 3 min since the last server call: one ping
+  assert.equal(calls.length, 1);
+  for (let i = 0; i < 20; i++) { await clock.advance(30 * 1000); session.touch(); await flush(); }
+  assert.ok(calls.length >= 10 && calls.length <= 12, `calls ${calls.length}`);
+  for (let i = 1; i < calls.length; i++) assert.ok(calls[i] - calls[i - 1] >= 60 * 1000, 'never more than once a minute');
+  await session.logout();
+});
+
+test('acceptInvite: BAD_REQUEST and unknown codes -> UNEXPECTED; INVITE_INVALID stays', async () => {
+  const server = fakeServer();
+  const inner = server.fetch;
+  let mode = 'bad';
+  server.fetch = async (url, init) => (url === '/api/invite/accept'
+    ? new Response(JSON.stringify({ error: mode === 'bad' ? 'BAD_REQUEST' : 'INVITE_INVALID' }), { status: 400 })
+    : inner(url, init));
+  const { session } = setup({ server });
+  const args = { inviteId: 'x', secret: 'AAAA', password: 'another long password' };
+  await assert.rejects(session.acceptInvite(args), { code: 'UNEXPECTED' });
+  mode = 'invalid';
+  await assert.rejects(session.acceptInvite(args), { code: 'INVITE_INVALID' });
+});
