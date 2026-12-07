@@ -91,8 +91,13 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   (X25519 → HKDF "fcm-v1-wrap-key" → AES-GCM frames) + gzip via `DecompressionStream`.
 - Honest limit (goes in the agreement text): the page's JavaScript comes from our server, so someone who takes over
   the server *and changes the served code* could capture data the next time a user logs in. Stored data and backups
-  stay unreadable. Mitigations: the bundle is built from a tagged FC Manager release and checked by hash at deploy;
-  strict CSP; no third-party scripts.
+  stay unreadable. **Accepted as the residual risk (Claude's call)**, with these mitigations: the bundle is built
+  from a tagged FC Manager release; its file hashes are published in the release and checked at deploy; `index.html`
+  loads every script with Subresource Integrity; strict CSP (`script-src 'self'`, no inline, no third-party
+  scripts); a server job compares the served files with the release hashes every hour and alerts us on Telegram on any
+  difference. A separately hosted / signed bundle is not in the first version.
+- TOTP seeds are stored on the server as the panel's are (not encrypted). A server break-in would expose 2FA seeds
+  but still no data and no unlock key (the password never reaches the server) — accepted **(Claude's call)**.
 
 ### 2. Accounts and the app's user form (FC Manager)
 - Settings → Users → user form: tick **«Վեբ օգտատեր»**, visible only when the server says the client has web reports
@@ -104,15 +109,22 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   `reset_count`, timestamps) makes an **invite link**:
   `https://fcpyunik.cortixsoft.com/invite/<inviteId>#<secret>`, valid 7 days **(Claude's call)**. The app shows it
   with Copy and a QR code; the admin sends it any way they like (Telegram, e-mail). **(Claude's call:** no e-mail
-  sending from the app in the first version.)
+  sending from the app in the first version.) Single use: once accepted, the link is dead. The user form then shows
+  «Ընդունված է 07.12.2026 15:10» so the admin can see whether *their* person accepted it; if the person reports the
+  link "already used", the admin presses Reset (someone else got the link first) **(Claude's call)**.
 - Web login name = the app username; display name = the app full name **(Claude's call)**.
 - **Unticking**: state → removed; the next sync (immediately if online) makes the server delete U's locked key, extract
   and sessions. Until the main PC reaches the server, the server still serves the old extract — the app says
   «Մուտքը կփակվի, երբ համակարգիչը կապ ունենա սերվերի հետ» when offline.
 - **Reset web password** (admin only): new invite (old link and old password stop at once on the server at the next
   sync), the person sets a new password **and a new authenticator** **(Claude's call:** fresh start also covers a lost
-  phone; no recovery codes for web users). Until the main PC checks the new key and sends a new extract, the page says
+  phone; no recovery codes for web users). On the sync that carries the reset, the server deletes the old locked key,
+  the old extract and all sessions at once. Until the main PC checks the new key and sends a new extract, the page says
   «Սպասում ենք ակումբի համակարգչին».
+- **Change password (by the web user, knowing the old one):** in the page's user menu. The browser unlocks the
+  private key with the old password, locks it again with the new one and sends new `authKey` hash material + the
+  re-locked key in one request (`POST /password`, needs a valid session + the old `authKey`). The key pair stays the
+  same, so no new extract is needed **(Claude's call)**.
 - Logged in Մատյան: who ticked / unticked / reset whose web access, when.
 - Changing a user's role or permissions in the app → their next extract follows it (and the old one is replaced).
   A deactivated app user (`active = 0`) loses web access too.
@@ -136,6 +148,21 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   *(web result on U's extract)* deep-equals *(app result for U after `auth.filter`)* at the extract's moment; and the
   extract contains nothing beyond what those results need. Tested over a matrix of roles (admin, accountant-like,
   no `payments.view`, no `students.personal`, no `reports.salesAll`, group-limited).
+- **How the two fit (Claude's call):** the browser runs the shared queries **and the same `filter()`** (moved from
+  `electron/auth.js` into the shared module), so result shapes are identical to the app's. Separately, the extract
+  builder removes from the file every value that `filter()` would hide for U (blanked columns, missing rows), so the
+  hidden data is not in the download at all. The leak test checks that no hidden value occurs anywhere in U's file.
+- **Group-limited users:** the app limits rows with the SQL functions `in_scope()` / `scope_all()` registered on the
+  database (`service.js` ~line 95, set per call from `account.groups`). The browser registers the same two functions
+  from U's group list in `meta`, so the queries behave the same; and the extract keeps only rows the user's groups
+  can reach (a real subset), so the file holds nothing outside them. Equivalence oracle = the app's own result for U.
+- Students' names stay in every extract (all reports show them); only `PERSONAL_FIELDS` are blanked without
+  `students.personal`.
+- **History:** full history (any month / range must work). Measure the extract size on a copy of Pyunik's data in
+  build step 2; the browser opens it in memory. If one user's extract is over ~20 MB, stop and revisit (e.g. drop
+  old activity-log rows beyond what «Վերջին գործողությունները» shows).
+- Keep `reportRows` (`service.js` ~3420, used by automations, calls `methods['reports.sheet']` without a ctx) working
+  after the move.
 - **"Now" is frozen:** queries using `datetime('now','localtime')` / `date('now')` (12 places in `service.js`) must
   take "now" from the caller; on the web it is the extract's made-at in club time, so a browser in another time zone
   shows the same «այսօր», month and overdue as the club at that moment.
@@ -163,9 +190,12 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
 - After 2FA: fetch locked private key → unlock with password → fetch extract → unlock → open in memory → show.
   Nothing is stored in localStorage / IndexedDB; logout or closing the tab forgets everything. Idle 30 min → logged
   out (owner's example in BACKLOG); absolute session 8 h **(Claude's call)**.
-- Version match: the extract says which report-API version made it; the server serves the bundle version matching
-  the club's main PC app version (known from `/v1/status`); if no matching bundle exists the page says
-  "this club's computer needs an update" instead of showing wrong numbers.
+- **Version match (Claude's call):** the shared module has a whole-number `REPORT_API` version, raised only when the
+  report queries / extract layout change (not every app release). The extract's `meta` carries it; the server keeps
+  one bundle per `REPORT_API` version still used by any club (installed from release assets by `deploy.sh`; old ones
+  removed once no club's latest extract uses them) and serves the one matching the club's latest extract. If the
+  extract is newer than any installed bundle, the page says «Էջը թարմացվում է, փորձեք ավելի ուշ» and alerts us; if
+  older, the club's app updates itself soon (auto-update) and until then the old bundle is still kept.
 
 ### 6. Server (`cortixsoft-server`)
 - **Tables** (new migrations): `clubs.web_name` (subdomain), `clubs.web_enabled`, `clubs.logo` (small PNG sent by the
@@ -184,7 +214,7 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
     replaces the previous file).
 - **Web routes** (`<client>.cortixsoft.com`, the club comes from the Host header; nothing else accepted):
   `GET /club` (name, logo), `POST /invite/accept`, `POST /login`, `POST /totp`, `GET /key`, `GET /extract`,
-  `POST /audit` (export events), `POST /logout`. **No other route exists — no write to club data is possible.**
+  `POST /audit` (export events), `POST /password` (own password change), `POST /logout`. **No other route exists — no write to club data is possible.**
   Every query filters by the club from the Host header; a user row of another club never matches.
 - Login security as the panel: scrypt on `authKey`, unknown user still runs scrypt, TOTP SHA1/6/30 s ±1 with replay
   guard, lockout 5 tries / 15 min per user and per IP, rate limits, `ADMIN_LOGIN_FAIL`-style log line for fail2ban,
@@ -203,6 +233,8 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   certificate logs would list our clients). Caddy: a `*.{$DOMAIN}` block that serves the web bundle and proxies only
   the web routes.
 - Use a club's real name in its address only with its OK (Pyunik: owner is asking them).
+- **OPEN (owner):** which DNS provider holds `cortixsoft.com`. That decides the Caddy DNS plugin (or Cloudflare via
+  BL-13). Needed only for build step 6, not before.
 
 ### 8. Build order (each step its own commits, pushed)
 1. App: shared report module + frozen "now" + equivalence tests (no visible change; safe to ship on its own).
