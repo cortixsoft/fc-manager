@@ -71,9 +71,20 @@ FC Manager:
 - **The installer check is for convenience, not protection.** Anyone can copy installed files, so the app
   itself must check the licence at every start (BL-01 / BL-08); the installer only stops a wrong key early
   and saves the key so the app does not ask again.
-- **How the key is checked:** online at api.cortixsoft.com (key → valid / expired / used on too many PCs,
-  plus the client name to show "Licensed to: …"). No internet: say so and offer "Try again" or install as
-  demo now and enter the key later in the app (data is kept, as in BL-05).
+- **How the key is checked — works without internet (proposed 2026-12-07, owner said yes to record it):**
+  - The key is **signed**: the panel puts club name, package, expiry date and max PCs into the key and signs it
+    with our secret key (it never leaves our server). The installer and the app carry only our **public** key —
+    it can check a signature but cannot make one (same idea as the encrypted copies' master key, BL-01).
+    Changing one letter breaks the signature; nobody can make a key without our server.
+  - The key is long, so it is pasted (or pre-filled in a client-ready installer, BL-28), not typed.
+  - **Offline the installer can check:** the key is ours, for this club, not expired, which package.
+  - **Offline it cannot check:** that we cancelled the key (client stopped paying), that the key is used by
+    another club, or that the PC clock is honest (date moved back).
+  - **So the app also checks online whenever internet is there** (at least every few days), remembers the
+    latest date it has seen (clock going backwards = treat as expired), and after a long time with no
+    connection (e.g. 30 days, owner to set) warns, then opens **read-only** — never deletes or locks away data
+    (as at the end of a demo, BL-05). A day or a week offline (power cuts, no internet) must never stop a club.
+  - With internet the installer can also ask the server (valid / cancelled / too many PCs, "Licensed to: …").
 - **Demo picked:** install as usual; the app registers the 7 days with our server on first run (BL-05).
 - **Updates must not show these pages.** Auto-updates run silently and keep the licence and data; a
   reinstall over an existing install finds the saved key and skips the question.
@@ -88,7 +99,7 @@ FC Manager:
 ### Open questions for the owner
 - Final names for the two choices.
 - Should a wrong key allow "install as demo instead", or stop completely?
-- Is installing without internet allowed for licensed clients (key checked later by the app)?
+- How many days without internet before the app warns / goes read-only (proposed 30).
 
 ---
 
