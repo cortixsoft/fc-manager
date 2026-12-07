@@ -138,6 +138,7 @@ function createTelemetry(deps = {}) {
       },
       saveIdentity,
       onPolicy: x.onPolicy,
+      onWebPolicy: x.onWebPolicy, // BL-29: the status reply's web reports policy
       collect: () => {
         const e = x.identityExtra();
         return lib.collectStatus({
