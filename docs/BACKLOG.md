@@ -306,6 +306,10 @@ accountant reports anyway:
 ### Decided (owner, 2026-12-07)
 - **All reports** — everything in «Հաշվետվություններ», with all its exports.
 - **Several people per client** (e.g. accountant + director), each with their own login + 2FA, each removable on its own.
+- **What the web user sees (mockup shown to the owner 2026-12-07):** `reports.cortixsoft.com` → username + password
+  → 6-digit 2FA code → one page: top bar (club name, «Միայն դիտում», user, «Ելք»), a yellow line «Տվյալները՝ … դրությամբ»,
+  the list of all 14 reports on the left (Վիճակագրություն … Բոլոր սաները, as in the app), the chosen report on the right
+  with the same filters and the same Excel / print buttons as in the app; no other menu items, no edit buttons.
 - **In the app's user form: a tick «☐ Վեբ օգտատեր» / "Web user"** — ticking it gives that user access to the web
   Reports page (invite link → password + 2FA); unticking removes it at once. A web user is still a normal app user
   (same name, role); the tick only adds the web access. Shown only when the client has the feature.
