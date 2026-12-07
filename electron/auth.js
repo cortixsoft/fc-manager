@@ -10,6 +10,9 @@
 // Every service method needs the ticks RULES gives it; a method without a rule stops the program at start.
 const crypto = require('crypto');
 const CATALOG = require('./permissions.json');
+const shared = require('./reportAccess.mjs');
+const { PERSONAL_FIELDS } = shared;
+const { REPORT_METHODS } = require('./reportQueries.mjs');
 
 const SECTIONS = CATALOG.sections.map((s) => s.id);
 const ALL_PERMS = CATALOG.sections.flatMap((s) => s.perms.map((p) => `${s.id}.${p}`));
@@ -107,10 +110,6 @@ const checkPassword = (password, stored) => {
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 };
 
-// Student data only people with «students.personal» see (and keep when they save a student without it).
-const PERSONAL_FIELDS = ['phone', 'email', 'address', 'document_no', 'parent_phone', 'parent_doc_no', 'parent_doc_issuer', 'parent_doc_date',
-  'parent_ssn', 'parent_address', 'parent_email', 'parent_messenger'];
-
 function createAuth({ all, one, run, AppError, log }) {
   const userCount = () => one('SELECT COUNT(*) AS n FROM users WHERE active = 1').n;
   const roleOf = (id) => (id ? one('SELECT id, name, perms FROM roles WHERE id = :id', { id }) : null);
@@ -177,16 +176,13 @@ function createAuth({ all, one, run, AppError, log }) {
     'settings.update': (p) => [
       ...new Set(Object.keys(p).map((k) => (k.startsWith('msg_') ? 'settings.notify' : 'settings.club'))),
     ],
-    'dashboard.summary': 'reports.dashboard',
-    'dashboard.today.list': (p) => (p.mine === false ? ['reports.dashboard', 'reports.salesAll'] : ['reports.dashboard']),
+    ...shared.REPORT_RULES, // the 8 report calls: one copy, also used by the browser
 
-    'groups.list': () => [],
     'groups.save': 'groups.edit',
     'groups.delete': 'groups.delete',
 
     'students.contractNo.get': () => [['students.add', 'students.edit', 'settings.club']],
     'students.summary': () => [anyStudentMenu],
-    'students.list': () => [anyStudentMenu],
     'students.get': () => [anyStudentMenu],
     'students.history': 'students.view',
     'students.save': (p) => {
@@ -319,10 +315,6 @@ function createAuth({ all, one, run, AppError, log }) {
     'individual.lesson': 'individual.lessons',
     'individual.delete': 'individual.delete',
 
-    'reports.list': 'reports.view',
-    'stats.sheet': 'reports.view',
-    'individual.sheet': () => ['reports.view', 'individual.view'],
-    'reports.sheet': (p) => [p.kind === 'salesAnalysis' ? 'reports.sales' : 'reports.view'],
     'activity.list': 'settings.log',
   };
 
@@ -334,6 +326,7 @@ function createAuth({ all, one, run, AppError, log }) {
 
   const has = (account, perm) => !!account && (account.is_admin || account.perms.includes(perm));
   function needsOf(method, params, account) {
+    if (REPORT_METHODS.includes(method)) return shared.allowed(method, params, account);
     const rule = RULES[method];
     const needs = typeof rule === 'function' ? rule(params || {}, account) : [rule];
     return needs.every((n) => (Array.isArray(n) ? n.length === 0 || n.some((p) => has(account, p)) : has(account, n)));
@@ -363,14 +356,10 @@ function createAuth({ all, one, run, AppError, log }) {
   function filter(method, result, ctx) {
     const a = ctx.account;
     if (!a || a.is_admin || !result) return result;
+    if (REPORT_METHODS.includes(method)) return shared.filterResult(method, result, a);
     const can = (p) => has(a, p);
-    const hidePersonal = (s) => {
-      if (can('students.personal') || !s) return s;
-      const r = { ...s };
-      for (const f of PERSONAL_FIELDS) if (f in r) r[f] = null;
-      return r;
-    };
-    const hideMoney = (s) => (can('payments.view') || !s ? s : { ...s, monthly_fee: null, first_fee: null, ...('months' in s ? { months: [], overdue: 0, unpaid: 0 } : {}) });
+    const hidePersonal = (s) => shared.hidePersonal(s, a);
+    const hideMoney = (s) => shared.hideMoney(s, a);
     if (method === 'students.get') {
       const r = { ...result, student: hideMoney(hidePersonal(result.student)) };
       if (!can('payments.view')) r.charges = [];
@@ -385,12 +374,7 @@ function createAuth({ all, one, run, AppError, log }) {
       }
       return r;
     }
-    if (method === 'students.list') return result.map((s) => hideMoney(hidePersonal(s)));
-    // «Անհատական»: the packages' amounts only for those who see payments.
-    if (method === 'individual.sheet' && !can('payments.view'))
-      return { months: result.months.map((m) => ({ ...m, rows: m.rows.map((r) => ({ ...r, monthly_fee: null, overdue: 0, package: r.package ? { ...r.package, amount: null, status: null } : null })) })) };
-    if (method === 'individual.list' && !can('payments.view'))
-      return { ...result, rows: result.rows.map((r) => ({ ...r, monthly_fee: null, overdue: 0, package: r.package ? { ...r.package, amount: null, status: null } : null })) };
+    if (method === 'individual.list' && !can('payments.view')) return { ...result, rows: result.rows.map(shared.hideRowMoney) };
     if (method === 'students.history') {
       return result.filter(
         (e) =>
@@ -412,13 +396,6 @@ function createAuth({ all, one, run, AppError, log }) {
           ...(personal ? {} : { parent_phone: null }),
         })),
       };
-    }
-    if ((method === 'reports.list' || method === 'reports.sheet') && !can('students.personal') && Array.isArray(result)) {
-      return result.map((r) => {
-        const x = { ...r };
-        for (const f of [...PERSONAL_FIELDS, 'parent_phone']) if (f in x) x[f] = null;
-        return x;
-      });
     }
     return result;
   }
