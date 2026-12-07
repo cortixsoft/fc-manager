@@ -868,3 +868,36 @@ test('diagnostics during a backlog drain: lastSentAt moves, lastError is never R
   assert.ok(last);
   e.cleanup();
 }));
+
+// --- web policy (BL-29) ---
+async function webTick(web) {
+  const srv = await startServer();
+  srv.override = (p) => (p === '/v1/status' ? { status: 200, body: web === undefined ? { ok: true } : { ok: true, web } } : undefined);
+  const got = [];
+  const e = makeEnv(srv, { deps: { onWebPolicy: (p) => got.push(p) } });
+  await e.sender.flushNow();
+  await srv.close();
+  e.cleanup();
+  return got;
+}
+
+test('sender passes a well-formed web policy, ignores a malformed one', async () => {
+  assert.deepStrictEqual(await webTick({ enabled: true, address: 'https://a-1.example.com' }), [{ enabled: true, address: 'https://a-1.example.com' }]);
+  assert.deepStrictEqual(await webTick({ enabled: false }), [{ enabled: false, address: null }]);
+  for (const bad of ['x', 5, null, [], { enabled: 'yes' }, { address: 'https://a.example.com' }]) {
+    assert.deepStrictEqual(await webTick(bad), [], JSON.stringify(bad));
+  }
+});
+
+test('no web key in the reply -> onWebPolicy is not called', async () => {
+  assert.deepStrictEqual(await webTick(undefined), []);
+});
+
+test('a throwing onWebPolicy does not disturb the status exchange', async () => withServer(async (srv) => {
+  srv.override = (p) => (p === '/v1/status' ? { status: 200, body: { ok: true, web: { enabled: true, address: 'https://a.example.com' } } } : undefined);
+  const e = makeEnv(srv, { deps: { onWebPolicy: () => { throw new Error('boom'); } } });
+  await e.sender.flushNow();
+  assert.ok(e.sender.state().lastSentAt);
+  assert.strictEqual(e.sender.state().lastError, null);
+  e.cleanup();
+}));

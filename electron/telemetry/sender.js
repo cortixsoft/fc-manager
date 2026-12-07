@@ -87,7 +87,7 @@ async function readCapped(res) {
 
 function createSender(deps) {
   const {
-    url, queue, getIdentity, saveIdentity, collect, getJoinSecretFromHost, logger, onPolicy,
+    url, queue, getIdentity, saveIdentity, collect, getJoinSecretFromHost, logger, onPolicy, onWebPolicy,
     fetchImpl = (typeof fetch === 'function' ? fetch : null),
     now = Date.now,
     setTimer = (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; },
@@ -263,6 +263,13 @@ function createSender(deps) {
     try { onPolicy(p); } catch {}
   }
 
+  // The server's say on the web reports ({ enabled, address }): passed on as-is when well-formed (the receiver
+  // validates the address); a missing or malformed one changes nothing.
+  function passWebPolicy(w) {
+    if (typeof onWebPolicy !== 'function' || !w || typeof w !== 'object' || Array.isArray(w) || typeof w.enabled !== 'boolean') return;
+    try { onWebPolicy({ enabled: w.enabled, address: typeof w.address === 'string' ? w.address : null }); } catch {}
+  }
+
   async function sendStatus(tk) {
     let status = null;
     try { status = collect(); } catch {}
@@ -276,6 +283,7 @@ function createSender(deps) {
       if (!res.json || res.json.ok !== true) throw new Halt('backoff', 'BAD_REPLY');
       lastSentAt = now(); // diagnostics: a confirmed status counts even if the backlog drain continues later
       passPolicy(res.json.copies);
+      passWebPolicy(res.json.web);
       if (pendingStatus) { try { queue.ack([pendingStatus]); } catch {} }
       pendingStatus = null;
     } else {

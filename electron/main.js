@@ -27,6 +27,7 @@ const { createConfigStore } = require('./configStore');
 const { createTelemetry } = require('./telemetry/runtime');
 const { createDbQueue, createFileQueue } = require('./telemetry/queue');
 const { fetchJoinSecret } = require('./telemetry/hostSecret');
+const { createWebPolicy } = require('./web/policy');
 const { createCopiesWiring, damagedStatus } = require('./copies/wiring');
 const copiesConfig = require('./copies/config');
 
@@ -337,6 +338,14 @@ async function startBackend() {
 
 // Error reporting for the monitoring server. Nothing here may delay or break the backend: every step is guarded, the
 // sender itself starts 10+ seconds later, and with no server address nothing is built at all (telemetry/runtime.js).
+// The web reports policy from the server, kept in config.web (saveConfig is power-safe). Built on first use: the
+// config is not loaded yet when this module starts.
+let webPolicyInst = null;
+const webPolicy = () => (webPolicyInst ||= createWebPolicy({
+  load: () => config?.web || null,
+  save: (w) => { config.web = w; saveConfig(); },
+}));
+
 function startTelemetry(role) {
   try {
     telemetry.start({
@@ -366,6 +375,7 @@ function startTelemetry(role) {
       },
       runInfo: () => startInfo,
       onPolicy: (p) => copies?.setPolicy(p), // the server's say on encrypted copies, from the status reply
+      onWebPolicy: (p) => webPolicy().set(p), // and on the web reports
       statusExtra: () => (role === 'host' ? { dbFile: dbFile(), backups, copies: copies?.status() || (copiesPinned && dbDamaged ? damagedStatus() : null) } : { dataDir: dataDir(), hostReachable: remote ? remote.isOnline() : null, hostAddress: config.hostAddress || null }),
       getJoinSecretFromHost: () => fetchJoinSecret({ host: config.hostAddress, port: config.hostPort, key: config.accessKey }),
     });
@@ -934,6 +944,14 @@ function registerIpc() {
     app.quit();
   });
   handle('rpc', async (_e, method, params) => {
+    // Answered from this PC's own policy copy (every PC's status exchange receives it); any signed-in user may ask.
+    // online / lastSyncAt are filled by the web sync (null until then).
+    if (method === 'web.status') {
+      const st = await currentAccess();
+      if (!st || (st.required && !st.user)) return { ok: false, error: 'FORBIDDEN' };
+      const { enabled, address } = webPolicy().get();
+      return { ok: true, result: { enabled, address, online: null, lastSyncAt: null } };
+    }
     if (/^(users|roles)\./.test(method)) access.at = 0; // someone's permissions may change
     if (config.mode === 'host' && service) return service.call(method, params, { user: config.operator || 'host', pc: config.operator || 'host', owner: INSTANCE_ID, token: authToken });
     if (config.mode === 'client' && remote) return remote.call(method, params);
