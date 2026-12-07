@@ -63,7 +63,7 @@ const withRequirements = (set, perm) => {
   return out;
 };
 
-const AuthCtx = createContext({ required: false, user: null, can: () => true, canAny: () => true, groups: null });
+export const AuthCtx = createContext({ required: false, user: null, can: () => true, canAny: () => true, groups: null });
 export const useAuth = () => useContext(AuthCtx);
 // True when the signed-in user has this tick (always true while sign-in is off), e.g. useCan('payments.delete').
 export const useCan = (perm) => useAuth().can(perm);
