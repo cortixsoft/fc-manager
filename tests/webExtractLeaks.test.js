@@ -106,7 +106,7 @@ test('another cashier\'s sales: name hidden only where the app hides it', async 
 });
 
 test('the limited user\'s file holds no row of other groups', async () => {
-  const { roles } = await club();
+  const { roles, db } = await club();
   const { adapter, built } = roles.limited;
   const list = cells(adapter);
   // Students 7, 8 (group 3), 9 (group 4), 10–12 (no group): personal markers, names, group names, a note.
@@ -117,12 +117,19 @@ test('the limited user\'s file holds no row of other groups', async () => {
     }
   for (const text of ['Չեմպ', 'Հին', 'Coach Old', 'Note about 7', 'Էլոյան', 'Իսրայելյան', 'Լալայան'])
     assert.ok(!holds(list, text), text);
-  for (const t of ['students', 'groups', 'charges', 'attendance', 'training_days', 'individual_lessons', 'contracts', 'student_notes'])
-    for (const row of adapter.all(`SELECT * FROM "${t}"`)) {
-      if (t === 'groups') assert.ok([1, 2].includes(row.id), `${t} ${row.id}`);
-      if (t === 'students') assert.ok([1, 2].includes(row.group_id), `${t} ${row.id}`);
-      if (t === 'training_days') assert.ok([1, 2].includes(row.group_id), `${t} ${row.id}`);
-    }
+  for (const row of adapter.all('SELECT id FROM groups')) assert.ok([1, 2].includes(row.id), `groups ${row.id}`);
+  for (const row of adapter.all('SELECT id, group_id FROM students')) assert.ok([1, 2].includes(row.group_id), `students ${row.id}`);
+  for (const row of adapter.all('SELECT id, group_id FROM training_days')) assert.ok([1, 2].includes(row.group_id), `training_days ${row.id}`);
+  // The in-scope students are exactly the source's students of groups 1 and 2; every child row belongs to one of them.
+  const ids = (rows) => rows.map((r) => r.id);
+  assert.deepEqual(ids(adapter.all('SELECT id FROM students ORDER BY id')), ids(db.prepare('SELECT id FROM students WHERE group_id IN (1, 2) ORDER BY id').all()));
+  for (const t of ['charges', 'attendance', 'individual_lessons', 'contracts', 'student_notes']) {
+    // Not vacuous: the source has rows of out-of-scope students here (and the extract's table is not just empty).
+    const out = 'student_id NOT IN (SELECT id FROM students WHERE group_id IN (1, 2))';
+    assert.ok(db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${out}`).get().n > 0, `source ${t} has other groups' rows`);
+    assert.equal(adapter.one(`SELECT COUNT(*) AS n FROM ${t} WHERE student_id NOT IN (SELECT id FROM students)`).n, 0, `${t} orphan rows`);
+    if (t !== 'individual_lessons' && t !== 'contracts') assert.ok(adapter.one(`SELECT COUNT(*) AS n FROM ${t}`).n > 0, `${t} kept rows`);
+  }
   // The admin's file has them (not vacuous).
   assert.ok(holds(cells(roles.admin.adapter), 'Չեմպ'));
 });
