@@ -17,7 +17,7 @@ function sharedFiles(entry, seen = new Set()) {
 }
 
 test('shared modules import nothing from Node', () => {
-  const files = [...sharedFiles('reportQueries.mjs'), ...sharedFiles('reportAccess.mjs')];
+  const files = [...new Set(['reportQueries.mjs', 'reportAccess.mjs', 'extractRpc.mjs', 'extractMeta.mjs'].flatMap((f) => [...sharedFiles(f)]))];
   assert.ok(files.length >= 4, `followed the imports: ${files.join(', ')}`);
   for (const f of files) {
     const src = fs.readFileSync(path.join(dir, f), 'utf8');
