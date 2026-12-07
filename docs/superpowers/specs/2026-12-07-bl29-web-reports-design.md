@@ -239,8 +239,11 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   certificate logs would list our clients). Caddy: a `*.{$DOMAIN}` block that serves the web bundle and proxies only
   the web routes.
 - Use a club's real name in its address only with its OK (Pyunik: owner is asking them).
-- **OPEN (owner):** which DNS provider holds `cortixsoft.com`. That decides the Caddy DNS plugin (or Cloudflare via
-  BL-13). Needed only for build step 6, not before.
+- DNS of `cortixsoft.com` is at **GoDaddy** (name servers `ns71/ns72.domaincontrol.com`, checked 2026-12-07).
+  GoDaddy's DNS API is limited to large accounts, so the wildcard certificate most likely needs the DNS moved to
+  Cloudflare (free; domain stays registered at GoDaddy; copy all records first: www → Vercel, Zoho mail MX / SPF / DKIM,
+  panel / api → VPS) — ties in with BL-13. **OPEN (owner):** approve moving DNS to Cloudflare. Needed only for build
+  step 6.
 
 ### 8. Build order (each step its own commits, pushed)
 1. App: shared report module + frozen "now" + equivalence tests (no visible change; safe to ship on its own).
