@@ -162,15 +162,16 @@ test('the real server serves the built page with the CSP', { skip: !fs.existsSyn
   }
 });
 
-// updating.html is sent only when the bundle is missing: the server reads it from the bundles folder root.
-test('the real server answers 503 with the updating page when no bundle is installed', { skip: !fs.existsSync(path.join(SERVER_REPO, 'node_modules')) }, async (t) => {
+// A club whose latest extract asks for a report API with no installed bundle gets the highest installed bundle's
+// updating.html with 503; with no bundle installed at all, a plain-text 503.
+async function updatingCase(t, { install, wantApi }) {
   const r = await build();
   const { openDatabase } = require(path.join(SERVER_REPO, 'src', 'db'));
   const { buildApp } = require(path.join(SERVER_REPO, 'src', 'server'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-web-updating-'));
   const bundles = path.join(dir, 'web-bundles');
   fs.mkdirSync(bundles);
-  fs.copyFileSync(path.join(r.dir, 'updating.html'), path.join(bundles, 'updating.html'));
+  if (install) fs.cpSync(r.dir, path.join(bundles, String(r.reportApi)), { recursive: true });
   const db = openDatabase(path.join(dir, 'test.db'));
   const app = buildApp({ db, webDomain: 'test.local', webBundlesDir: bundles, panelDir: dir });
   await app.ready();
@@ -180,8 +181,30 @@ test('the real server answers 503 with the updating page when no bundle is insta
     payload: { clubHostId: 'host-upd', pcId: 'pc-upd', role: 'host', clubName: 'Demo', pcName: 'PC', appVersion: '1.0.0' },
   });
   db.prepare('UPDATE clubs SET approved = 1, web_enabled = 1, web_name = ?').run('fcdemo');
+  if (wantApi) {
+    const want = wantApi(r);
+    const club = db.prepare('SELECT id FROM clubs').get();
+    const { lastInsertRowid: uid } = db.prepare(
+      "INSERT INTO web_users (club_id, app_user_id, username, display_name, state, created_at, updated_at) VALUES (?, 1, 'anna', 'Anna', 'active', 1, 1)",
+    ).run(club.id);
+    db.prepare("INSERT INTO web_extracts (web_user_id, file, size, sha256, made_at, report_api, received_at) VALUES (?, 'f', 1, 'x', 'm', ?, 1)").run(uid, want);
+  }
   const res = await app.inject({ method: 'GET', url: '/', headers: { host: 'fcdemo.test.local' } });
+  return { r, res };
+}
+
+const HAVE_SERVER = { skip: !fs.existsSync(path.join(SERVER_REPO, 'node_modules')) };
+
+test('the real server answers 503 with the built updating page when the wanted bundle is missing', HAVE_SERVER, async (t) => {
+  const { r, res } = await updatingCase(t, { install: true, wantApi: (r) => r.reportApi + 1 });
   assert.equal(res.statusCode, 503);
   assert.equal(res.headers['content-security-policy'], CSP);
   assert.equal(res.body, read(r.dir, 'updating.html').toString('utf8'));
+});
+
+test('the real server answers 503 plain text when no bundle is installed at all', HAVE_SERVER, async (t) => {
+  const { res } = await updatingCase(t, { install: false, wantApi: null });
+  assert.equal(res.statusCode, 503);
+  assert.match(res.headers['content-type'], /text\/plain/);
+  assert.match(res.body, /being updated/);
 });

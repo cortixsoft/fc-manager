@@ -404,6 +404,30 @@ test('I2: an extract for another report API (x-report-api header) is refused wit
   } finally { u.extract = saved; }
 });
 
+test('I2: header says the right API but the file meta says another: EXTRACT_OLD_API, nothing kept', async () => {
+  const u = users.get('anna');
+  const saved = u.extract;
+  const { DatabaseSync } = require('node:sqlite');
+  const src = path.join(club.dir, 'meta-old.sqlite');
+  fs.copyFileSync(club.roles.admin.built.path, src);
+  const raw = new DatabaseSync(src);
+  raw.prepare("UPDATE meta SET value = '2' WHERE key = 'report_api'").run();
+  raw.close();
+  const pub = Buffer.from(C.b64u.decode(u.pub));
+  const dataKey = format.makeDataKey();
+  const wrapped = format.wrapDataKey(dataKey, pub);
+  const dst = path.join(club.dir, 'anna-meta-old.fcmbak');
+  await format.encryptDatabaseFile({ srcFile: src, dstFile: dst, dataKey, kid: format.kidOf(pub), dkId: format.dkIdOf(wrapped), chunkSize: 4096 });
+  u.extract = { bytes: new Uint8Array(fs.readFileSync(dst)), madeAt: 447, wrappedDk: C.b64u.encode(new Uint8Array(wrapped)) };
+  try {
+    const { session, events } = setup();
+    await session.login({ username: 'anna', password: 'another long password' });
+    await assert.rejects(session.code(GOOD_CODE), { code: 'EXTRACT_OLD_API' });
+    assert.deepEqual(events, [['loggedOut', 'failed']]);
+    assert.throws(() => session.rpc('groups.list', {}), { code: 'NOT_READY' });
+  } finally { u.extract = saved; }
+});
+
 test('I2: errorKey maps EXTRACT_OLD_API and PAGE_OUTDATED to their own texts (hy + en)', async () => {
   const { errorKey } = await import('../web/src/errorText.mjs');
   const { dictionaries } = await import('../electron/locales.mjs');
