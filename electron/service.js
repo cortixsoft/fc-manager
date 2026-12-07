@@ -43,7 +43,7 @@ const int = (v, def = 0) => {
 };
 const formatDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
-function createService(db, { onWrite, getNotify, getWebPolicy, crypt, clock = () => new Date() } = {}) {
+function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, crypt, clock = () => new Date() } = {}) {
   // "Now" comes from the injected clock so reports can run at an extract's moment (shadows the module helpers).
   const today = () => dateOf(clock());
   const currentPeriod = () => today().slice(0, 7);
@@ -2611,6 +2611,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, crypt, clock = ()
   }
 
   const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|export|history|runs|links)$/;
+  const WEB_TRIGGER = /^(webUsers\.(invite|remove)|users\.|roles\.)/;
   // webUsers.link only reads, and its answer holds the invite secret: it must never reach rpc_requests.
   const isRead = (m) => READ_ONLY.test(m) || m === 'webUsers.link';
   Object.assign(methods, auth.methods);
@@ -2872,6 +2873,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, crypt, clock = ()
       if (!NO_FEE_EFFECT.test(method)) feesChecked = null;
       // Signing in/out changes no club data, so other PCs don't need to refresh.
       if (!method.startsWith('auth.')) onWrite?.();
+      if (write && WEB_TRIGGER.test(method)) onWebChange?.(); // the web sync follows invites, removals and rights changes
       return ran.length ? { ok: true, result, automations: ran } : { ok: true, result };
     } catch (err) {
       if (err instanceof AppError) return { ok: false, error: err.message, ...(err.detail ? { detail: err.detail } : {}) };

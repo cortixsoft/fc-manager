@@ -28,6 +28,7 @@ const { createTelemetry } = require('./telemetry/runtime');
 const { createDbQueue, createFileQueue } = require('./telemetry/queue');
 const { fetchJoinSecret } = require('./telemetry/hostSecret');
 const { createWebPolicy } = require('./web/policy');
+const { createWebWiring } = require('./web/wiring');
 const { createCopiesWiring, damagedStatus } = require('./copies/wiring');
 const copiesConfig = require('./copies/config');
 
@@ -156,6 +157,7 @@ let lastStop = null;
 // over the good backups. Only a successful restore clears it — dismissing the notice does not.
 let dbDamaged = false;
 let verifyNext = false; // check the database again at the next start (after a restore)
+let webWiring = null; // web reports sync (main computer only)
 let copies = null; // encrypted copies (main computer only; null while the master key is not pinned)
 let copiesPinned = false; // a master key is pinned: copies would run, so a damaged database is worth a status code
 let copiesStopping = Promise.resolve(); // the uploader's stop, bounded to 500 ms (a restore waits for it)
@@ -164,6 +166,10 @@ function stopBackend() {
   try {
     telemetry.stop(); // flushes the queue (before the database closes) and stops the sender; never blocks
   } catch {}
+  try {
+    webWiring?.stop();
+  } catch {}
+  webWiring = null;
   try {
     // Aborts a copy in flight right away (before the database closes); waiting is bounded, never on this path.
     if (copies) copiesStopping = copies.stop();
@@ -233,7 +239,7 @@ async function startBackend() {
       notifyChanged();
       notifier?.sendNow(); // receipts / alerts go out right away
     };
-    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox });
+    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox, onWebChange: () => webWiring?.kick() });
     parentBotOnWrite = onWrite; // the parents' bot writes the database outside the RPC path
     notifier = notify.startWorker({
       getConfig: notifyCfg,
@@ -301,6 +307,7 @@ async function startBackend() {
     }
     startTelemetry('host');
     startCopies();
+    startWebSync();
   } else if (config.mode === 'client') {
     remote = network.createRemote({
       pcId: () => config.pcId,
@@ -391,6 +398,35 @@ function liveSize() {
     try { total += fs.statSync(dbFile() + suffix).size; } catch (err) { if (!suffix) return null; }
   }
   return total;
+}
+
+// The club's name and logo for the web pages: the logo is a data URL in the settings; only a PNG is used.
+function webClubInfo() {
+  const st = service?.settings() || {};
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(st.club_logo || ''));
+  return { displayName: st.club_name || '', logoPng: m ? Buffer.from(m[1], 'base64') : null };
+}
+
+// Web reports sync (main computer only). A failure never reaches the app; the first sync comes 20 s later.
+function startWebSync() {
+  try {
+    if (!db || dbDamaged || !service) return;
+    webWiring = createWebWiring({
+      role: 'host',
+      url: telemetryUrl,
+      db,
+      listUsers: service.webUsers.listForSync,
+      crypt: secretBox,
+      policy: webPolicy(),
+      getToken: () => (config.telemetry && typeof config.telemetry.token === 'string' && config.telemetry.token) || null,
+      clubInfo: webClubInfo,
+      onActivated: () => {}, // Task 5 hooks the first extract upload here
+      log: (area, msg) => logger.error(area, msg),
+    });
+    webWiring.start();
+  } catch (err) {
+    logger.error('web', 'sync could not start', err);
+  }
 }
 
 function startCopies() {
@@ -955,7 +991,8 @@ function registerIpc() {
       const st = await currentAccess();
       if (!st || (st.required && !st.user)) return { ok: false, error: 'FORBIDDEN' };
       const { enabled, address } = webPolicy().get();
-      return { ok: true, result: { enabled, address, online: null, lastSyncAt: null } };
+      const s = webWiring?.status();
+      return { ok: true, result: { enabled, address, online: s ? s.online : null, lastSyncAt: s ? s.lastSyncAt : null } };
     }
     if (/^(users|roles)\./.test(method)) access.at = 0; // someone's permissions may change
     if (config.mode === 'host' && service) return service.call(method, params, { user: config.operator || 'host', pc: config.operator || 'host', owner: INSTANCE_ID, token: authToken });
