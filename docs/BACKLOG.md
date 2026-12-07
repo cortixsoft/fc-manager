@@ -306,6 +306,13 @@ accountant reports anyway:
 ### Decided (owner, 2026-12-07)
 - **All reports** — everything in «Հաշվետվություններ», with all its exports.
 - **Several people per client** (e.g. accountant + director), each with their own login + 2FA, each removable on its own.
+- **In the app's user form: a tick «☐ Վեբ օգտատեր» / "Web user"** — ticking it gives that user access to the web
+  Reports page (invite link → password + 2FA); unticking removes it at once. A web user is still a normal app user
+  (same name, role); the tick only adds the web access. Shown only when the client has the feature.
+- **Security comparison (2026-12-07):** A is safer (server never readable). Its one weak spot — the browser would get
+  the whole database, incl. data the reports never show (parents' passport / ՀԾՀ numbers, addresses) — is closed by
+  **sending a reports-only extract**, encrypted the same way as the copies, instead of the full copy ("A+",
+  recommended). B means a server break-in exposes the clubs' report data.
 
 ### Open questions for the owner
 - Way **A** (browser decrypts, we still can't read — recommended) or **B** (simpler, we can read the reports data)?
