@@ -69,6 +69,15 @@ test('reports.list / reports.sheet blank personal fields without students.person
   }
 });
 
+test('dashboard.summary blanks activity meta without students.personal', async () => {
+  const { filterResult } = await import('../electron/reportAccess.mjs');
+  const r = { activeStudents: 3, activity: [{ id: 1, action: 'student.updated', meta: { changes: [['phone', '1', '2']] } }] };
+  assert.deepEqual(filterResult('dashboard.summary', r, ACCOUNTS.base), { activeStudents: 3, activity: [{ id: 1, action: 'student.updated', meta: null }] });
+  assert.equal(filterResult('dashboard.summary', r, ACCOUNTS.personal), r);
+  assert.equal(filterResult('dashboard.summary', r, ACCOUNTS.admin), r);
+  assert.equal(filterResult('dashboard.summary', r, null), r);
+});
+
 test('individual.sheet hides the parent phone without students.personal', async () => {
   const { filterResult } = await import('../electron/reportAccess.mjs');
   const r = { months: [{ period: '2026-12', rows: [{ id: 1, parent_phone: '099', monthly_fee: 9, overdue: 0, package: null }] }] };

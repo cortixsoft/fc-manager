@@ -6,7 +6,7 @@ import { REPORT_METHODS } from './reportQueries.mjs';
 export const PERSONAL_FIELDS = ['phone', 'email', 'address', 'document_no', 'parent_phone', 'parent_doc_no', 'parent_doc_issuer', 'parent_doc_date',
   'parent_ssn', 'parent_address', 'parent_email', 'parent_messenger'];
 
-const anyStudentMenu = ['students.view', 'payments.view', 'attendance.view', 'contracts.view'];
+export const anyStudentMenu = ['students.view', 'payments.view', 'attendance.view', 'contracts.view'];
 
 // A rule is a tick, or a function (params) giving a list of needs; a need is a tick, or a list of ticks any one
 // of which will do. [] = anyone signed in.
@@ -68,6 +68,9 @@ export function filterResult(method, result, account) {
   if (!account || account.is_admin || !result) return result;
   if (method === 'students.list') return result.map((s) => hideMoney(hidePersonal(s, account), account));
   if (method === 'individual.sheet') return hideIndividual(result, account);
+  // Activity meta holds old / new values of changed fields (phone, ՀԾՀ, fee...): personal data.
+  if (method === 'dashboard.summary' && !has(account, 'students.personal') && Array.isArray(result.activity))
+    return { ...result, activity: result.activity.map((a) => ({ ...a, meta: null })) };
   if ((method === 'reports.list' || method === 'reports.sheet') && !has(account, 'students.personal') && Array.isArray(result)) {
     return result.map((r) => {
       const x = { ...r };

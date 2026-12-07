@@ -12,6 +12,8 @@ const ROLES = [
   // Cashier A: sales of their own today, others' not (no «reports.salesAll», no «reports.view»).
   { key: 'salesNoAll', username: 'kassa1', full_name: CASHIER_A, perms: ['reports.dashboard', 'reports.sales', 'payments.view', 'payments.take', 'students.view'] },
   { key: 'limited', username: 'coach', full_name: 'Coach One', perms: ['reports.view', 'reports.dashboard', 'payments.view', 'students.view', 'students.personal', 'individual.view'], groups: [1, 2] },
+  // Only the dashboard (students.personal can't stand alone: it needs students.view, auth.js requiresOf).
+  { key: 'dashOnly', username: 'dash', full_name: 'Dash Only', perms: ['reports.dashboard'] },
 ];
 
 // A user with no tick at all: groups.list is the only call open to them.

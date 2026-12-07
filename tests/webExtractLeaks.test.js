@@ -82,9 +82,12 @@ test('personal fields: placeholder without students.personal, real values with i
 
 test('notes and activity follow the app', async () => {
   const { roles } = await club();
-  // The dashboard shows these (note.added details, student.updated old/new) to every reports.dashboard user.
-  for (const key of ['admin', 'accountant', 'noPayments', 'noPersonal', 'salesNoAll', 'limited']) {
-    assert.ok(holds(cells(roles[key].adapter), MARKERS.appShowsInActivity), `${key} shows activity meta`);
+  // student.updated meta holds old / new field values (phone...): only with students.personal (the app blanks it).
+  for (const key of ['admin', 'noPayments', 'limited'])
+    assert.ok(holds(cells(roles[key].adapter), MARKERS.appShowsInActivity), `${key} keeps activity meta`);
+  for (const key of ['accountant', 'noPersonal', 'salesNoAll', 'dashOnly']) {
+    assert.ok(!holds(cells(roles[key].adapter), MARKERS.appShowsInActivity), `${key}: cell`);
+    assert.ok(!rawHolds(roles[key].built.path, MARKERS.appShowsInActivity), `${key}: bytes`);
   }
   assert.ok(holds(cells(roles.admin.adapter), MARKERS.noteText));
 });
@@ -149,6 +152,18 @@ test('a user with only groups.list gets nothing but what it reads', async () => 
     assert.ok(fine, `${c.t}.${c.col} = ${c.text}`);
   }
   assert.ok(!rawHolds(built.path, 'ZZSALEB'));
+});
+
+test('dashboard-only users get only the students columns the dashboard reads', async () => {
+  const { roles } = await club();
+  const dash = ['id', 'group_id', 'status', 'first_name', 'last_name', 'individual', 'join_date', 'leave_date', 'unilateral'];
+  for (const key of ['dashOnly']) {
+    assert.equal(roles[key].rpc.call('dashboard.summary', {}).ok, true, key);
+    for (const c of cells(roles[key].adapter).filter((x) => x.t === 'students')) assert.ok(dash.includes(c.col), `${key} students.${c.col} = ${c.text}`);
+    assert.ok(roles[key].adapter.one('SELECT COUNT(*) AS n FROM students WHERE first_name IS NOT NULL').n > 0, `${key} not vacuous`);
+  }
+  // A student-menu user still has the wider set.
+  assert.ok(roles.noPayments.adapter.one('SELECT COUNT(*) AS n FROM students WHERE birth_date IS NOT NULL').n > 0);
 });
 
 test('no leftovers after VACUUM: the raw file has no marker', async () => {

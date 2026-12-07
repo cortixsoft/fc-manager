@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 const { writeMeta } = require('./extractMeta.mjs');
-const { PERSONAL_FIELDS, has, allowed } = require('./reportAccess.mjs');
+const { PERSONAL_FIELDS, anyStudentMenu, has, allowed } = require('./reportAccess.mjs');
 const { createReportQueries, REPORT_API } = require('./reportQueries.mjs');
 const { bindParams } = require('./extractRpc.mjs');
 const { renameRetry, fsyncFile } = require('./safeFile');
@@ -71,6 +71,9 @@ const COLUMN_NEEDS = {
 };
 // groups.list counts a group's active students: these students columns everyone's extract needs.
 const STUDENT_BASE = ['id', 'group_id', 'status'];
+// The only students columns the dashboard reads (dashboard.summary, dashboard.today.list), for users with none of the
+// student-menu ticks, reports.view or reports.sales.
+const STUDENT_DASHBOARD = [...STUDENT_BASE, 'first_name', 'last_name', 'individual', 'join_date', 'leave_date', 'unilateral'];
 
 // A hidden, non-empty value: still «present» for the missing-documents report, never the value itself.
 const PLACEHOLDER = '•';
@@ -160,7 +163,20 @@ function dropUnread(db, account) {
   const blank = (table, cols) => cols.length && db.exec(`UPDATE ${q(table)} SET ${cols.map((c) => `${q(c)} = NULL`).join(', ')}`);
   for (const [table, cols] of Object.entries(COLUMN_NEEDS))
     blank(table, Object.entries(cols).filter(([, perms]) => !anyOf(account, perms)).map(([c]) => c));
-  if (!anyOf(account, STUDENT_READERS)) blank('students', EXTRACT_TABLES.students.filter((c) => !STUDENT_BASE.includes(c)));
+  let keep = null;
+  if (!anyOf(account, STUDENT_READERS)) keep = STUDENT_BASE;
+  else if (!anyOf(account, [...anyStudentMenu, 'reports.view', 'reports.sales'])) keep = STUDENT_DASHBOARD;
+  if (keep) blank('students', EXTRACT_TABLES.students.filter((c) => !keep.includes(c)));
+}
+
+// Old / new values of changed fields (phone, ՀԾՀ, fee...) sit in the activity meta; the app blanks it in the dashboard
+// without «students.personal». The only meta a call reads is the chargeId of payment rows (today.list's taken_at).
+function hideActivityMeta(db, account) {
+  if (has(account, 'students.personal')) return;
+  db.exec(
+    `UPDATE activity_log SET meta = CASE WHEN action IN ('charge.paid', 'charge.created_paid')
+       THEN json_object('chargeId', json_extract(meta, '$.chargeId')) ELSE NULL END WHERE meta IS NOT NULL`
+  );
 }
 
 // Without «students.personal» the app blanks PERSONAL_FIELDS in every result; the file keeps only whether there was one.
@@ -229,6 +245,8 @@ function fsyncDir(dir) {
 // ({ id, username, full_name, is_admin, perms, groups }). now: the extract's moment (club time = this PC's).
 async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
   if (!fs.existsSync(snapshotPath)) throw new Error('NO_SNAPSHOT');
+  // A limited user without their group list would get the whole club: fail closed.
+  if (!user.is_admin && !('groups' in user)) throw new Error('USER_GROUPS_REQUIRED');
   const account = { is_admin: !!user.is_admin, perms: user.is_admin ? [] : [...(user.perms || [])], groups: user.is_admin ? null : user.groups ?? null };
   const me = user.full_name || user.username; // the app's ctx.user: what paid_by and «mine» compare with
   const madeAt = wallClock(now);
@@ -236,7 +254,7 @@ async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
   removeStale(outPath);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
 
-  const db = new DatabaseSync(tmp);
+  let db = new DatabaseSync(tmp);
   try {
     db.exec(`ATTACH '${readOnlyUri(snapshotPath).replace(/'/g, "''")}' AS src`);
     const scope = Array.isArray(account.groups) ? new Set(account.groups.map(Number)) : null;
@@ -255,6 +273,7 @@ async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
     const env = { clock: () => new Date(now.getTime()), settings, may: (perm) => has(account, perm), user: me };
     keepActivity(db, createReportQueries(adapter), env, account);
     dropUnread(db, account);
+    hideActivityMeta(db, account);
     hidePersonal(db, account);
     hideOtherCashiers(db, account, me);
     dropOrphans(db);
@@ -266,13 +285,22 @@ async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
     db.exec('COMMIT');
     db.exec('DETACH src');
     db.exec('VACUUM'); // no freed pages keep a removed value
-  } finally {
     db.close();
+    db = null;
+    fsyncFile(tmp);
+    renameRetry(tmp, outPath);
+    fsyncDir(path.dirname(outPath));
+    return { path: outPath, bytes: fs.statSync(outPath).size, madeAt };
+  } catch (err) {
+    // Any failure, even after COMMIT: no open handle and no half-made file; outPath (the last good one) is untouched.
+    try {
+      db?.close();
+    } catch {
+      // already closed
+    }
+    removeStale(outPath);
+    throw err;
   }
-  fsyncFile(tmp);
-  renameRetry(tmp, outPath);
-  fsyncDir(path.dirname(outPath));
-  return { path: outPath, bytes: fs.statSync(outPath).size, madeAt };
 }
 
 module.exports = { buildExtract, EXTRACT_TABLES, EXTRACT_SETTINGS, PLACEHOLDER };

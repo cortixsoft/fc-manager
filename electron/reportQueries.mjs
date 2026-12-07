@@ -38,7 +38,7 @@ export const individualRowsOf = (db, period, t) =>
                                 'hdm_receipt', c.hdm_receipt, 'excused_by', c.excused_by)
              FROM charges c WHERE c.student_id = s.id AND c.kind = 'monthly' AND c.period = :period) AS package,
             (SELECT json_group_array(json_object('id', l.id, 'date', l.date))
-             FROM (SELECT id, date FROM individual_lessons WHERE student_id = s.id AND period = :period ORDER BY date) l) AS lessons,
+             FROM (SELECT id, date FROM individual_lessons WHERE student_id = s.id AND period = :period ORDER BY date, id) l) AS lessons,
             IFNULL((SELECT SUM(amount) FROM charges c WHERE c.student_id = s.id AND c.status = 'unpaid' AND c.due_date < :t), 0) AS overdue
      FROM students s
      WHERE s.individual = 1

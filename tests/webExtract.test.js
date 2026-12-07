@@ -60,7 +60,7 @@ test('extract gives the app\'s results for every role', async () => {
       if (!app.ok) refused++;
     }
   }
-  assert.equal(compared, 6 * PARAMS.length);
+  assert.equal(compared, Object.keys(roles).length * PARAMS.length);
   assert.ok(refused > 0 && refused < compared / 2, `refused ${refused}`);
 });
 
@@ -117,6 +117,25 @@ test('the extract holds only what its user\'s calls read', async () => {
   // Without «reports.sales»: the receipt lines salesAnalysis alone reads.
   assert.equal(roles.accountant.adapter.one('SELECT COUNT(*) AS n FROM charges WHERE hdm_code IS NOT NULL').n, 0);
   assert.ok(roles.admin.adapter.one('SELECT COUNT(*) AS n FROM charges WHERE hdm_code IS NOT NULL').n > 0);
+});
+
+test('a non-admin user without a groups key is refused', async () => {
+  const { roles, snapshotPath, dir } = await club();
+  const { groups, ...noGroups } = roles.limited.user;
+  const outPath = path.join(dir, 'nogroups', 'x.db');
+  await assert.rejects(buildExtract({ snapshotPath, user: noGroups, clubName: 'T', now: new Date(NOW), outPath }), /USER_GROUPS_REQUIRED/);
+  assert.equal(fs.existsSync(path.dirname(outPath)), false);
+});
+
+test('a failure after COMMIT leaves no .tmp file and keeps the old file', async () => {
+  const { roles, snapshotPath, dir } = await club();
+  // outPath is a non-empty directory: the final rename fails, after the file was fully built.
+  const outPath = path.join(dir, 'failing', 'x.db');
+  fs.mkdirSync(outPath, { recursive: true });
+  fs.writeFileSync(path.join(outPath, 'keep'), 'old');
+  await assert.rejects(buildExtract({ snapshotPath, user: roles.admin.user, clubName: 'T', now: new Date(NOW), outPath }));
+  assert.deepEqual(fs.readdirSync(path.dirname(outPath)), ['x.db']);
+  assert.deepEqual(fs.readdirSync(outPath), ['keep']);
 });
 
 test('power-safe: built in a temporary file, stale ones removed, nothing left over', async () => {
