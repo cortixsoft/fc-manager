@@ -169,10 +169,19 @@ function dropUnread(db, account) {
   if (keep) blank('students', EXTRACT_TABLES.students.filter((c) => !keep.includes(c)));
 }
 
+// Money keys of the activity meta: the app never shows them without «payments.view» (owner may reverse this rule).
+const MONEY_META_KEYS = ['amount', 'paid', 'price', 'fee', 'sum', 'total', 'discount'];
+function hideMoneyMeta(db, account) {
+  if (has(account, 'payments.view')) return;
+  const paths = MONEY_META_KEYS.map((k) => `'$.${k}'`).join(', ');
+  // meta that isn't JSON can't be checked for money: dropped
+  db.exec(`UPDATE activity_log SET meta = CASE WHEN json_valid(meta) THEN json_remove(meta, ${paths}) ELSE NULL END WHERE meta IS NOT NULL`);
+}
+
 // Old / new values of changed fields (phone, ՀԾՀ, fee...) sit in the activity meta; the app blanks it in the dashboard
 // without «students.personal». The only meta a call reads is the chargeId of payment rows (today.list's taken_at).
 function hideActivityMeta(db, account) {
-  if (has(account, 'students.personal')) return;
+  if (has(account, 'students.personal')) return hideMoneyMeta(db, account);
   db.exec(
     `UPDATE activity_log SET meta = CASE WHEN action IN ('charge.paid', 'charge.created_paid')
        THEN json_object('chargeId', json_extract(meta, '$.chargeId')) ELSE NULL END WHERE meta IS NOT NULL`
@@ -246,7 +255,7 @@ function fsyncDir(dir) {
 async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
   if (!fs.existsSync(snapshotPath)) throw new Error('NO_SNAPSHOT');
   // A limited user without their group list would get the whole club: fail closed.
-  if (!user.is_admin && !('groups' in user)) throw new Error('USER_GROUPS_REQUIRED');
+  if (!user.is_admin && user.groups === undefined) throw new Error('USER_GROUPS_REQUIRED');
   const account = { is_admin: !!user.is_admin, perms: user.is_admin ? [] : [...(user.perms || [])], groups: user.is_admin ? null : user.groups ?? null };
   const me = user.full_name || user.username; // the app's ctx.user: what paid_by and «mine» compare with
   const madeAt = wallClock(now);

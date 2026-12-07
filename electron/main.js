@@ -29,6 +29,7 @@ const { createDbQueue, createFileQueue } = require('./telemetry/queue');
 const { fetchJoinSecret } = require('./telemetry/hostSecret');
 const { createWebPolicy } = require('./web/policy');
 const { createWebWiring } = require('./web/wiring');
+const { createWebExtracts } = require('./web/extracts');
 const { createCopiesWiring, damagedStatus } = require('./copies/wiring');
 const copiesConfig = require('./copies/config');
 
@@ -239,7 +240,7 @@ async function startBackend() {
       notifyChanged();
       notifier?.sendNow(); // receipts / alerts go out right away
     };
-    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox, onWebChange: () => webWiring?.kick() });
+    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox, onWebChange: () => { webWiring?.kick(); webWiring?.extractsSoon(); } });
     parentBotOnWrite = onWrite; // the parents' bot writes the database outside the RPC path
     notifier = notify.startWorker({
       getConfig: notifyCfg,
@@ -420,7 +421,20 @@ function startWebSync() {
       policy: webPolicy(),
       getToken: () => (config.telemetry && typeof config.telemetry.token === 'string' && config.telemetry.token) || null,
       clubInfo: webClubInfo,
-      onActivated: () => {}, // Task 5 hooks the first extract upload here
+      extracts: createWebExtracts({
+        url: telemetryUrl,
+        dir: path.join(userDir(), 'web-tmp'),
+        db,
+        getToken: () => (config.telemetry && typeof config.telemetry.token === 'string' && config.telemetry.token) || null,
+        snapshot: (file) => {
+          if (!backups) throw new Error('NO_BACKUPS');
+          backups.snapshotQuiet(file, { fsync: false }); // VACUUM INTO, not counted as a local backup; deleted right after
+        },
+        publicUserOf: (id) => service.webUsers.accountOf(id),
+        clubName: () => (service.settings() || {}).club_name || '',
+        dataStamp: () => dataVersion,
+        log: (area, msg, detail) => logger.error(area, msg, detail),
+      }),
       // Fixed messages only (the logger groups by text); 'settled' / 'skipped' are normal, not errors.
       log: (area, msg, detail) => {
         if (/settled|skipped/.test(String(msg))) console.info(`[${area}] ${msg}`);
@@ -456,6 +470,7 @@ function startCopies() {
       liveSize,
       isBlocked: () => dbDamaged,
       onError: (err) => logger.error('copies', 'failed', err),
+      onCycleDone: () => webWiring?.extractsSoon(), // a finished copy: the web users' extracts follow
     });
     copies.start();
   } catch {

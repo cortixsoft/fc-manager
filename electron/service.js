@@ -2954,7 +2954,11 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
   return {
     call, ensureMonthlyCharges, settings, outbox, lastAction, purgeRpc, parentBot,
     // For the web sync on the main computer (electron/web): the web users as the server should see them.
-    webUsers: { listForSync: webUsers.listForSync },
+    // accountOf: a user as auth.js builds it (with groups), the shape buildExtract needs.
+    webUsers: {
+      listForSync: webUsers.listForSync,
+      accountOf: (id) => auth.publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)) || null,
+    },
     // For the per-minute timer on the main computer (electron/notify.js): scheduled rules.
     automations: {
       tick: (now) => {

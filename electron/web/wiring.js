@@ -6,14 +6,19 @@ const { createWebSync } = require('./sync');
 const EVERY_MS = 5 * 60 * 1000;
 const FIRST_MS = 20 * 1000;
 const KICK_DELAY_MS = 1000; // lets a burst of saves collapse into one sync
+const EXTRACT_EVERY_MS = 12 * 3600 * 1000;
+const EXTRACT_POLL_MS = 5 * 60 * 1000;
+const EXTRACT_RETRY_MS = 5 * 60 * 1000;
 
-function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeout, policy, log = () => {}, ...deps }) {
-  const sync = createWebSync({ policy, log, ...deps });
+function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeout, policy, log = () => {}, extracts = null, onActivated = () => {}, ...deps }) {
+  const sync = createWebSync({ policy, log, ...deps, onActivated: (id) => { try { onActivated(id); } catch {} extractsSoon([id]); } });
   let started = false;
   let firstTimer = null;
   let everyTimer = null;
   let kickTimer = null;
   let off = null;
+  let extractEvery = null;
+  let extractPoll = null;
   let busy = null;
   let again = false;
 
@@ -28,6 +33,44 @@ function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeou
     busy = null;
     if (again) { again = false; return runNow(); }
     return undefined;
+  }
+
+  // ---- extracts: soon after a trigger (debounced, ids merged), and every 12 h. Host only, only while web is on.
+  let extractTimer = null;
+  let extractRetry = null;
+  let extractAll = false;
+  const extractIds = new Set();
+
+  async function runExtracts() {
+    extractTimer = null;
+    const ids = extractAll ? null : [...extractIds];
+    extractAll = false;
+    extractIds.clear();
+    if (!extracts || !started || !policy.get().enabled) return;
+    try {
+      const r = await extracts.runOnce(ids ? { userIds: ids } : {});
+      if (r.failed.length && started && !extractRetry) { // try again later; the extracts' own backoff decides who is due
+        extractRetry = unref(setTimer(() => { extractRetry = null; extractsSoon(); }, EXTRACT_RETRY_MS));
+      }
+    } catch (err) {
+      log('web', 'extract run crashed', err && err.message);
+    }
+  }
+
+  // userIds omitted = everyone.
+  function extractsSoon(userIds) {
+    if (!extracts || !started) return;
+    if (Array.isArray(userIds)) userIds.forEach((i) => extractIds.add(i)); else extractAll = true;
+    if (!extractTimer) extractTimer = unref(setTimer(runExtracts, KICK_DELAY_MS));
+  }
+
+  // Copies may be off: this 5 min check keeps the web data fresh (unchanged users are skipped by their change key).
+  function armPoll() {
+    extractPoll = unref(setTimer(() => { armPoll(); extractsSoon(); }, EXTRACT_POLL_MS));
+  }
+
+  function armExtracts() {
+    extractEvery = unref(setTimer(() => { armExtracts(); extractsSoon(); }, EXTRACT_EVERY_MS));
   }
 
   function arm() {
@@ -49,16 +92,25 @@ function createWebWiring({ role, setTimer = setTimeout, clearTimer = clearTimeou
       started = true;
       firstTimer = unref(setTimer(() => { firstTimer = null; runNow(); }, FIRST_MS));
       arm();
+      if (extracts) {
+        try { extracts.sweep(); } catch {} // a power cut may have left a plain extract behind
+        armExtracts();
+        armPoll();
+        extractsSoon(); // the 12 h rule and anything missed while the app was off
+      }
       off = policy.onChange((p) => { if (p.enabled) kick(); });
       return true;
     },
     stop() {
       started = false;
-      for (const h of [firstTimer, everyTimer, kickTimer]) if (h) { try { clearTimer(h); } catch {} }
-      firstTimer = everyTimer = kickTimer = null;
+      for (const h of [firstTimer, everyTimer, kickTimer, extractTimer, extractRetry, extractEvery, extractPoll]) if (h) { try { clearTimer(h); } catch {} }
+      firstTimer = everyTimer = kickTimer = extractTimer = extractRetry = extractEvery = extractPoll = null;
+      extractAll = false;
+      extractIds.clear();
       if (off) { off(); off = null; }
     },
     kick,
+    extractsSoon,
     runNow,
     status: () => sync.status(),
   };
