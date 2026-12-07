@@ -163,8 +163,9 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   old activity-log rows beyond what «Վերջին գործողությունները» shows).
 - Keep `reportRows` (`service.js` ~3420, used by automations, calls `methods['reports.sheet']` without a ctx) working
   after the move.
-- **"Now" is frozen:** queries using `datetime('now','localtime')` / `date('now')` (12 places in `service.js`) must
-  take "now" from the caller; on the web it is the extract's made-at in club time, so a browser in another time zone
+- **"Now" is frozen:** the report handlers take "today" / the current month from the JS helpers `today()` /
+  `currentPeriod()` (`service.js:34-38`; corrected 2026-12-07 — the 12 SQL `'now'` places are in write methods only),
+  so the service gets an injectable clock; on the web it is the extract's made-at in club time, so a browser in another time zone
   shows the same «այսօր», month and overdue as the club at that moment.
 - Locked (section 1) and uploaded to `PUT /v1/web/extract/<webUserId>` with the same uploader style as copies
   (streamed, retry with backoff, tmp files in the copies dir, cleaned up; a power cut mid-way leaves only tmp files
