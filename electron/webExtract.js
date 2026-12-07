@@ -15,6 +15,7 @@ const { writeMeta } = require('./extractMeta.mjs');
 const { PERSONAL_FIELDS, has, allowed } = require('./reportAccess.mjs');
 const { createReportQueries, REPORT_API } = require('./reportQueries.mjs');
 const { bindParams } = require('./extractRpc.mjs');
+const { renameRetry, fsyncFile } = require('./safeFile');
 
 // What the 8 report calls read (electron/reportQueries.mjs). groups.list returns `g.*` and the dashboard's
 // activity `SELECT *`, so those two tables are whole.
@@ -97,8 +98,8 @@ function adapterOf(db) {
   };
 }
 
-// A whitelisted table with the source's column types, primary key, unique constraints and indexes (so the
-// queries run with the same plans and give rows in the same order), and its rows.
+// A whitelisted table with the source's column types, primary key, unique constraints and indexes (speed; the row
+// order comes from the queries' own ORDER BY ... id tie-breakers, not from plans), and its rows.
 function copyTable(db, table, wanted) {
   const info = db.prepare(`PRAGMA src.table_info(${q(table)})`).all();
   const cols = info.filter((c) => wanted.includes(c.name));
@@ -133,21 +134,6 @@ function copySettings(db) {
   db.prepare(`INSERT INTO main.settings (key, value) SELECT key, value FROM src.settings WHERE ${where}`).run(
     ...EXTRACT_SETTINGS.keys,
     ...EXTRACT_SETTINGS.prefixes.map((p) => `${p.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
-  );
-}
-
-// The planner's statistics of the kept tables / indexes (row counts only), as the club's database has them.
-function copyStats(db) {
-  if (!db.prepare(`SELECT 1 FROM src.sqlite_master WHERE name = 'sqlite_stat1'`).get()) return;
-  db.exec('ANALYZE main');
-  db.exec('DELETE FROM main.sqlite_stat1');
-  // A SQLite built with STAT4 keeps sample rows (values) there: none in the extract.
-  if (db.prepare(`SELECT 1 FROM main.sqlite_master WHERE name = 'sqlite_stat4'`).get()) db.exec('DELETE FROM main.sqlite_stat4');
-  db.exec(
-    `INSERT INTO main.sqlite_stat1 (tbl, idx, stat)
-     SELECT tbl, idx, stat FROM src.sqlite_stat1
-     WHERE tbl IN (SELECT name FROM main.sqlite_master WHERE type = 'table')
-       AND (idx IS NULL OR idx IN (SELECT name FROM main.sqlite_master WHERE type = 'index'))`
   );
 }
 
@@ -224,15 +210,6 @@ function removeStale(outPath) {
   for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (f.startsWith(prefix)) fs.rmSync(path.join(dir, f), { force: true });
 }
 
-function fsyncFile(file) {
-  const fd = fs.openSync(file, 'r+');
-  try {
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
 // The rename itself on disk; Windows can't open a directory for fsync (EPERM / EISDIR): nothing more to do there.
 function fsyncDir(dir) {
   let fd;
@@ -243,19 +220,6 @@ function fsyncDir(dir) {
     if (!['EPERM', 'EISDIR', 'EBADF', 'EINVAL', 'EACCES'].includes(err.code)) throw err;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
-  }
-}
-
-// Windows: antivirus or the search indexer can hold the file for a moment.
-function renameRetry(from, to) {
-  for (let i = 0; ; i++) {
-    try {
-      return fs.renameSync(from, to);
-    } catch (err) {
-      if (i >= 4) throw err;
-      const until = Date.now() + 25 * (i + 1);
-      while (Date.now() < until);
-    }
   }
 }
 
@@ -298,7 +262,6 @@ async function buildExtract({ snapshotPath, user, clubName, now, outPath }) {
       full_name: user.full_name ?? null, is_admin: account.is_admin ? '1' : '0', perms: account.perms, groups: account.groups,
     });
     db.exec('COMMIT');
-    copyStats(db);
     db.exec('DETACH src');
     db.exec('VACUUM'); // no freed pages keep a removed value
   } finally {

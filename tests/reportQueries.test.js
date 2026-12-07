@@ -51,3 +51,22 @@ test('the holidays and ՀԴՄ line modules keep the names their old files export
   assert.equal(hdm.lineFor(hdm.DEFAULTS, { champ: true }).code, '1.7.7');
   assert.equal(hdm.DEFAULTS.unit, 'ամիս');
 });
+
+test('rows that tie come in id order (the same in the app and on the web)', () => {
+  const { makeService, ok } = require('./helpers');
+  const { service, db } = makeService({}, () => new Date(2026, 10, 20, 12, 0));
+  db.prepare(`INSERT INTO groups (id, name, monthly_fee) VALUES (7, 'Same', 1000), (3, 'Same', 1000)`).run();
+  // Inserted in reverse id order, same name / surname / debt / day: only the id can order them.
+  for (const id of [9, 8, 5])
+    db.prepare(`INSERT INTO students (id, first_name, last_name, group_id, join_date, monthly_fee, status) VALUES (?, 'Ա', 'Բ', 3, '2026-01-01', 0, 'active')`).run(id);
+  for (const id of [9, 8, 5])
+    db.prepare(`INSERT INTO charges (student_id, kind, amount, due_date, status, paid_at, method) VALUES (?, 'other', 500, '2026-10-01', 'unpaid', NULL, NULL)`).run(id);
+  const sum = ok(service.call('dashboard.summary', {}));
+  assert.deepEqual(sum.debtors.map((d) => d.id), [5, 8, 9]);
+  assert.deepEqual(ok(service.call('groups.list', {})).map((g) => g.id), [3, 7]);
+  assert.deepEqual(ok(service.call('reports.sheet', { kind: 'groupsSummary' })).length, 2);
+  db.prepare(`UPDATE charges SET status = 'paid', paid_at = '2026-11-02', method = 'card'`).run();
+  const list = ok(service.call('reports.list', { from: '2026-11-01', to: '2026-11-30' }));
+  assert.deepEqual(list.map((r) => r.id), [...list.map((r) => r.id)].sort((a, b) => a - b));
+  assert.equal(list.length, 3);
+});

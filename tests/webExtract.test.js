@@ -131,6 +131,8 @@ test('the extract holds only what its user\'s calls read', async () => {
       for (const c of adapter.all(`PRAGMA table_info(${t})`)) assert.ok(EXTRACT_TABLES[t].includes(c.name), `${key} ${t}.${c.name}`);
     const keys = adapter.all('SELECT key FROM settings').map((r) => r.key).sort();
     assert.deepEqual(keys, ['feature_schedule', 'holidays'], key);
+    // No planner statistics: they would carry the whole club's row counts.
+    assert.equal(adapter.one(`SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'sqlite_stat%'`).n, 0, key);
   }
   // Activity: the dashboard's 12 rows (+ the moments of this week's visible sales, trimmed).
   assert.ok(roles.admin.adapter.one('SELECT COUNT(*) AS n FROM activity_log').n < 20);

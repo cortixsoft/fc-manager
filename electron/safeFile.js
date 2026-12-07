@@ -12,16 +12,30 @@ function writeFileAtomic(file, text) {
   } finally {
     fs.closeSync(fd);
   }
-  // Windows: antivirus or the search indexer can hold the file for a moment.
+  renameRetry(tmp, file);
+}
+
+// Windows: antivirus or the search indexer can hold the file for a moment.
+function renameRetry(from, to) {
   for (let i = 0; ; i++) {
     try {
-      fs.renameSync(tmp, file);
+      fs.renameSync(from, to);
       return;
     } catch (err) {
       if (i >= 4) throw err;
       const until = Date.now() + 25 * (i + 1);
       while (Date.now() < until);
     }
+  }
+}
+
+// A file written by someone else (e.g. SQLite) flushed to disk before it is renamed into place.
+function fsyncFile(file) {
+  const fd = fs.openSync(file, 'r+');
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
@@ -63,4 +77,4 @@ function writeJsonSafe(file, obj, space = 2, { backup = true } = {}) {
   writeFileAtomic(file, JSON.stringify(obj, null, space));
 }
 
-module.exports = { writeFileAtomic, readJsonSafe, writeJsonSafe };
+module.exports = { writeFileAtomic, readJsonSafe, writeJsonSafe, renameRetry, fsyncFile };

@@ -110,3 +110,13 @@ test('config: a first run (no file at all) is a normal first run', () => {
   const store = createConfigStore({ dir: tmp(), defaults, hasDatabase: () => true });
   assert.deepStrictEqual(store.load(), { config: defaults, recovered: [] });
 });
+
+test('safe file: renameRetry and fsyncFile, shared with the reports extract builder', () => {
+  const { renameRetry, fsyncFile } = require('../electron/safeFile');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-safe-'));
+  fs.writeFileSync(path.join(d, 'a.tmp'), 'x');
+  fsyncFile(path.join(d, 'a.tmp'));
+  renameRetry(path.join(d, 'a.tmp'), path.join(d, 'a'));
+  assert.deepEqual(fs.readdirSync(d), ['a']);
+  assert.throws(() => renameRetry(path.join(d, 'missing'), path.join(d, 'b')), /ENOENT/);
+});

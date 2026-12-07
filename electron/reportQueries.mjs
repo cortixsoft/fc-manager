@@ -161,7 +161,7 @@ export function createReportQueries(db) {
            FROM charges c JOIN students s ON s.id = c.student_id
            LEFT JOIN groups g ON g.id = s.group_id
            WHERE c.status = 'unpaid' AND c.due_date < :t AND in_scope(s.group_id)
-           GROUP BY s.id ORDER BY debt DESC LIMIT 8`,
+           GROUP BY s.id ORDER BY debt DESC, s.id LIMIT 8`,
           { t }
         ),
         recentPayments: all(
@@ -174,7 +174,7 @@ export function createReportQueries(db) {
           `SELECT ct.id, ct.number, ct.end_date, s.first_name, s.last_name, s.id AS student_id
            FROM contracts ct JOIN students s ON s.id = ct.student_id
            WHERE ct.status = 'signed' AND ct.end_date BETWEEN :t AND date(:t, '+30 days') AND in_scope(s.group_id)
-           ORDER BY ct.end_date LIMIT 8`,
+           ORDER BY ct.end_date, ct.id LIMIT 8`,
           { t }
         ),
         activity: all(
@@ -219,7 +219,7 @@ export function createReportQueries(db) {
                 (SELECT COUNT(*) FROM training_days td WHERE td.group_id = g.id AND substr(td.date, 1, 7) = :period
                    AND EXISTS (SELECT 1 FROM attendance a JOIN students s ON s.id = a.student_id
                                WHERE s.group_id = g.id AND a.date = td.date)) AS days_filled
-         FROM groups g WHERE in_scope(g.id)`,
+         FROM groups g WHERE in_scope(g.id) ORDER BY g.id`, // same-named groups: by id (the sort below is stable)
         { period: /^\d{4}-\d{2}$/.test(p?.month || '') ? p.month : currentPeriod() }
       ).sort((a, b) => a.archived - b.archived || a.name.localeCompare(b.name, 'hy', { numeric: true, sensitivity: 'base' })),
 
@@ -237,8 +237,8 @@ export function createReportQueries(db) {
                 (SELECT json_group_array(json_object('id', c.id, 'period', c.period, 'status', c.status,
                                                      'due_date', c.due_date, 'amount', c.amount, 'excused_by', c.excused_by,
                                                      'paid_at', c.paid_at))
-                 FROM charges c WHERE c.student_id = s.id AND c.kind = 'monthly'
-                   AND c.period BETWEEN :monthsFrom AND :monthsTo) AS months
+                 FROM (SELECT * FROM charges c WHERE c.student_id = s.id AND c.kind = 'monthly'
+                         AND c.period BETWEEN :monthsFrom AND :monthsTo ORDER BY c.period, c.id) c) AS months
          FROM students s LEFT JOIN groups g ON g.id = s.group_id
          WHERE (:status IS NULL OR s.status = :status) AND in_scope(s.group_id) AND s.individual = 0
            AND (:groupId IS NULL OR s.group_id = :groupId)
@@ -351,7 +351,7 @@ export function createReportQueries(db) {
                   WHERE s.group_id = g.id AND a.date BETWEEN :f AND :tt AND a.status IN ('present', 'late')) AS present,
                 (SELECT COUNT(*) FROM attendance a JOIN students s ON s.id = a.student_id
                   WHERE s.group_id = g.id AND a.date BETWEEN :f AND :tt) AS marked
-         FROM groups g WHERE g.archived = 0 ORDER BY g.name COLLATE NOCASE`,
+         FROM groups g WHERE g.archived = 0 ORDER BY g.name COLLATE NOCASE, g.id`,
         range
       );
       const years = all(
@@ -360,13 +360,13 @@ export function createReportQueries(db) {
       );
       const categories = all(
         `SELECT IFNULL(category, '') AS category, COUNT(*) AS active, SUM(monthly_fee) AS fees
-         FROM students WHERE status = 'active' AND individual = 0 GROUP BY 1 ORDER BY 2 DESC`
+         FROM students WHERE status = 'active' AND individual = 0 GROUP BY 1 ORDER BY 2 DESC, 1`
       );
       const services = all(
         `SELECT IFNULL(s.service, '') AS service, SUM(s.status = 'active') AS active, SUM(s.individual) AS individual,
                 (SELECT IFNULL(SUM(c.amount), 0) FROM charges c JOIN students x ON x.id = c.student_id
                   WHERE IFNULL(x.service, '') = IFNULL(s.service, '') AND c.status = 'paid' AND substr(c.paid_at, 1, 10) BETWEEN :f AND :tt) AS collected
-         FROM students s GROUP BY 1 HAVING SUM(s.status = 'active') > 0 OR collected > 0 ORDER BY 2 DESC`,
+         FROM students s GROUP BY 1 HAVING SUM(s.status = 'active') > 0 OR collected > 0 ORDER BY 2 DESC, 1`,
         range
       );
       // A coach: their groups (as main coach), students and attendance; and their individual students and lessons.
@@ -411,7 +411,7 @@ export function createReportQueries(db) {
          LEFT JOIN groups g ON g.id = s.group_id
          LEFT JOIN products pr ON pr.id = c.product_id
          WHERE c.status = 'paid' AND (:method IS NULL OR c.method = :method) AND c.paid_at BETWEEN :from AND :to AND in_scope(s.group_id)
-         ORDER BY c.paid_at, s.last_name COLLATE NOCASE, s.first_name COLLATE NOCASE`,
+         ORDER BY c.paid_at, s.last_name COLLATE NOCASE, s.first_name COLLATE NOCASE, c.id`,
         { method: str(method), from: str(from) || '0000-00-00', to: str(to) || '9999-12-31' }
       ),
 
@@ -424,13 +424,13 @@ export function createReportQueries(db) {
       const tt = str(to) || '9999-12-31';
       const gid = Number(groupId) || null;
       const student = `s.first_name || ' ' || s.last_name || IFNULL(' ' || s.patronymic, '')`;
-      const byGroup = `ORDER BY g.name IS NULL, g.name COLLATE NOCASE, s.last_name COLLATE NOCASE, s.first_name COLLATE NOCASE`;
+      const byGroup = `ORDER BY g.name IS NULL, g.name COLLATE NOCASE, s.last_name COLLATE NOCASE, s.first_name COLLATE NOCASE, s.id`;
       const groupFilter = `${gid ? 'AND s.group_id = :gid' : ''} AND in_scope(s.group_id)`;
       switch (kind) {
         case 'debts':
           return all(
             `SELECT ${student} AS student, g.name AS group_name, s.contract_no, s.parent_name, s.parent_phone,
-                    GROUP_CONCAT(IFNULL(c.period, substr(c.due_date, 1, 7)), ',') AS periods, COUNT(c.id) AS months,
+                    GROUP_CONCAT(IFNULL(c.period, substr(c.due_date, 1, 7)), ',' ORDER BY c.due_date, c.id) AS periods, COUNT(c.id) AS months,
                     MIN(c.due_date) AS oldest, SUM(c.amount) AS debt
              FROM students s JOIN charges c ON c.student_id = s.id LEFT JOIN groups g ON g.id = s.group_id
              WHERE c.status = 'unpaid' AND c.due_date < :t ${groupFilter}
@@ -447,7 +447,7 @@ export function createReportQueries(db) {
                     SUM(c.status = 'paid') AS paid_count, COUNT(c.id) AS charge_count
              FROM charges c JOIN students s ON s.id = c.student_id LEFT JOIN groups g ON g.id = s.group_id
              WHERE c.kind = 'monthly' AND c.period = :month AND c.status != 'waived' ${groupFilter}
-             GROUP BY g.id ORDER BY g.name IS NULL, g.name COLLATE NOCASE`,
+             GROUP BY g.id ORDER BY g.name IS NULL, g.name COLLATE NOCASE, g.id`,
             { month, gid }
           );
         // With each student's payments in from – to: the day, the amount, how it was paid and what for.
@@ -498,14 +498,15 @@ export function createReportQueries(db) {
           );
         case 'joinsLeaves':
           return all(
-            `SELECT * FROM (
+            // sid / ord only break ties (same day, group and surname); the result keeps its columns.
+            `SELECT change, date, student, group_name, monthly_fee, contract_no, parent_phone, reason, gname, lname FROM (
                SELECT 'joined' AS change, s.join_date AS date, ${student} AS student, g.name AS group_name, s.monthly_fee, s.contract_no, s.parent_phone, NULL AS reason,
-                      g.name AS gname, s.last_name AS lname
+                      g.name AS gname, s.last_name AS lname, s.id AS sid, 0 AS ord
                FROM students s LEFT JOIN groups g ON g.id = s.group_id WHERE s.individual = 0 AND s.join_date BETWEEN :f AND :tt ${groupFilter}
                UNION ALL
-               SELECT 'left', s.leave_date, ${student}, g.name, s.monthly_fee, s.contract_no, s.parent_phone, s.inactive_reason, g.name, s.last_name
+               SELECT 'left', s.leave_date, ${student}, g.name, s.monthly_fee, s.contract_no, s.parent_phone, s.inactive_reason, g.name, s.last_name, s.id, 1
                FROM students s LEFT JOIN groups g ON g.id = s.group_id WHERE s.individual = 0 AND s.status = 'inactive' AND s.leave_date BETWEEN :f AND :tt ${groupFilter}
-             ) ORDER BY date, gname COLLATE NOCASE, lname COLLATE NOCASE`,
+             ) ORDER BY date, gname COLLATE NOCASE, lname COLLATE NOCASE, sid, ord`,
             { f, tt, gid }
           );
         // «Վաճառքների վերլուծություն» as ՀԾ makes it: one row per payment with a ՀԴՄ receipt, on the receipt's
@@ -539,7 +540,7 @@ export function createReportQueries(db) {
                     c.hdm_receipt, c.hdm_fiscal, c.hdm_crn
              FROM charges c JOIN students s ON s.id = c.student_id LEFT JOIN groups g ON g.id = s.group_id
              WHERE c.status = 'paid' AND c.paid_at BETWEEN :f AND :tt ${groupFilter}
-             ORDER BY c.paid_at, s.last_name COLLATE NOCASE`,
+             ORDER BY c.paid_at, s.last_name COLLATE NOCASE, c.id`,
             { f, tt, gid }
           );
         case 'groupsSummary':
@@ -557,7 +558,7 @@ export function createReportQueries(db) {
                       WHERE s.group_id = g.id AND c.kind = 'monthly' AND c.period = :month AND c.status = 'paid') AS paid,
                     (SELECT IFNULL(SUM(c.amount), 0) FROM charges c JOIN students s ON s.id = c.student_id
                       WHERE s.group_id = g.id AND c.status = 'unpaid' AND c.due_date < :t) AS debt
-             FROM groups g WHERE g.archived = 0 AND in_scope(g.id) ${gid ? 'AND g.id = :gid' : ''} ORDER BY g.name COLLATE NOCASE`,
+             FROM groups g WHERE g.archived = 0 AND in_scope(g.id) ${gid ? 'AND g.id = :gid' : ''} ORDER BY g.name COLLATE NOCASE, g.id`,
             { month, t, gid }
           );
         case 'missingDocs':
