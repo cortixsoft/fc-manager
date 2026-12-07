@@ -327,6 +327,18 @@ accountant reports anyway:
   **sending a reports-only extract**, encrypted the same way as the copies, instead of the full copy ("A+",
   recommended). B means a server break-in exposes the clubs' report data.
 
+- **Each client its own address (owner, 2026-12-07): `https://<client>.cortixsoft.com`**, e.g.
+  `https://fcpyunik.cortixsoft.com` (instead of one shared `reports.cortixsoft.com`).
+  - The name ("fcpyunik") is set per client in our panel (BL-07 / BL-28 «Նոր հաճախորդ»): small letters, digits, `-`;
+    reserved names can't be used (`www`, `panel`, `api`, `reports`, `mail`, `admin` …).
+  - DNS: one wildcard record `*.cortixsoft.com` → the VPS (www stays on Vercel, panel/api stay as they are).
+  - HTTPS: **one wildcard certificate `*.cortixsoft.com`** (Let's Encrypt via a DNS challenge — needs an API token of
+    the DNS provider; or Cloudflare, BL-13). Not one certificate per client: those are published in public certificate
+    logs, so anyone could list all our clients' names.
+  - An unknown name shows a plain "not found" page (no hint which clients exist).
+  - The address only shows the club's login page with its name / logo; **it does not let anyone in** — login,
+    2FA and the club's own users still apply; a user of club A can never log in on club B's address.
+  - Use the club's real name only with its OK (Pyunik: owner is asking them, see BL-23).
 - **Way A+ chosen (owner, 2026-12-07):** a reports-only extract, locked on the club's PC, unlocked only in the web
   user's browser; our server can never read it. Way B is dropped.
 - **Forgotten password → a «Վերականգնել վեբ գաղտնաբառը» / "Reset web password" button** in the app's user form (next to
