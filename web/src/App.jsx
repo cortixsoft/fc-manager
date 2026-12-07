@@ -24,6 +24,12 @@ function noticeFromLocation() {
   return /^[A-Z_]{1,30}$/.test(code) ? code : '';
 }
 const locateFile = (name) => (name.endsWith('.wasm') ? wasmUrl : name);
+// The wasm is code too: fetch it with its build-time sha384 (the browser refuses a changed file) and hand the bytes over.
+async function fetchWasm() {
+  const res = await fetch(wasmUrl, { integrity: __SQLITE_WASM_SHA384__, credentials: 'omit' });
+  if (!res.ok) throw new Error('WASM_FETCH_FAILED');
+  return new Uint8Array(await res.arrayBuffer());
+}
 
 // Language: hy by default, a switch on the login / invite screens; kept in memory only.
 export default function App({ invite }) {
@@ -49,7 +55,7 @@ function Pages({ invite, lang, setLang }) {
     session.current = createSession({
       api: api.current,
       crypto: cryptoMod,
-      sqlite: () => loadSqlite({ locateFile }),
+      sqlite: () => loadSqlite({ locateFile, wasmBinary: fetchWasm }),
       onState: (name, info) => onSessionState(name, info),
     });
   }

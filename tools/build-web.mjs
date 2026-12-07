@@ -38,6 +38,18 @@ export function addIntegrity(html, dir) {
     });
 }
 
+// Every script / stylesheet / modulepreload tag must carry integrity + crossorigin, else the build fails.
+export function assertAllHaveIntegrity(html) {
+  const tags = html.match(/<(script|link)[^>]*>/g) || [];
+  for (const t of tags) {
+    const needs = /^<script[ >]/.test(t) ? / src=/.test(t) : /rel="(stylesheet|modulepreload)"/.test(t);
+    if (needs && !(/ integrity="sha384-[A-Za-z0-9+/=]+"/.test(t) && / crossorigin="anonymous"/.test(t))) {
+      throw new Error('no integrity on: ' + t);
+    }
+  }
+  if (!tags.some((t) => /^<script[ >]/.test(t))) throw new Error("index.html has no script");
+}
+
 // Vite hashes the icon into assets/; the server serves <bundle>/favicon.ico from the folder root, unhashed.
 function fixFavicon(dir) {
   const htmlFile = path.join(dir, 'index.html');
@@ -69,7 +81,9 @@ export async function buildWeb() {
   fixFavicon(dir);
   fs.copyFileSync(path.join(root, 'web', 'updating.html'), path.join(dir, 'updating.html'));
   const indexFile = path.join(dir, 'index.html');
-  fs.writeFileSync(indexFile, addIntegrity(fs.readFileSync(indexFile, 'utf8'), dir));
+  const withSri = addIntegrity(fs.readFileSync(indexFile, 'utf8'), dir);
+  assertAllHaveIntegrity(withSri);
+  fs.writeFileSync(indexFile, withSri);
 
   const files = listFiles(dir);
   const hashes = Object.fromEntries(files.map((f) => [f, sha(fs.readFileSync(path.join(dir, f)), 'sha256', 'hex')]));

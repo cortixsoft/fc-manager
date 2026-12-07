@@ -1,8 +1,9 @@
 // The per-user extract in the browser: SQLite WebAssembly, in memory, no worker, no OPFS (the page's CSP forbids
 // workers). Same adapter shape as the node:sqlite test adapter, so results deep-equal the app's.
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { createExtractRpc, bindParams } from '../../electron/extractRpc.mjs';
 
-// loadSqlite({ locateFile }): the browser build passes Vite's URL of sqlite3.wasm (e.g.
+// loadSqlite({ locateFile, wasmBinary }): the browser build passes Vite's URL of sqlite3.wasm (e.g.
 // `(name) => name.endsWith('.wasm') ? wasmUrl : name`); in Node the package finds its own .wasm.
 // Loaded once: a later call with a different locateFile throws instead of silently ignoring it.
 // OPFS: the package has no switch to turn its OPFS VFS off. It needs a worker plus SharedArrayBuffer
@@ -16,8 +17,10 @@ export function loadSqlite(options = {}) {
     return loading;
   }
   loadedWith = locate;
-  loading = import('@sqlite.org/sqlite-wasm')
-    .then((m) => m.default(locate ? { locateFile: locate } : {}))
+  // Static import (not import()): the page has one script file and so one SRI hash. wasmBinary() is the browser's
+  // integrity-checked fetch of the .wasm; Node omits it and the package finds its own file.
+  loading = Promise.resolve(options.wasmBinary ? options.wasmBinary() : null)
+    .then((bytes) => sqlite3InitModule({ ...(locate ? { locateFile: locate } : {}), ...(bytes ? { wasmBinary: bytes } : {}) }))
     .catch((err) => { loading = null; loadedWith = null; throw err; });
   return loading;
 }

@@ -55,6 +55,26 @@ test('every script/stylesheet in index.html has a valid sha384 integrity', async
   }
 });
 
+test('assets hold one script, no dynamic import, and the wasm integrity equals the wasm file', async () => {
+  const r = await build();
+  const js = assetJs(r);
+  assert.equal(js.length, 1, js.join(','));
+  const code = read(r.dir, js[0]).toString('utf8');
+  assert.ok(!/[^a-zA-Z_.]import *[(]/.test(code), 'no dynamic import()');
+  const wasm = r.files.find((f) => f.endsWith('.wasm'));
+  const want = 'sha384-' + crypto.createHash('sha384').update(read(r.dir, wasm)).digest('base64');
+  assert.ok(code.includes(want), 'wasm sha384 in the built code');
+  assert.ok(code.includes('/' + wasm), 'wasm url in the built code');
+});
+
+test('the build refuses a page with a tag lacking integrity', async () => {
+  const { assertAllHaveIntegrity } = await import('../tools/build-web.mjs');
+  assert.throws(() => assertAllHaveIntegrity('<script type="module" src="/a.js"></script>'), /no integrity/);
+  assert.throws(() => assertAllHaveIntegrity('<link rel="stylesheet" href="/a.css">'), /no integrity|no script/);
+  const ok = 'integrity="sha384-abc+/=" crossorigin="anonymous"';
+  assert.doesNotThrow(() => assertAllHaveIntegrity(`<script type="module" src="/a.js" ${ok}></script><link rel="stylesheet" href="/a.css" ${ok}>`));
+});
+
 test('no worker, importScripts, eval or new Function in assets', async () => {
   const r = await build();
   for (const f of assetJs(r)) {
@@ -130,6 +150,7 @@ test('the real server serves the built page with the CSP', { skip: !fs.existsSyn
   assert.equal(page.body, read(r.dir, 'index.html').toString('utf8'));
   const invite = await get('/invite/abc');
   assert.equal(invite.statusCode, 200);
+  assert.equal(invite.body, page.body);
   const icon = await get('/favicon.ico');
   assert.equal(icon.statusCode, 200);
 
@@ -139,4 +160,28 @@ test('the real server serves the built page with the CSP', { skip: !fs.existsSyn
     assert.ok(res.rawPayload.equals(read(r.dir, f)), `${f} served byte for byte`);
     if (f.endsWith('.wasm')) assert.equal(res.headers['content-type'], 'application/wasm');
   }
+});
+
+// updating.html is sent only when the bundle is missing: the server reads it from the bundles folder root.
+test('the real server answers 503 with the updating page when no bundle is installed', { skip: !fs.existsSync(path.join(SERVER_REPO, 'node_modules')) }, async (t) => {
+  const r = await build();
+  const { openDatabase } = require(path.join(SERVER_REPO, 'src', 'db'));
+  const { buildApp } = require(path.join(SERVER_REPO, 'src', 'server'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-web-updating-'));
+  const bundles = path.join(dir, 'web-bundles');
+  fs.mkdirSync(bundles);
+  fs.copyFileSync(path.join(r.dir, 'updating.html'), path.join(bundles, 'updating.html'));
+  const db = openDatabase(path.join(dir, 'test.db'));
+  const app = buildApp({ db, webDomain: 'test.local', webBundlesDir: bundles, panelDir: dir });
+  await app.ready();
+  t.after(async () => { await app.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  await app.inject({
+    method: 'POST', url: '/v1/register', remoteAddress: '10.0.0.1',
+    payload: { clubHostId: 'host-upd', pcId: 'pc-upd', role: 'host', clubName: 'Demo', pcName: 'PC', appVersion: '1.0.0' },
+  });
+  db.prepare('UPDATE clubs SET approved = 1, web_enabled = 1, web_name = ?').run('fcdemo');
+  const res = await app.inject({ method: 'GET', url: '/', headers: { host: 'fcdemo.test.local' } });
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.headers['content-security-policy'], CSP);
+  assert.equal(res.body, read(r.dir, 'updating.html').toString('utf8'));
 });
