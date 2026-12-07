@@ -633,6 +633,22 @@ const MIGRATIONS = [
       ALTER TABLE parent_bot_state_new RENAME TO parent_bot_state;
     `);
   },
+  // v47: web users (BL-29): app users allowed to open the club's reports on the web, with their invite state.
+  // invite_secret is encrypted (safeStorage); row kept in state 'removed' until the server confirms.
+  `CREATE TABLE IF NOT EXISTS web_users (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    state TEXT NOT NULL CHECK (state IN ('invited','active','refused','removed')),
+    invite_id TEXT,
+    invite_secret TEXT,
+    invite_expires_at INTEGER,
+    accepted_at INTEGER,
+    pub TEXT,
+    pub_ok_at INTEGER,
+    reset_count INTEGER NOT NULL DEFAULT 0,
+    synced_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
 ];
 
 // «PRAGMA integrity_check»: 'ok', or the first problems found (after a power cut / crash).

@@ -96,7 +96,7 @@ const PUBLIC = new Set(['auth.status', 'auth.login', 'settings.get']);
 // Open to anyone signed in.
 const SELF = new Set(['auth.logout', 'auth.changePassword', 'locks.acquire', 'locks.heartbeat', 'locks.release', 'locks.list']);
 // Admins only.
-const ADMIN = /^(users|roles|features)\./;
+const ADMIN = /^(users|roles|features|webUsers)\./;
 
 const hashPassword = (password) => {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -581,7 +581,7 @@ function createAuth({ all, one, run, AppError, log }) {
 
   const groupNames = (ids) => (ids ? ids.map((g) => one('SELECT name FROM groups WHERE id = :g', { g })?.name || `#${g}`) : null);
 
-  return { methods, check, filter, verify, has, PERSONAL_FIELDS };
+  return { methods, check, filter, verify, has, publicUser, PERSONAL_FIELDS };
 }
 
 module.exports = { createAuth, SECTIONS, ALL_PERMS, fromLegacy, parseRights, closePerms };

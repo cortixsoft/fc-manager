@@ -233,7 +233,7 @@ async function startBackend() {
       notifyChanged();
       notifier?.sendNow(); // receipts / alerts go out right away
     };
-    service = createService(db, { onWrite, getNotify: notifyCfg });
+    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox });
     parentBotOnWrite = onWrite; // the parents' bot writes the database outside the RPC path
     notifier = notify.startWorker({
       getConfig: notifyCfg,
@@ -521,6 +521,11 @@ function cloudSync({ only = null } = {}) {
     logger.error('backup', 'cloud copy failed', err);
   }
 }
+// Secrets kept on disk (the Google token, web invite secrets): encrypted with Windows' own protection.
+const secretBox = {
+  encrypt: (str) => (safeStorage.isEncryptionAvailable() ? 'enc:' + safeStorage.encryptString(str).toString('base64') : 'raw:' + str),
+  decrypt: (str) => (str.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(str.slice(4), 'base64')) : str.replace(/^raw:/, '')),
+};
 // ------------------------------------------------------------------ Google Drive copy of backups
 const gdrive = createGDrive({
   getCfg: () => config.gdrive,
@@ -530,8 +535,8 @@ const gdrive = createGDrive({
     notifyGdrive();
   },
   // The sign-in token, encrypted with Windows' own protection for this user.
-  encrypt: (str) => (safeStorage.isEncryptionAvailable() ? 'enc:' + safeStorage.encryptString(str).toString('base64') : 'raw:' + str),
-  decrypt: (str) => (str.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(str.slice(4), 'base64')) : str.replace(/^raw:/, '')),
+  encrypt: secretBox.encrypt,
+  decrypt: secretBox.decrypt,
   // Testing (FC_GDRIVE_MOCK): the fake Google answers the sign-in page itself.
   openUrl: (url) => (process.env.FC_GDRIVE_MOCK ? fetch(url).catch(() => {}) : shell.openExternal(url)),
   keep: BACKUPS_KEPT,

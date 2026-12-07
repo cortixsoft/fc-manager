@@ -18,6 +18,7 @@ class AppError extends Error {
 const { createLocks, mondayOf } = require('./locks');
 const { createAutomations } = require('./automations');
 const { createParentBot } = require('./parentBot');
+const { createWebUsers } = require('./web/users');
 
 // Email texts parents get (editable in Settings → Notifications). {placeholders} are filled in.
 const DEFAULT_TEMPLATES = {
@@ -42,7 +43,7 @@ const int = (v, def = 0) => {
 };
 const formatDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
-function createService(db, { onWrite, getNotify, clock = () => new Date() } = {}) {
+function createService(db, { onWrite, getNotify, getWebPolicy, crypt, clock = () => new Date() } = {}) {
   // "Now" comes from the injected clock so reports can run at an extract's moment (shadows the module helpers).
   const today = () => dateOf(clock());
   const currentPeriod = () => today().slice(0, 7);
@@ -2611,6 +2612,19 @@ function createService(db, { onWrite, getNotify, clock = () => new Date() } = {}
 
   const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|export|history|runs|links)$/;
   Object.assign(methods, auth.methods);
+  // Web reports users (electron/web/users.js): who may open Reports on the web, and their invite links.
+  const webUsers = createWebUsers({
+    db, AppError, log,
+    crypt: crypt || { encrypt: (s) => 'raw:' + s, decrypt: (s) => String(s).replace(/^raw:/, '') },
+    policy: { get: () => (getWebPolicy ? getWebPolicy().get() : { enabled: false, address: null }) },
+    now: () => Date.now(),
+    // The permission code decides: an active user who is an admin or can open Reports / the main page.
+    eligible: (row) => {
+      const a = auth.publicUser(row);
+      return !!a && a.active && (auth.has(a, 'reports.view') || auth.has(a, 'reports.dashboard'));
+    },
+  });
+  Object.assign(methods, webUsers.methods);
   // «Ավտոմատացումներ» (electron/automations.js).
   const automations = createAutomations(
     { one, all, run, exec: (q) => db.exec(q) },
@@ -2935,6 +2949,8 @@ function createService(db, { onWrite, getNotify, clock = () => new Date() } = {}
 
   return {
     call, ensureMonthlyCharges, settings, outbox, lastAction, purgeRpc, parentBot,
+    // For the web sync on the main computer (electron/web): the web users as the server should see them.
+    webUsers: { listForSync: webUsers.listForSync },
     // For the per-minute timer on the main computer (electron/notify.js): scheduled rules.
     automations: {
       tick: (now) => {
