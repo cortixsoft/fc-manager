@@ -6,6 +6,8 @@ import { Badge, BrandLogo, Button, Field, Loading, Modal, Segmented, useAction, 
 import HostUnreachable from './HostUnreachable';
 import CATALOG from '../../electron/permissions.json';
 import { FEATURES, useFeatures } from '../features';
+import { WebUserPanel, WebBadge } from './WebUserPanel';
+import { webTicked } from '../webUser.mjs';
 
 // Every permission, by menu (the same list as electron/auth.js): «students.view», «payments.delete»…
 // Log, Club and Automations are their own menus (BL-16), so in the ticks list they are their own groups too,
@@ -208,11 +210,13 @@ export function UsersSettings() {
   const [users, setUsers] = useState(null);
   const [roles, setRoles] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [webIds, setWebIds] = useState(() => new Set()); // users with web access (the «Web» badge)
   const [editing, setEditing] = useState(null);
   const [editingRole, setEditingRole] = useState(null);
 
   const load = () => {
     rpc('users.list').then(setUsers).catch(() => setUsers([]));
+    rpc('webUsers.list').then((l) => setWebIds(new Set(l.filter(webTicked).map((w) => w.userId))), () => setWebIds(new Set()));
     if (auth.required) {
       rpc('roles.list').then(setRoles).catch(() => setRoles([]));
       rpc('groups.list').then(setGroups).catch(() => setGroups([]));
@@ -269,7 +273,7 @@ export function UsersSettings() {
                   return (
                     <tr key={u.id}>
                       <td className="strong">
-                        {u.full_name || '—'} {!u.active && <Badge>{t('users.disabled')}</Badge>}
+                        {u.full_name || '—'} {!u.active && <Badge>{t('users.disabled')}</Badge>} {webIds.has(u.id) && <WebBadge />}
                       </td>
                       <td>{u.username}</td>
                       <td className="small">
@@ -499,6 +503,7 @@ function UserModal({ user, roles, groups, onClose, onSaved }) {
             </label>
           </div>
         )}
+        {!user.first && <WebUserPanel user={user} />}
         {f.is_admin ? (
           <div className="small muted">{t('users.adminHint')}</div>
         ) : (
