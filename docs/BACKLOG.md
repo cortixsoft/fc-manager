@@ -327,8 +327,15 @@ accountant reports anyway:
   **sending a reports-only extract**, encrypted the same way as the copies, instead of the full copy ("A+",
   recommended). B means a server break-in exposes the clubs' report data.
 
-### Open questions for the owner
-- Way **A** (browser decrypts, we still can't read — recommended) or **B** (simpler, we can read the reports data)?
+- **Way A+ chosen (owner, 2026-12-07):** a reports-only extract, locked on the club's PC, unlocked only in the web
+  user's browser; our server can never read it. Way B is dropped.
+- **Forgotten password → a «Վերականգնել վեբ գաղտնաբառը» / "Reset web password" button** in the app's user form (next to
+  the «Վեբ օգտատեր» tick; club admin only) — no need to untick and re-tick:
+  - it sends the person a new invite link (and cancels the old password and the old link at once);
+  - they set a new password (+ 2FA again, or keep the same authenticator — to decide in the spec);
+  - their copy of the reports key is made again for the new password by the club's main PC (so the main PC must be
+    on and online once; until then the page says "waiting for the club's computer");
+  - logged in Մատյան (who reset whose web password, when). We (CortixSoft) still cannot reset it — by design.
 
 ---
 
