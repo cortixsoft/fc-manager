@@ -31,10 +31,8 @@ const DEFAULT_METHOD = 'easypay';
 const methodOf = (m) => (['card', 'easypay', 'transfer'].includes(String(m || '')) ? String(m) : DEFAULT_METHOD);
 
 const pad = (n) => String(n).padStart(2, '0');
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+const dateOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => dateOf(new Date());
 const currentPeriod = () => today().slice(0, 7);
 const addMonths = (period, n) => {
   const [y, m] = period.split('-').map(Number);
@@ -54,7 +52,10 @@ const int = (v, def = 0) => {
 };
 const formatDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
-function createService(db, { onWrite, getNotify } = {}) {
+function createService(db, { onWrite, getNotify, clock = () => new Date() } = {}) {
+  // "Now" comes from the injected clock so reports can run at an extract's moment (shadows the module helpers).
+  const today = () => dateOf(clock());
+  const currentPeriod = () => today().slice(0, 7);
   const cache = new Map();
   const stmt = (sql) => {
     let s = cache.get(sql);
