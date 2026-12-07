@@ -39,7 +39,9 @@ without the club's data becoming readable on our server.
 - A web user sees something their app permissions hide (e.g. parents' phones without `students.personal`, amounts
   without `payments.view`, other cashiers' sales without `reports.salesAll`) — **including in the downloaded file**,
   not only on screen.
-- The extract contains data no report shows (passport / ՀԾՀ numbers, addresses, notes, files, contracts…).
+- The extract contains data no report shows to that user (files, contracts' text, passwords, tokens…). Parents'
+  document / ՀԾՀ numbers, addresses and notes are shown **exactly as in the app** for that user's permissions (owner,
+  2026-12-07, «Same as the app»: the app's reports and activity log show them to admins / users with `students.personal`).
 - A user of club A can log in, or fetch anything, on club B's address.
 - An unticked / removed web user can still fetch the extract.
 - The web page shows numbers that differ from the app for the same user and the same moment.
@@ -138,8 +140,9 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
 - Content: a new SQLite file with **only the tables and columns the Reports page and report sheets read**, then
   redacted for U: e.g. `PERSONAL_FIELDS` blanked without `students.personal`, money columns blanked without
   `payments.view`, other users' sales removed without `reports.salesAll`, report kinds U can't open
-  (e.g. `salesAnalysis` without `reports.sales`) have no data. Never in any extract: parents' document / ՀԾՀ numbers,
-  addresses, notes, files, contracts, passwords, config, tokens, Telegram links. Plus a small `meta` table: club name,
+  (e.g. `salesAnalysis` without `reports.sales`) have no data. Personal fields (incl. document / ՀԾՀ numbers,
+  addresses) and notes follow the app exactly (owner, 2026-12-07). Never in any extract: files, contracts' text,
+  passwords, sessions, config secrets, tokens, Telegram links, outbox, telemetry. Plus a small `meta` table: club name,
   made-at (club time), schema version, report-API version, U's permissions and group list, club's
   time zone (Asia/Yerevan).
 - **The rule the builder must meet and test:** for each data call the page uses

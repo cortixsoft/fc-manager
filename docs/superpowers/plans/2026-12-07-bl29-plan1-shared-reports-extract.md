@@ -27,9 +27,10 @@ clock (Task 1). The 12 SQL `'now'` places are in write methods and stay as they 
 - Club time zone `Asia/Yerevan`; dates as `YYYY-MM-DD`, periods `YYYY-MM`.
 - File writes: tmp + fsync + rename (`electron/safeFile.js`); a crash mid-build leaves only `*.tmp` files, removed
   by the next build.
-- Never in any extract: `PERSONAL_FIELDS` without `students.personal` (`electron/auth.js:111`), and for everyone:
-  parents' document / ՀԾՀ numbers, addresses, notes text, files, contracts' text, `users.password_hash`, sessions,
-  tokens, SMTP / bot settings, telemetry, outbox, parent chats.
+- Never in any extract: `PERSONAL_FIELDS` without `students.personal` (`electron/reportAccess.mjs`). Document / ՀԾՀ
+  numbers, addresses and notes follow the app exactly for the user (owner, 2026-12-07). For everyone never: files,
+  contracts' text, `users.password_hash`, sessions, tokens, SMTP / bot / HDM secrets, telemetry, outbox, parent chats,
+  and no row / column the 8 calls don't read for that user.
 - Only the main PC builds extracts (caller's responsibility in Plan 3; the builder takes a snapshot path).
 - Commit and push after each task (`git push`), branch `bl-29-web-reports`. Edit files with editor tools only.
 
