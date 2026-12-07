@@ -242,8 +242,9 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
 - DNS of `cortixsoft.com` is at **GoDaddy** (name servers `ns71/ns72.domaincontrol.com`, checked 2026-12-07).
   GoDaddy's DNS API is limited to large accounts, so the wildcard certificate most likely needs the DNS moved to
   Cloudflare (free; domain stays registered at GoDaddy; copy all records first: www → Vercel, Zoho mail MX / SPF / DKIM,
-  panel / api → VPS) — ties in with BL-13. **OPEN (owner):** approve moving DNS to Cloudflare. Needed only for build
-  step 6.
+  panel / api → VPS) — ties in with BL-13. **Decided (owner, 2026-12-07): move DNS to Cloudflare** at build step 6
+  (records copied and checked before the name-server switch; the switch itself confirmed with the owner at that time,
+  since it touches the live website and mail).
 
 ### 8. Build order (each step its own commits, pushed)
 1. App: shared report module + frozen "now" + equivalence tests (no visible change; safe to ship on its own).
