@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, createContext, useContext } from 'react';
+import { platform } from './platform';
 
 // ------------------------------------------------------------------ RPC bridge
 export class RpcError extends Error {
@@ -12,7 +13,7 @@ export class RpcError extends Error {
 const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|links)$/;
 
 export async function rpc(method, params) {
-  const r = await window.fc.rpc(method, params);
+  const r = await platform().rpc(method, params);
   if (!r.ok) {
     // The session ended (signed out elsewhere, user disabled): show the sign-in screen.
     if (r.error === 'AUTH_REQUIRED') window.dispatchEvent(new Event('fc-auth-lost'));

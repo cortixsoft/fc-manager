@@ -6,6 +6,7 @@ import { ChevronRight, MessageCircle, RotateCcw, X } from 'lucide-react';
 import { useT, useLang, monthName } from '../i18n';
 import { rpc, money, todayIso, currentPeriod, fmtDate } from '../lib';
 import { useCan } from './Auth';
+import { useReadOnly } from '../platform';
 import { Button, Field, Loading, Modal, Segmented, useClub, useToast } from './ui';
 
 export const MESSAGE_KINDS = ['reminder', 'receipt', 'free', 'termination'];
@@ -230,7 +231,8 @@ export function MessengerProvider({ children }) {
 export function MessageButton({ studentIds, kind = 'reminder', size = 'sm', label, variant }) {
   const t = useT();
   const m = useMessenger();
-  if (!m) return null;
+  const readOnly = useReadOnly();
+  if (!m || readOnly) return null;
   return (
     <Button
       size={size}

@@ -7,9 +7,14 @@ import { useRpc, rpc, compactMoney, fmtDate, fmtDateTime, money, todayIso, addDa
 import { Avatar, Button, Empty, Loading, Modal, Money, Segmented, useClub } from '../components/ui';
 import { chargeLabel, MethodTag, PAYMENT_METHODS } from './Payments';
 import { ReportsModal } from '../components/Reports';
+import { useReadOnly } from '../platform';
 
-export default function Dashboard({ nav, route }) {
+export default function Dashboard({ nav: navTo, route }) {
   const t = useT();
+  // The web page is read-only: no write buttons, and rows / cards are plain text instead of links.
+  const readOnly = useReadOnly();
+  const nav = readOnly ? () => {} : navTo;
+  const link = readOnly ? '' : 'click';
   const canIndividual = useCan('individual.view');
   const { currency } = useClub();
   const { data } = useRpc('dashboard.summary');
@@ -27,7 +32,7 @@ export default function Dashboard({ nav, route }) {
 
   return (
     <div className="fill-page dash-page">
-      {showToday && <TodaySalesModal nav={nav} initial={showToday === true ? null : showToday} onClose={() => setShowToday(false)} />}
+      {showToday && <TodaySalesModal nav={nav} readOnly={readOnly} initial={showToday === true ? null : showToday} onClose={() => setShowToday(false)} />}
       <div className="page-head">
         <div>
           <h1>{t('nav.dashboard')}</h1>
@@ -96,7 +101,7 @@ export default function Dashboard({ nav, route }) {
           </div>
           <div className="stat-value">{money(data.today?.total || 0, currency)}</div>
         </div>
-        <div className="card stat click" style={{ cursor: 'pointer' }} onClick={() => nav('students', { debtOnly: true })}>
+        <div className={`card stat ${link}`} style={readOnly ? undefined : { cursor: 'pointer' }} onClick={() => nav('students', { debtOnly: true })}>
           <div className="stat-top">
             {t('dash.overdue')}
             <div className="stat-icon bad">
@@ -108,8 +113,8 @@ export default function Dashboard({ nav, route }) {
         </div>
         {/* «Անհատականներ»: active individual students; this month's lessons and paid packages. Opens the Անհատական page. */}
         <div
-          className={`card stat ${canIndividual ? 'click' : ''}`}
-          style={canIndividual ? { cursor: 'pointer' } : undefined}
+          className={`card stat ${canIndividual && !readOnly ? 'click' : ''}`}
+          style={canIndividual && !readOnly ? { cursor: 'pointer' } : undefined}
           onClick={() => canIndividual && nav('individual')}
         >
           <div className="stat-top">
@@ -173,7 +178,7 @@ export default function Dashboard({ nav, route }) {
             ) : (
               <div className="list">
                 {data.recentPayments.map((p) => (
-                  <div key={p.id} className="list-item click" onClick={() => nav('students', { id: p.student_id, from: 'dashboard', back: { page: 'dashboard' } })}>
+                  <div key={p.id} className={`list-item ${link}`} onClick={() => nav('students', { id: p.student_id, from: 'dashboard', back: { page: 'dashboard' } })}>
                     <Avatar first={p.first_name} last={p.last_name} seed={p.student_id} size={30} />
                     <div className="grow">
                       <div>
@@ -196,17 +201,19 @@ export default function Dashboard({ nav, route }) {
             <div className="card-head">
               <h3>{t('dash.debtors')}</h3>
               <div className="spacer" />
-              {data.debtors.length > 0 && canRemind && <DebtorsMessageButton />}
-              <Button size="sm" variant="ghost" onClick={() => nav('students', { debtOnly: true })}>
-                {t('common.viewAll')} <ChevronRight size={15} />
-              </Button>
+              {data.debtors.length > 0 && canRemind && !readOnly && <DebtorsMessageButton />}
+              {!readOnly && (
+                <Button size="sm" variant="ghost" onClick={() => nav('students', { debtOnly: true })}>
+                  {t('common.viewAll')} <ChevronRight size={15} />
+                </Button>
+              )}
             </div>
             {data.debtors.length === 0 ? (
               <Empty title={t('dash.noDebtors')} />
             ) : (
               <div className="list">
                 {data.debtors.map((d) => (
-                  <div key={d.id} className="list-item click" onClick={() => nav('students', { id: d.id, from: 'dashboard', back: { page: 'dashboard' } })}>
+                  <div key={d.id} className={`list-item ${link}`} onClick={() => nav('students', { id: d.id, from: 'dashboard', back: { page: 'dashboard' } })}>
                     <Avatar first={d.first_name} last={d.last_name} seed={d.id} size={30} />
                     <div className="grow">
                       <div>
@@ -219,7 +226,7 @@ export default function Dashboard({ nav, route }) {
                     <span className="strong num" style={{ color: 'var(--bad)' }}>
                       {money(d.debt, currency)}
                     </span>
-                    {canRemind && <MessageButton studentIds={[d.id]} kind="reminder" variant="ghost" label="" />}
+                    {canRemind && !readOnly && <MessageButton studentIds={[d.id]} kind="reminder" variant="ghost" label="" />}
                   </div>
                 ))}
               </div>
@@ -234,7 +241,7 @@ export default function Dashboard({ nav, route }) {
               </div>
               <div className="list">
                 {data.expiringContracts.map((c) => (
-                  <div key={c.id} className="list-item click" onClick={() => nav('contracts', { openId: c.id })}>
+                  <div key={c.id} className={`list-item ${link}`} onClick={() => nav('contracts', { openId: c.id })}>
                     <div className="grow">
                       {c.first_name} {c.last_name}
                       <div className="small muted">№ {c.number}</div>
@@ -389,7 +396,7 @@ function DebtorsMessageButton() {
 // «Այսօրվա վաճառքներ» opened: today's payments in the order they were taken, numbered, with the exact time.
 // When users sign in, first only the ones this user took («Իմ վճարումները»), or everyone's.
 // Any of the last 7 days can be picked instead of today, or all 7 together.
-function TodaySalesModal({ nav, initial, onClose }) {
+function TodaySalesModal({ nav, readOnly, initial, onClose }) {
   const t = useT();
   const { currency } = useClub();
   const [mine, setMine] = useState(initial ? initial.mine : true);
@@ -477,9 +484,15 @@ function TodaySalesModal({ nav, initial, onClose }) {
                   <td className="num muted">{i + 1}</td>
                   <td>{r.taken_at ? fmtDateTime(r.taken_at) : fmtDate(r.paid_at)}</td>
                   <td>
-                    <button className="link-btn" onClick={() => open(r)}>
-                      {r.first_name} {r.last_name}
-                    </button>
+                    {readOnly ? (
+                      <span>
+                        {r.first_name} {r.last_name}
+                      </span>
+                    ) : (
+                      <button className="link-btn" onClick={() => open(r)}>
+                        {r.first_name} {r.last_name}
+                      </button>
+                    )}
                   </td>
                   <td>{chargeLabel(t, r)}</td>
                   <td className="nowrap">

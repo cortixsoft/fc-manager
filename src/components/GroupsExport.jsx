@@ -3,6 +3,7 @@
 // the user picks here (ticked and ordered; remembered on this PC).
 import { useState } from 'react';
 import { ChevronUp, ChevronDown, Download, RotateCcw } from 'lucide-react';
+import { platform } from '../platform';
 import { useT } from '../i18n';
 import { rpc, money, seasonMonths, todayIso } from '../lib';
 import { useCan } from './Auth';
@@ -157,7 +158,7 @@ export function GroupsExportModal({ groups, onClose, flat = false, perm = 'group
       const sheets = flat
         ? [{ name: t('nav.students'), color: SHEET_COLORS[0], groups: [block(t('groupsExport.allTitle', { n: everyone.length, date: todayIso().split('-').reverse().join('/') }), everyone)] }]
         : names.map((name, i) => ({ name, color: SHEET_COLORS[i % SHEET_COLORS.length], groups: bySheet.get(name) }));
-      const r = await window.fc.saveXlsx({ perm: perm, 
+      const r = await platform().saveXlsx({ perm: perm, 
         kind: 'groups',
         defaultName: `${flat ? 'students' : 'groups'}-${todayIso()}.xlsx`,
         currencySymbol: money(0, currency).replace(/[\d,.\s]/g, '') || currency,

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FileSpreadsheet, Smartphone, CreditCard, ArrowLeftRight, Layers } from 'lucide-react';
+import { platform } from '../platform';
 import { useT, monthName } from '../i18n';
 import { useRpc, todayIso, currentPeriod, addMonths, daysInMonth, fmtDate, money } from '../lib';
 import { Button, Field, Modal, Segmented, useAction, useClub } from './ui';
@@ -69,7 +70,7 @@ export default function ReportExport({ onClose }) {
     // A subtotal per payment type, then the grand total.
     const totals = PAYMENT_METHODS.map((m) => ({ label: t('reports.totalFor', { name: t(`method.${m}`) }), key: 'method_name', value: t(`method.${m}`) }));
     const res = await act(async () => {
-      const r = await window.fc.saveXlsx({ perm: 'reports.excel', 
+      const r = await platform().saveXlsx({ perm: 'reports.excel', 
         defaultName: `${name} ${from} - ${to}.xlsx`.replace(/[\\/:*?"<>|]/g, '_'),
         sheetName: name,
         title: `${club.club_name || 'FC Manager'} — ${report.method ? t('reports.title', { name }) : t('reports.allTitle')}`,

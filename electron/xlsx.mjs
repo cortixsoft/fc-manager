@@ -1,6 +1,6 @@
 // Builds a styled one-sheet Excel report: title, subtitle, green header row,
 // zebra-striped rows, formatted money and dates, and a totals row.
-const ExcelJS = require('exceljs');
+import ExcelJS from 'exceljs';
 
 const GREEN = 'FF0E8A43';
 const GREEN_SOFT = 'FFE5F4EB';
@@ -838,4 +838,4 @@ async function buildSalesAnalysis({ title, rows = [], groupCode = '001', groupNa
   return wb.xlsx.writeBuffer();
 }
 
-module.exports = { buildReport, buildForm, buildSchedule, buildStudentsTransfer, buildGroups, buildTable, buildSalesAnalysis, buildWorkbook };
+export { buildReport, buildForm, buildSchedule, buildStudentsTransfer, buildGroups, buildTable, buildSalesAnalysis, buildWorkbook };
