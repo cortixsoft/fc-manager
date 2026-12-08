@@ -252,5 +252,136 @@ test('applyDue gives the write signal once per applied change, none when nothing
 
 test('price error texts exist in both languages', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../electron/locales.mjs'), 'utf8');
-  for (const k of ['error.PRICE_INVALID', 'error.PRICE_PERIOD_INVALID']) assert.equal(src.split(`'${k}'`).length - 1, 2, k);
+  for (const k of ['error.PRICE_INVALID', 'error.PRICE_PERIOD_INVALID', 'error.PRICE_USE_CHANGE']) assert.equal(src.split(`'${k}'`).length - 1, 2, k);
+});
+
+// ---------------------------------------------------------------- final fixes (BL-17)
+test('cancelDue cancels due scheduled rows, leaves future ones, and logs', () => {
+  const { service, db, schedule, setNow } = setup();
+  const due = schedule('2027-01');
+  setNow(at(2027, 1, 1));
+  const future = ok(service.call('prices.schedule', { kind: 'championship', oldPrice: 35000, newPrice: 30000, from: '2027-05' })).id;
+  const out = service.priceChanges.cancelDue({ user: 'system' }, 'restore');
+  assert.equal(out, 1);
+  const st = (id) => db.prepare('SELECT status FROM price_changes WHERE id = ?').get(id).status;
+  assert.equal(st(due), 'cancelled');
+  assert.equal(st(future), 'scheduled');
+  assert.deepEqual(service.priceChanges.applyDue(), []);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM activity_log WHERE action = 'price.cancelled'`).get().n, 1);
+});
+
+test('a group-limited user cannot preview, schedule or cancel a price change', () => {
+  const { service, group, schedule } = setup();
+  const id = schedule(); // before the first user exists, calls need no sign-in
+  ok(service.call('users.save', { username: 'admin', password: 'admin1', perms: [] }));
+  const admin = ok(service.call('auth.login', { username: 'admin', password: 'admin1' })).token;
+  ok(service.call('users.save', { username: 'coach', password: 'coach1', perms: ['settings.club', 'payments.fee', 'payments.view'], groups: [group] }, { token: admin }));
+  const coach = ok(service.call('auth.login', { username: 'coach', password: 'coach1' })).token;
+  const a = { kind: 'training', oldPrice: 30000, newPrice: 25000, from: '2027-01' };
+  for (const [m, p] of [['prices.preview', a], ['prices.schedule', a], ['prices.cancel', { id }]]) assert.equal(service.call(m, p, { token: coach }).error, 'OUT_OF_SCOPE', m);
+  assert.equal(service.call('prices.pending', {}, { token: coach }).ok, true);
+});
+
+test('settings.update sets a blank price, refuses to change a set one, accepts the same value', () => {
+  const { service } = setup();
+  const upd = (v) => service.call('settings.update', { price_training: v });
+  ok(upd('30000'));
+  assert.equal(upd('26000').error, 'PRICE_USE_CHANGE');
+  assert.equal(upd('').error, 'PRICE_USE_CHANGE');
+  assert.equal(upd('0').error, 'PRICE_USE_CHANGE');
+  ok(upd('30000'));
+  assert.equal(service.settings().price_training, '30000');
+});
+
+test('settings.update may blank-set a price that is 0', () => {
+  const { service } = setup();
+  ok(service.call('settings.update', { price_championship: '0' }));
+  ok(service.call('settings.update', { price_championship: '35000' }));
+  assert.equal(service.settings().price_championship, '35000');
+});
+
+test('prices.schedule refuses a stale old price and an absurd price', () => {
+  const { service } = setup();
+  ok(service.call('settings.update', { price_training: '28000' }));
+  const bad = (p) => service.call('prices.schedule', { kind: 'training', oldPrice: 30000, newPrice: 25000, from: '2027-01', ...p });
+  assert.equal(bad({}).error, 'PRICE_INVALID'); // the saved price is 28 000
+  assert.equal(bad({ oldPrice: 28000 }).ok, true);
+  assert.equal(bad({ oldPrice: 28000, newPrice: 10000001 }).error, 'PRICE_INVALID');
+  assert.equal(service.call('prices.schedule', { kind: 'championship', oldPrice: 10000001, newPrice: 25000, from: '2027-01' }).error, 'PRICE_INVALID');
+});
+
+test('preview: paid lists only paid months; excused unpaid months are listed apart', () => {
+  const { service, db, ids, setNow, schedule } = setup();
+  schedule();
+  setNow(at(2027, 1, 1));
+  service.ensureMonthlyCharges();
+  const jan = (id) => db.prepare(`SELECT id FROM charges WHERE student_id = ? AND period = '2027-01'`).get(id).id;
+  ok(service.call('charges.markPaid', { ids: [jan(ids.full)], method: 'cash' }));
+  db.prepare(`UPDATE charges SET status = 'waived' WHERE id = ?`).run(jan(ids.half));
+  setNow(at(2027, 2, 1));
+  service.ensureMonthlyCharges();
+  db.prepare(`UPDATE charges SET excused_by = 1 WHERE student_id = ? AND period = '2027-02'`).run(ids.full);
+  const r = ok(service.call('prices.preview', { kind: 'training', oldPrice: 30000, newPrice: 25000, from: '2027-01' }));
+  assert.deepEqual(r.paid.map((p) => [p.studentId, p.period, p.status]), [[ids.full, '2027-01', 'paid']]);
+  assert.deepEqual(r.excused.map((p) => [p.studentId, p.period]), [[ids.full, '2027-02']]);
+});
+
+test('apply keeps excused charges, first-fee month, hand-set amounts and earlier months', () => {
+  const { service, db, ids, charge, schedule, setNow, feeOf } = setup();
+  schedule();
+  setNow(at(2027, 1, 10));
+  const late = ok(service.call('students.save', { first_name: 'Late', last_name: 'X', group_id: 1, monthly_fee: 30000, first_fee: 5000, status: 'active', join_date: '2027-01-10' })).id;
+  service.ensureMonthlyCharges();
+  setNow(at(2027, 2, 1));
+  service.ensureMonthlyCharges();
+  db.prepare(`UPDATE charges SET excused_by = 1 WHERE student_id = ? AND period = '2027-02'`).run(ids.full); // absence-reduced
+  db.prepare(`UPDATE charges SET amount = 27000 WHERE student_id = ? AND period = '2027-02'`).run(ids.half); // by hand
+  const dec = charge(ids.full, '2026-12').amount;
+  const firstAmount = charge(late, '2027-01').amount;
+  assert.equal(firstAmount, 5000);
+  service.priceChanges.applyDue();
+  assert.equal(charge(ids.full, '2027-02').amount, 30000);
+  assert.equal(charge(ids.half, '2027-02').amount, 27000);
+  assert.equal(charge(ids.full, '2026-12').amount, dec);
+  assert.equal(charge(late, '2027-01').amount, firstAmount);
+  assert.equal(feeOf(late), 25000);
+  setNow(at(2027, 3, 1));
+  service.ensureMonthlyCharges();
+  assert.equal(charge(late, '2027-03').amount, 25000);
+});
+
+test('delayed apply (PC was off) reprices every unpaid month from the chosen one', () => {
+  const { service, ids, charge, schedule, setNow } = setup();
+  schedule();
+  for (const d of [at(2027, 1, 1), at(2027, 2, 1)]) {
+    setNow(d);
+    service.ensureMonthlyCharges();
+  }
+  setNow(at(2027, 3, 5));
+  service.ensureMonthlyCharges();
+  service.priceChanges.applyDue();
+  assert.deepEqual(['2026-12', '2027-01', '2027-02', '2027-03'].map((p) => charge(ids.full, p).amount), [15000, 12500, 25000, 25000]);
+});
+
+test('a group fee edited by hand after scheduling is not changed at apply', () => {
+  const { service, db, group, ids, feeOf, schedule, setNow } = setup();
+  schedule();
+  ok(service.call('groups.save', { id: group, name: 'T', monthly_fee: 28000, championship: 0 }));
+  const before = feeOf(ids.full);
+  setNow(at(2027, 1, 1));
+  service.priceChanges.applyDue();
+  assert.equal(db.prepare('SELECT monthly_fee FROM groups WHERE id = ?').get(group).monthly_fee, 28000);
+  assert.equal(feeOf(ids.full), before);
+});
+
+test('price.changed log details are formatted with the amounts and a student count', () => {
+  const { service, db, schedule, setNow } = setup();
+  schedule();
+  setNow(at(2027, 1, 1));
+  service.priceChanges.applyDue();
+  const d = db.prepare(`SELECT details FROM activity_log WHERE action = 'price.changed'`).get().details;
+  assert.match(d, /2027-01/);
+  assert.match(d, /30,000/);
+  assert.match(d, /25,000/);
+  assert.match(d, /2 սան/);
 });

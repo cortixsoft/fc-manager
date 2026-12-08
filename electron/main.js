@@ -69,6 +69,7 @@ function applyWebRestoreMarker() {
 let backupTimer = null;
 let priceTimer = null;
 let priceBackedUp = ''; // sorted due ids that already have a restore point (reset when the backend restarts)
+let cancelDueOnStart = false; // a "before-price-change" restore point was restored: its due change must not run again
 let priceRunning = false; // no re-entry: the timer, start-up and the schedule hook can overlap
 let cloudTimer = null;
 let cloudFirstTimer = null;
@@ -294,6 +295,14 @@ async function startBackend() {
     }
     // Before the monthly charges, so a new month is created at the new price.
     service.setPriceChangeHook(runDuePriceChanges);
+    if (cancelDueOnStart) {
+      cancelDueOnStart = false;
+      try {
+        service.priceChanges.cancelDue({ user: 'system' }, 'restore');
+      } catch (err) {
+        logger.error('price-change', 'cancelling the due change after a restore failed', err);
+      }
+    }
     runDuePriceChanges();
     service.ensureMonthlyCharges();
     restartParentBot(); // only now: the host start-up got this far with a usable database
@@ -1241,6 +1250,7 @@ function registerIpc() {
     if (restoring) return { ok: false, error: 'RESTORING' };
     restoring = true;
     const dir = backupDir();
+    const restoredName = source; // `source` may be swapped for a held copy below
     let held = null; // the chosen file, copied aside first when it lives in the backup folder
     let result = { ok: true };
     try {
@@ -1289,6 +1299,8 @@ function registerIpc() {
         dbDamaged = false;
         verifyNext = true;
         lastStop = null;
+        // That file still has the change scheduled and due: without this the start would apply it again at once.
+        cancelDueOnStart = /before-price-change/i.test(path.basename(restoredName));
       } catch (err) {
         logger.error('restore', 'failed', err);
         result = { ok: false, error: err.message };

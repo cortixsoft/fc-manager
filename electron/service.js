@@ -743,11 +743,12 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
   // Scheduled now, applied once by the main computer when its month comes (applyDue, called from main.js).
   const { newFeeFor } = require('./priceChange');
   const PRICE_KINDS = ['training', 'championship'];
+  const PRICE_MAX = 10000000; // a typo guard, far above any real monthly fee
   let priceChangeHook = null; // main.js: re-check the timer after a change was scheduled / cancelled
   const priceArgs = (p) => {
     const oldPrice = Number(p.oldPrice);
     const newPrice = Number(p.newPrice);
-    if (!PRICE_KINDS.includes(p.kind) || ![oldPrice, newPrice].every((n) => Number.isInteger(n) && n > 0) || oldPrice === newPrice) throw new AppError('PRICE_INVALID');
+    if (!PRICE_KINDS.includes(p.kind) || ![oldPrice, newPrice].every((n) => Number.isInteger(n) && n > 0 && n <= PRICE_MAX) || oldPrice === newPrice) throw new AppError('PRICE_INVALID');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.from))) throw new AppError('PRICE_PERIOD_INVALID');
     return { kind: p.kind, oldPrice, newPrice, from: String(p.from) };
   };
@@ -797,7 +798,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       summary.groups = plan.groups.length;
       run(`UPDATE price_changes SET status = 'applied', applied_at = datetime('now', 'localtime'), summary = :summary WHERE id = :id`, { id, summary: JSON.stringify(summary) });
       const changedStudents = summary.price + summary.share;
-      log(ctx, 'price.changed', `${row.from_period}: ${row.old_price} → ${row.new_price}, ${changedStudents}`, null, { kind: row.kind, from: row.from_period, summary });
+      log(ctx, 'price.changed', `Գնի փոփոխություն ${row.from_period}: ${amd(row.old_price)} → ${amd(row.new_price)}, ${changedStudents} սան`, null, { kind: row.kind, from: row.from_period, summary });
       db.exec('COMMIT');
       return { id, changedStudents };
     } catch (err) {
@@ -818,6 +819,26 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
         }
         return done;
       }).filter(Boolean),
+    // After a "before-price-change" restore point is restored: its due change must not run again (own transaction).
+    cancelDue: (ctx = { user: 'system' }, reason = '') => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const rows = priceChanges.due();
+        for (const r of rows) {
+          run(`UPDATE price_changes SET status = 'cancelled' WHERE id = :id AND status = 'scheduled'`, { id: r.id });
+          log(ctx, 'price.cancelled', `${r.from_period}: ${amd(r.old_price)} → ${amd(r.new_price)}${reason === 'restore' ? ' (չեղարկվեց վերականգնման պատճառով)' : ''}`, null, { kind: r.kind, from: r.from_period, reason });
+        }
+        db.exec('COMMIT');
+        if (rows.length) {
+          feesChecked = null;
+          onWrite?.();
+        }
+        return rows.length;
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    },
   };
 
   // A student's fee or Կարգավիճակ changed by an automation: the same effect and history as changing it in the form.
@@ -933,11 +954,14 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       const a = priceArgs(p);
       const plan = planPriceChange(a);
       const changing = new Map(plan.students.filter((s) => s.rule === 'price' || s.rule === 'share').map((s) => [s.id, s]));
-      // Paid or partly paid months of the students whose fee changes: they keep their amount.
-      const paid = [...changing.values()].flatMap((s) =>
-        all(`SELECT period, amount, status FROM charges WHERE student_id = :id AND kind = 'monthly' AND status != 'unpaid' AND period >= :from ORDER BY period`, { id: s.id, from: a.from })
+      // Paid months of the students whose fee changes: they keep their amount.
+      const monthsOf = (where) => [...changing.values()].flatMap((s) =>
+        all(`SELECT period, amount, status FROM charges WHERE student_id = :id AND kind = 'monthly' AND ${where} AND period >= :from ORDER BY period`, { id: s.id, from: a.from })
           .map((c) => ({ studentId: s.id, name: s.name, period: c.period, amount: c.amount, status: c.status }))
       );
+      const paid = monthsOf(`status = 'paid'`);
+      // Unpaid months reduced by an absence («Դիմում»): they keep their amount too, to be checked by hand.
+      const excused = monthsOf(`status = 'unpaid' AND excused_by IS NOT NULL`);
       const otherGroups = all('SELECT id, name, monthly_fee FROM groups WHERE archived = 0 AND championship = :ch AND monthly_fee != :old ORDER BY name', { ch: a.kind === 'championship' ? 1 : 0, old: a.oldPrice });
       const automations = all('SELECT id, name, actions FROM automations WHERE enabled = 1').flatMap((r) => {
         let acts = [];
@@ -947,12 +971,15 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       return {
         groups: plan.groups,
         students: plan.students.map((s) => ({ id: s.id, name: s.name, group: s.group, oldFee: s.oldFee, newFee: s.newFee, rule: s.rule })),
-        paid, otherGroups, automations,
+        paid, excused, otherGroups, automations,
       };
     },
     'prices.schedule': (p, ctx) => {
       const a = priceArgs(p);
       if (a.from < currentPeriod()) throw new AppError('PRICE_PERIOD_INVALID');
+      // A dialog opened before another PC changed the price must not schedule from a stale one.
+      const saved = Number(settings()[`price_${a.kind}`]) || 0;
+      if (saved > 0 && saved !== a.oldPrice) throw new AppError('PRICE_INVALID');
       run(`UPDATE price_changes SET status = 'cancelled' WHERE kind = :kind AND status = 'scheduled'`, { kind: a.kind });
       const id = Number(run(`INSERT INTO price_changes (kind, from_period, old_price, new_price, created_by) VALUES (:kind, :from, :oldPrice, :newPrice, :by)`, { ...a, by: ctx.user || null }).lastInsertRowid);
       log(ctx, 'price.scheduled', `${a.from}: ${a.oldPrice} → ${a.newPrice}`, null, { kind: a.kind, from: a.from, oldPrice: a.oldPrice, newPrice: a.newPrice });
@@ -983,6 +1010,11 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     },
 
     'settings.update': (p, ctx) => {
+      // A price that is already set changes only through «Գնացուցակ» (restore point, re-pricing); the same value is fine.
+      for (const key of ['price_training', 'price_championship']) {
+        const saved = Number(settings()[key]) || 0;
+        if (p[key] !== undefined && saved > 0 && (Number(p[key]) || 0) !== saved) throw new AppError('PRICE_USE_CHANGE');
+      }
       const sharesBefore = feeShares();
       for (const key of SETTING_KEYS) {
         if (p[key] === undefined) continue;
@@ -2870,6 +2902,10 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       case 'students.importFull':
       case 'students.export':
       case 'schedule.savePitches':
+      // The price change covers the whole club: not for a user limited to some groups (prices.pending stays open).
+      case 'prices.preview':
+      case 'prices.schedule':
+      case 'prices.cancel':
       // «Անհատական» students have no group: not for a user limited to some groups.
       case 'individual.list':
       case 'individual.get':
