@@ -15,3 +15,11 @@ export function restoreTop(anchor, rows, rawTop) {
   const row = rows.find((r) => r.id === anchor.id);
   return row ? row.top - anchor.offset : rawTop;
 }
+
+// May the scroll be applied now? With an anchor, only once its row exists (a tall skeleton must not
+// pass), or when time is up (then the raw position is used). Without one, once the content is tall enough.
+export function restoreReady({ anchor, anchorRowFound, scrollHeight, clientHeight, raw, elapsed, limit = 2000 }) {
+  if (elapsed > limit) return true;
+  if (anchor) return !!anchorRowFound;
+  return scrollHeight >= raw + clientHeight;
+}

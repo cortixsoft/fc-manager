@@ -4,7 +4,7 @@ import { isConfirmOpen, useConfirm } from './ui';
 import { NavCtx, leaveBridge } from './navContext';
 import { createHistory, samePlace } from '../navHistory.mjs';
 import { createKeptRegistry } from '../keptRegistry.mjs';
-import { pickAnchor, restoreTop } from '../scrollKeep.mjs';
+import { pickAnchor, restoreReady, restoreTop } from '../scrollKeep.mjs';
 import { placeToRoute, routeToPlace, toRoute, usableFor } from '../navRoute.mjs';
 
 export { useModalBack } from './navContext';
@@ -48,8 +48,15 @@ function restoreScroll(saved) {
       const el = document.querySelector(`[data-keep-scroll="${name}"]`);
       if (!el) continue;
       const rows = rowsOf(el);
-      const ready = (s.anchor && rows.some((r) => r.id === s.anchor.id)) || el.scrollHeight >= s.raw + el.clientHeight;
-      if (!ready && !timedOut) continue;
+      const ready = restoreReady({
+        anchor: s.anchor,
+        anchorRowFound: s.anchor && rows.some((r) => r.id === s.anchor.id),
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        raw: s.raw,
+        elapsed: performance.now() - started,
+      });
+      if (!ready) continue;
       el.scrollTop = restoreTop(s.anchor, rows, s.raw);
       pending.delete(name);
     }
@@ -87,6 +94,14 @@ export function NavProvider({ allowedPages, children }) {
 
   const cancelRestore = useRef(() => {});
   useEffect(() => () => cancelRestore.current(), []);
+  // Set by back(); consumed once the new route has committed, so the loop never reads the old page's DOM
+  // (the .page container itself stays mounted across pages).
+  const pendingScroll = useRef(null);
+  useEffect(() => {
+    const saved = pendingScroll.current;
+    pendingScroll.current = null;
+    if (saved) cancelRestore.current = restoreScroll(saved);
+  }, [route]);
 
   const show = (r, byBack) => {
     routeRef.current = r;
@@ -131,6 +146,7 @@ export function NavProvider({ allowedPages, children }) {
       // Collected before the modals close, so their pages' state is still what the user saw.
       const entry = { ...routeToPlace(routeRef.current), kept: registry.current.collect(), scroll: snapshotScroll() };
       cancelRestore.current();
+      pendingScroll.current = null;
       closeModals();
       history.current.push(entry);
       registry.current.setRestoring(null);
@@ -146,8 +162,8 @@ export function NavProvider({ allowedPages, children }) {
       if (!entry) return setCanBack(false);
       cancelRestore.current();
       registry.current.setRestoring(entry.kept);
+      pendingScroll.current = entry.scroll;
       show(placeToRoute(entry), true);
-      cancelRestore.current = restoreScroll(entry.scroll);
     });
   };
 
@@ -155,6 +171,7 @@ export function NavProvider({ allowedPages, children }) {
   const reset = (page = 'students') => {
     guarded(() => {
       cancelRestore.current();
+      pendingScroll.current = null;
       closeModals();
       history.current.reset();
       registry.current.setRestoring(null);

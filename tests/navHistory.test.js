@@ -117,3 +117,14 @@ test('restoreTop follows the anchor row, else the raw position', async () => {
   assert.strictEqual(restoreTop(anchor, [{ id: 'x', top: 400, height: 40 }], 50), 50);
   assert.strictEqual(restoreTop(null, [], 77), 77);
 });
+
+test('restoreReady waits for the anchor row, uses height only without one', async () => {
+  const { restoreReady } = await import('../src/scrollKeep.mjs');
+  const base = { scrollHeight: 5000, clientHeight: 500, raw: 100, elapsed: 10 };
+  const anchor = { id: 'b', offset: 0 };
+  assert.strictEqual(restoreReady({ ...base, anchor, anchorRowFound: false }), false);
+  assert.strictEqual(restoreReady({ ...base, anchor, anchorRowFound: true }), true);
+  assert.strictEqual(restoreReady({ ...base, anchor, anchorRowFound: false, elapsed: 2500 }), true);
+  assert.strictEqual(restoreReady({ ...base, anchor: null }), true);
+  assert.strictEqual(restoreReady({ ...base, anchor: null, scrollHeight: 300 }), false);
+});
