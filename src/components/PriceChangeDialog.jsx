@@ -154,7 +154,20 @@ export default function PriceChangeDialog({ kind, oldPrice, newPrice, onClose, o
                     <td>{p.name}</td>
                     <td>{p.period}</td>
                     <td className="num">{cur(p.amount)}</td>
-                    <td>{p.status === 'paid' ? t('prices.statusPaid') : t('prices.statusPartial')}</td>
+                    <td>{t('prices.statusPaid')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </Section>
+          )}
+          {data.excused?.length > 0 && (
+            <Section title={t('prices.secExcused')}>
+              <tbody>
+                {data.excused.map((p, i) => (
+                  <tr key={i}>
+                    <td>{p.name}</td>
+                    <td>{p.period}</td>
+                    <td className="num">{cur(p.amount)}</td>
                   </tr>
                 ))}
               </tbody>

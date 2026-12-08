@@ -5,7 +5,7 @@ import { FeaturesSettings } from '../components/Features';
 import { AboutSettings } from '../components/About';
 import { useT, monthName } from '../i18n';
 import { feeShares, parseHolidays } from '../holidays';
-import { useRpc, rpc, fmtDateTime, currentPeriod, fitImage } from '../lib';
+import { useRpc, rpc, fmtDateTime, currentPeriod, fitImage, money } from '../lib';
 import { HdmSettings } from '../components/Hdm';
 import { ThermalSettings } from '../components/Thermal';
 import { UpdateSettings } from '../components/Updates';
@@ -260,7 +260,7 @@ function ContractNumbering() {
 // «Անհատական պարապմունքների գներ»: the monthly package price of each individual service (menu «Անհատական»).
 // «Ուսումնամարզական» and «Առաջնություն» in «Գնացուցակ»: the club's two prices (they drive the groups' fees).
 // A blank price is just saved; changing a set price opens PriceChangeDialog (from which month, preview).
-// Needs the «Ակումբի տվյալներ» and «Ամսավճար» ticks, like the RPCs behind it.
+// Needs «Ակումբի տվյալներ» to edit; only the change dialog also needs «Ամսավճար» (payments.fee), like its RPCs.
 const GROUP_PRICES = [
   ['training', 'price_training'],
   ['championship', 'price_championship'],
@@ -279,8 +279,20 @@ function GroupPrices() {
   const [f, setF] = useState(null);
   // Price changes waiting for their dialog, one at a time.
   const [queue, setQueue] = useState([]);
+  const seeded = useRef(null); // what the form was last filled with: tells an untouched form from an edited one
+  const reloadTimer = useRef(null);
+  useEffect(() => () => clearTimeout(reloadTimer.current), []);
+  // Fill the form; when the saved prices change under an open screen (the main PC applied a change) and the
+  // form is untouched, take the new prices instead of keeping the old ones.
   useEffect(() => {
-    if (data && !f) setF(Object.fromEntries(GROUP_PRICES.map(([, key]) => [key, String(data[key] ?? '')])));
+    if (!data) return;
+    const fresh = Object.fromEntries(GROUP_PRICES.map(([, key]) => [key, String(data[key] ?? '')]));
+    const untouched = !f || (seeded.current && GROUP_PRICES.every(([, key]) => f[key] === seeded.current[key]));
+    if (untouched) {
+      setF(fresh);
+      if (f) pending.reload();
+    }
+    seeded.current = fresh;
   }, [data]);
   if (!f) return null;
   const dirty = GROUP_PRICES.some(([, key]) => String(data[key] ?? '') !== f[key]);
@@ -305,7 +317,7 @@ function GroupPrices() {
     pending.reload();
   };
   const cancelPending = async (p) => {
-    const price = `${p.new_price}`;
+    const price = money(p.new_price, data.currency);
     if (!(await confirm({ title: t('prices.cancelTitle'), text: t('prices.cancelText', { price, from: p.from_period }), confirmLabel: t('common.confirm') }))) return;
     if (await act(() => rpc('prices.cancel', { id: p.id }), t('common.saved'))) pending.reload();
   };
@@ -325,14 +337,17 @@ function GroupPrices() {
             onDone={(appliedNow) => {
               next();
               // The main PC applies a change of the current month within moments.
-              if (appliedNow) setTimeout(() => { reload(); pending.reload(); }, 2500);
+              if (appliedNow) {
+                clearTimeout(reloadTimer.current);
+                reloadTimer.current = setTimeout(() => { reload(); pending.reload(); }, 2500);
+              }
             }}
           />
         )}
         {(pending.data || []).map((p) => (
           <div key={p.id} className="row small" style={{ alignItems: 'center', gap: 8 }}>
             <Clock size={14} />
-            <span>{t(`prices.${p.kind}`)}: {t('prices.pending', { price: p.new_price, from: p.from_period })}</span>
+            <span>{t(`prices.${p.kind}`)}: {t('prices.pending', { price: money(p.new_price, data.currency), from: p.from_period })}</span>
             {canChange && <Button size="sm" variant="ghost" onClick={() => cancelPending(p)}>{t('common.cancel')}</Button>}
           </div>
         ))}
