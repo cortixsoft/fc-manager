@@ -57,17 +57,20 @@ export default function StudentProfile({ id, nav }) {
     };
   }, [data]);
 
-  // Back landed on a student who is gone (deleted since): step over it, once.
-  const skipGone = !!error && arrivedByBack;
-  const skipped = useRef(false);
+  // Back landed on a student who is gone (deleted since): step over it, once per arrival. Only the not-found
+  // answer counts (a network blip must not bounce the user), and if Back cannot move we show the not-found screen.
+  const gone = error?.code === 'NOT_FOUND' && arrivedByBack;
+  const [skip, setSkip] = useState('idle'); // idle -> trying -> failed
   useEffect(() => {
-    if (skipGone && !skipped.current) {
-      skipped.current = true;
-      back();
-    }
-  }, [skipGone]);
+    if (!gone || skip !== 'idle') return;
+    setSkip('trying');
+    // A successful Back unmounts this page; if we are still here afterwards, there was nowhere to go.
+    back();
+    const id = setTimeout(() => setSkip('failed'), 300);
+    return () => clearTimeout(id);
+  }, [gone]);
 
-  if (skipGone) return null;
+  if (gone && skip !== 'failed') return null;
   if (error) return <Empty title={t('error.NOT_FOUND')} action={<Button onClick={() => nav('students')}>{t('common.back')}</Button>} />;
   if (!data) return <Loading />;
   const s = data.student;

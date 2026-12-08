@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 import { rpc, fmtDateTime, DataVersion } from '../lib';
 import { Badge, BrandLogo, Button, Field, Loading, Modal, Segmented, useAction, useClub, useConfirm, useToast } from './ui';
 import HostUnreachable from './HostUnreachable';
+import { leaveBridge } from './navContext';
 import CATALOG from '../../electron/permissions.json';
 import { FEATURES, useFeatures } from '../features';
 import { WebUserPanel, WebBadge } from './WebUserPanel';
@@ -96,6 +97,11 @@ export function AuthGate({ children, appState, setAppState }) {
   useEffect(
     () =>
       window.fc.onLogoutRequested?.(async () => {
+        // Unsaved work: the main process stops its forced sign-out and shows the window; "stay" leaves it open.
+        if (leaveBridge.dirty()) {
+          await window.fc.holdLogout?.();
+          if (!(await leaveBridge.ask())) return;
+        }
         await rpc('auth.logout').catch(() => {});
         await window.fc.setAuthToken(null, false);
         await refresh();

@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('fc', {
   onConnection: on('connection-status'),
   onCloseRequested: on('close-requested'),
   onLogoutRequested: on('logout-requested'),
+  holdLogout: () => ipcRenderer.invoke('app:holdLogout'),
   confirmClose: () => ipcRenderer.invoke('app:confirmClose'),
   importRead: () => ipcRenderer.invoke('import:read'),
   saveTransfer: (job) => ipcRenderer.invoke('transfer:save', job),

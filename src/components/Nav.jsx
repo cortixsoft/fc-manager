@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { isConfirmOpen, useConfirm } from './ui';
-import { NavCtx } from './navContext';
+import { NavCtx, leaveBridge } from './navContext';
 import { createHistory, samePlace } from '../navHistory.mjs';
 import { createKeptRegistry } from '../keptRegistry.mjs';
 import { placeToRoute, routeToPlace, toRoute, usableFor } from '../navRoute.mjs';
@@ -106,6 +106,20 @@ export function NavProvider({ allowedPages, children }) {
 
   // Sign out / switch user ask first when something is unsaved; the gate remounts us on the sign-in screen.
   const guardLeave = (go) => guarded(go);
+
+  // For the window-× sign-out, which the gate handles above us.
+  useEffect(() => {
+    leaveBridge.dirty = () => [...guards.current].some((g) => g());
+    leaveBridge.ask = () =>
+      new Promise((resolve) => {
+        const r = guarded(() => resolve(true));
+        if (r && r.then) r.then((ok) => ok || resolve(false));
+      });
+    return () => {
+      leaveBridge.dirty = () => false;
+      leaveBridge.ask = async () => true;
+    };
+  }, []);
 
   // The listeners must call the newest closures: keep them in a ref, register once.
   const latest = useRef({});
