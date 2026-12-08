@@ -68,6 +68,7 @@ function applyWebRestoreMarker() {
 }
 let backupTimer = null;
 let priceTimer = null;
+let priceBackedUp = ''; // sorted due ids that already have a restore point (reset when the backend restarts)
 let priceRunning = false; // no re-entry: the timer, start-up and the schedule hook can overlap
 let cloudTimer = null;
 let cloudFirstTimer = null;
@@ -194,6 +195,7 @@ function stopBackend() {
   copies = null;
   clearInterval(backupTimer);
   clearInterval(priceTimer);
+  priceBackedUp = '';
   clearInterval(cloudTimer);
   clearTimeout(cloudFirstTimer);
   try {
@@ -319,7 +321,7 @@ async function startBackend() {
       }
     }, 60 * 60 * 1000);
     priceTimer = setInterval(runDuePriceChanges, 10 * 60 * 1000);
-    cloudTimer =setInterval(() => cloudSync(), CLOUD_EVERY_MS);
+    cloudTimer = setInterval(() => cloudSync(), CLOUD_EVERY_MS);
     cloudFirstTimer = setTimeout(() => cloudSync(), 60 * 1000);
     try {
       host = await network.startHost({
@@ -527,8 +529,13 @@ function runDuePriceChanges() {
   if (priceRunning || config.mode !== 'host' || !service || dbDamaged) return;
   priceRunning = true;
   try {
-    if (!service.priceChanges.due().length) return;
-    createBackup('before-price-change', { prune: false });
+    const ids = service.priceChanges.due().map((r) => r.id).sort((a, b) => a - b).join(',');
+    if (!ids) return;
+    // One restore point per due set: a change that keeps failing must not add a snapshot every tick.
+    if (ids !== priceBackedUp) {
+      createBackup('before-price-change', { prune: false });
+      priceBackedUp = ids;
+    }
     service.priceChanges.applyDue();
   } catch (err) {
     logger.error('price-change', 'applying due price changes failed', err);
