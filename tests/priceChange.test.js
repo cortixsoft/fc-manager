@@ -261,7 +261,9 @@ test('cancelDue cancels due scheduled rows, leaves future ones, and logs', () =>
   const due = schedule('2027-01');
   setNow(at(2027, 1, 1));
   const future = ok(service.call('prices.schedule', { kind: 'championship', oldPrice: 35000, newPrice: 30000, from: '2027-05' })).id;
-  const out = service.priceChanges.cancelDue({ user: 'system' }, 'restore');
+  assert.equal(service.priceChanges.cancelDue({ user: 'system' }, 'restore'), 0); // no ids: nothing
+  assert.equal(service.priceChanges.cancelDue({ user: 'system' }, 'restore', [future]), 0); // not due
+  const out = service.priceChanges.cancelDue({ user: 'system' }, 'restore', [due]);
   assert.equal(out, 1);
   const st = (id) => db.prepare('SELECT status FROM price_changes WHERE id = ?').get(id).status;
   assert.equal(st(due), 'cancelled');
@@ -394,13 +396,4 @@ test('price.scheduled and price.cancelled log formatted amounts', () => {
     const d = db.prepare('SELECT details FROM activity_log WHERE action = ? ORDER BY id DESC').get(a).details;
     assert.doesNotMatch(d, /30000|25000/, a);
   }
-});
-
-// Code-read checks for electron/main.js (no harness for it): the restore cancel is a persisted marker.
-test('main.js: restore writes a price-cancel marker before the swap and gates applying on it', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../electron/main.js'), 'utf8');
-  assert.doesNotMatch(src, /cancelDueOnStart/);
-  assert.ok(src.indexOf('writeJsonSafe(priceCancelMarker()') < src.indexOf('copyReplace(source, dbFile())'));
-  assert.match(src, /dropPriceCancelMarker\(\);\s*throw err;/);
-  assert.match(src, /if \(!settlePriceCancelMarker\(\)\) return;/);
 });

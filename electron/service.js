@@ -820,10 +820,12 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
         return done;
       }).filter(Boolean),
     // After a "before-price-change" restore point is restored: its due change must not run again (own transaction).
-    cancelDue: (ctx = { user: 'system' }, reason = '') => {
+    // Only the given ids (those the restored file had scheduled), and only while still scheduled and due; no ids: nothing.
+    cancelDue: (ctx = { user: 'system' }, reason = '', ids = []) => {
+      if (!Array.isArray(ids) || !ids.length) return 0;
       db.exec('BEGIN IMMEDIATE');
       try {
-        const rows = priceChanges.due();
+        const rows = priceChanges.due().filter((r) => ids.includes(r.id));
         for (const r of rows) {
           run(`UPDATE price_changes SET status = 'cancelled' WHERE id = :id AND status = 'scheduled'`, { id: r.id });
           log(ctx, 'price.cancelled', `${r.from_period}: ${amd(r.old_price)} → ${amd(r.new_price)}${reason === 'restore' ? ' (չեղարկվեց վերականգնման պատճառով)' : ''}`, null, { kind: r.kind, from: r.from_period, reason });

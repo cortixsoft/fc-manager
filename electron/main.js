@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { openDatabase, checkIntegrity } = require('./db');
 const runMarker = require('./runMarker');
 const { readJsonSafe, writeJsonSafe } = require('./safeFile');
+const priceMarker = require('./priceRestoreMarker');
 const { createService, DEFAULT_TEMPLATES } = require('./service');
 const notify = require('./notify');
 const { startParentBot, checkParentBot } = require('./parentBotPoller');
@@ -61,7 +62,7 @@ const DATA_STAMP_PREFIX = crypto.randomBytes(6).toString('hex');
 const webRestoreMarker = () => path.join(userDir(), 'web-restore.json');
 const dropWebRestoreMarker = () => ['', '.tmp', '.bak'].forEach((x) => fs.rmSync(webRestoreMarker() + x, { force: true }));
 function applyWebRestoreMarker() {
-  const marker = readJsonSafe(webRestoreMarker());
+  const marker = readJsonSafe(webRestoreMarker()).data; // readJsonSafe returns { data, from, broken }
   if (!marker || typeof marker.id !== 'string') return;
   service.webUsers.afterRestore(marker.id);
   dropWebRestoreMarker();
@@ -72,19 +73,13 @@ let priceBackedUp = ''; // sorted due ids that already have a restore point (res
 // A "before-price-change" restore point still has its change scheduled and due. The marker (written BEFORE the swap,
 // atomically) survives a power cut; it is removed only after cancelDue committed, and nothing applies while it exists.
 const priceCancelMarker = () => path.join(userDir(), 'price-cancel-due.json');
-const dropPriceCancelMarker = () => ['', '.tmp', '.bak'].forEach((x) => fs.rmSync(priceCancelMarker() + x, { force: true }));
+const dropPriceCancelMarker = () => priceMarker.drop(priceCancelMarker());
 // true when no cancel is pending (or it just succeeded); false keeps the marker and blocks applying.
-function settlePriceCancelMarker() {
-  if (!readJsonSafe(priceCancelMarker())) return true;
-  try {
-    service.priceChanges.cancelDue({ user: 'system' }, 'restore');
-    dropPriceCancelMarker();
-    return true;
-  } catch (err) {
-    logger.error('price-change', 'cancelling the due change after a restore failed; will retry', err);
-    return false;
-  }
-}
+const settlePriceCancelMarker = () => priceMarker.settle({
+  file: priceCancelMarker(),
+  cancelDue: (ids) => service.priceChanges.cancelDue({ user: 'system' }, 'restore', ids),
+  logger,
+});
 let priceRunning = false; // no re-entry: the timer, start-up and the schedule hook can overlap
 let cloudTimer = null;
 let cloudFirstTimer = null;
@@ -1299,7 +1294,14 @@ function registerIpc() {
         writeJsonSafe(webRestoreMarker(), { id: crypto.randomUUID() }, 2, { backup: false }); // before the swap: a crash in between still bumps
         // That file still has the change scheduled and due: the marker makes the next start cancel it, not apply it.
         const cancelDue = /before-price-change/i.test(path.basename(restoredName));
-        if (cancelDue) writeJsonSafe(priceCancelMarker(), { at: Date.now() }, 2, { backup: false });
+        if (cancelDue) {
+          try {
+            priceMarker.write(priceCancelMarker(), source);
+          } catch (err) {
+            logger.error('restore', 'price-cancel marker not written', err);
+            throw err; // better to refuse the restore than to risk applying the change again
+          }
+        }
         try {
           copyReplace(source, dbFile());
         } catch (err) {
