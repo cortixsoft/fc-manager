@@ -1,6 +1,6 @@
 {
   "name": "fcmanager",
-  "version": "1.11.7",
+  "version": "1.12.0",
   "description": "Football club student management: students, payments, attendance and contracts",
   "main": "electron/main.js",
   "scripts": {
