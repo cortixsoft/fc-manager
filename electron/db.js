@@ -677,7 +677,7 @@ const MIGRATIONS = [
     `);
   },
   // v49: scheduled price changes (BL-17): from a chosen month the training / championship price moves.
-  `CREATE TABLE price_changes (
+  `CREATE TABLE IF NOT EXISTS price_changes (
     id INTEGER PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('training','championship')),
     from_period TEXT NOT NULL,
