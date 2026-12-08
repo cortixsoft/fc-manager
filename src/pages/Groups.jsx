@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Shapes, Users, Pencil, Trash2, LayoutGrid, List, CalendarCheck, FileSpreadsheet } from 'lucide-react';
 import { GroupsExportModal } from '../components/GroupsExport';
 import { useT } from '../i18n';
@@ -310,7 +310,19 @@ function GroupModal({ group, onClose }) {
   const act = useAction();
   const lock = useEditLock(group.id ? `group:${group.id}` : null);
   const [f, setF] = useState({ name: '', coach: '', coach_phone: '', assistant: '', assistant_phone: '', color: COLORS[0], archived: 0, monthly_fee: '', championship: 0, ...group });
-  const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });
+  // A new group's fee starts as the club's price (Settings → Price list) until the fee is typed by hand.
+  const { data: club } = useRpc('settings.get', undefined, { skip: !!group.id });
+  const feeTyped = useRef(false);
+  const clubFee = (championship) => (club ? club[championship ? 'price_championship' : 'price_training'] || '' : '');
+  useEffect(() => {
+    if (!group.id && club && !feeTyped.current) setF((p) => ({ ...p, monthly_fee: clubFee(p.championship) }));
+  }, [club]);
+  const set = (k) => (e) => {
+    const v = e?.target ? e.target.value : e;
+    if (k === 'monthly_fee') feeTyped.current = true;
+    const fee = k === 'championship' && !group.id && !feeTyped.current ? { monthly_fee: clubFee(v) } : {};
+    setF({ ...f, [k]: v, ...fee });
+  };
   const save = async () => {
     if (await act(() => rpc('groups.save', f), t('common.saved'))) onClose();
   };

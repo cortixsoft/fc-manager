@@ -676,6 +676,19 @@ const MIGRATIONS = [
       ALTER TABLE web_users_new RENAME TO web_users;
     `);
   },
+  // v49: scheduled price changes (BL-17): from a chosen month the training / championship price moves.
+  `CREATE TABLE IF NOT EXISTS price_changes (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('training','championship')),
+    from_period TEXT NOT NULL,
+    old_price INTEGER NOT NULL,
+    new_price INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','applied','cancelled')),
+    created_by TEXT,
+    created_at TEXT DEFAULT (datetime('now','localtime')),
+    applied_at TEXT,
+    summary TEXT
+  )`,
 ];
 
 // «PRAGMA integrity_check»: 'ok', or the first problems found (after a power cut / crash).

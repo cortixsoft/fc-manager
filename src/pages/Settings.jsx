@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileDigit, Trash2, Monitor, Network, Save, RefreshCw, Copy, Eye, EyeOff, LogOut, Server, Receipt, UserCog, ImagePlus, BellRing, Activity, Database, Printer, Plus, Info, ToggleRight, Tags } from 'lucide-react';
+import { FileDigit, Trash2, Monitor, Network, Save, RefreshCw, Copy, Eye, EyeOff, LogOut, Server, Receipt, UserCog, ImagePlus, BellRing, Activity, Database, Printer, Plus, Info, ToggleRight, Tags, Clock } from 'lucide-react';
 import { AutomationsSettings } from '../components/Automations';
 import { FeaturesSettings } from '../components/Features';
 import { AboutSettings } from '../components/About';
 import { useT, monthName } from '../i18n';
 import { feeShares, parseHolidays } from '../holidays';
-import { useRpc, rpc, fmtDateTime, currentPeriod, fitImage } from '../lib';
+import { useRpc, rpc, fmtDateTime, currentPeriod, fitImage, money } from '../lib';
 import { HdmSettings } from '../components/Hdm';
 import { ThermalSettings } from '../components/Thermal';
 import { UpdateSettings } from '../components/Updates';
@@ -14,6 +14,7 @@ import { MyAccount, UsersSettings, useAuth } from '../components/Auth';
 import DataManagement from '../components/DataManagement';
 import ActivityLog from '../components/ActivityLog';
 import { useEditLock } from '../components/Locks';
+import PriceChangeDialog from '../components/PriceChangeDialog';
 import { Badge, BrandLogo, Button, Field, Loading, Segmented, Tabs, useAction, useConfirm, useToast } from '../components/ui';
 import { INDIVIDUAL_SERVICES } from './Individual';
 import { diagnosticsStatus, formatSentAt } from '../diagnosticsText.mjs';
@@ -53,10 +54,10 @@ export default function Settings({ route, nav, appState, setAppState }) {
     auth.can('settings.notify') && { id: 'notify', label: t('notify.tab'), icon: BellRing },
     (!auth.required || auth.user?.is_admin) && { id: 'users', label: t('users.tab'), icon: UserCog },
     (!auth.required || auth.user?.is_admin) && { id: 'features', label: t('features.tab'), icon: ToggleRight },
-    { id: 'about', label: t('about.tab'), icon: Info },
     // «Գնացուցակ»: the «Ուսումնամարզական» / «Առաջնություն» prices and the individual lessons' prices
     // (seen with the Individual menu, changed with the «Ակումբի տվյալներ» tick, as when they were on the Club page).
     auth.canAny('payments.view', 'settings.club', 'individual.view') && { id: 'prices', label: t('prices.tab'), icon: Tags },
+    { id: 'about', label: t('about.tab'), icon: Info },
   ].filter(Boolean);
   const [picked, setTab] = useState(route.tab || tabs[0].id);
   const tab = tabs.some((x) => x.id === picked) ? picked : tabs[0].id;
@@ -88,6 +89,12 @@ export default function Settings({ route, nav, appState, setAppState }) {
       </div>
     </>
   );
+}
+
+// Prices are changed only in Գնացուցակ (settings.update refuses them), so the Club form never sends them.
+function clubPayload(f) {
+  const { price_training, price_championship, ...rest } = f; // eslint-disable-line no-unused-vars
+  return rest;
 }
 
 function ClubSettings() {
@@ -175,7 +182,7 @@ function ClubSettings() {
           />
         </div>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Button variant="primary" icon={Save} disabled={lock.readOnly} onClick={() => act(() => rpc('settings.update', f), t('common.saved'))}>
+          <Button variant="primary" icon={Save} disabled={lock.readOnly} onClick={() => act(() => rpc('settings.update', clubPayload(f)), t('common.saved'))}>
             {t('common.save')}
           </Button>
         </div>
@@ -257,8 +264,9 @@ function ContractNumbering() {
 }
 
 // «Անհատական պարապմունքների գներ»: the monthly package price of each individual service (menu «Անհատական»).
-// «Ուսումնամարզական» and «Առաջնություն» in «Գնացուցակ»: two prices kept in the settings, not linked to anything yet
-// (group fees are still set in each group's form). Changed with the «Ակումբի տվյալներ» tick.
+// «Ուսումնամարզական» and «Առաջնություն» in «Գնացուցակ»: the club's two prices (they drive the groups' fees).
+// A blank price is just saved; changing a set price opens PriceChangeDialog (from which month, preview).
+// Needs «Ակումբի տվյալներ» to edit; only the change dialog also needs «Ամսավճար» (payments.fee), like its RPCs.
 const GROUP_PRICES = [
   ['training', 'price_training'],
   ['championship', 'price_championship'],
@@ -266,15 +274,59 @@ const GROUP_PRICES = [
 function GroupPrices() {
   const t = useT();
   const act = useAction();
-  const canEdit = useAuth().can('settings.club');
+  const confirm = useConfirm();
+  const auth = useAuth();
+  const toast = useToast();
+  const canEdit = auth.can('settings.club');
+  // Changing a price that is already set goes through the price change RPCs, which need both ticks.
+  const canChange = canEdit && auth.can('payments.fee');
   const { data, reload } = useRpc('settings.get');
+  const pending = useRpc('prices.pending', undefined, { skip: !auth.canAny('payments.view', 'settings.club') });
   const [f, setF] = useState(null);
+  // Price changes waiting for their dialog, one at a time.
+  const [queue, setQueue] = useState([]);
+  const seeded = useRef(null); // what the form was last filled with: tells an untouched form from an edited one
+  const reloadTimer = useRef(null);
+  useEffect(() => () => clearTimeout(reloadTimer.current), []);
+  // Fill the form; when the saved prices change under an open screen (the main PC applied a change) and the
+  // form is untouched, take the new prices instead of keeping the old ones.
   useEffect(() => {
-    if (data && !f) setF(Object.fromEntries(GROUP_PRICES.map(([, key]) => [key, String(data[key] ?? '')])));
+    if (!data) return;
+    const fresh = Object.fromEntries(GROUP_PRICES.map(([, key]) => [key, String(data[key] ?? '')]));
+    const untouched = !f || (seeded.current && GROUP_PRICES.every(([, key]) => f[key] === seeded.current[key]));
+    if (untouched) {
+      setF(fresh);
+      if (f) pending.reload();
+    }
+    seeded.current = fresh;
   }, [data]);
   if (!f) return null;
   const dirty = GROUP_PRICES.some(([, key]) => String(data[key] ?? '') !== f[key]);
   const valid = GROUP_PRICES.every(([, key]) => /^\d*$/.test(f[key]));
+  const isChange = ([, key]) => Number(data[key]) > 0 && Number(f[key]) > 0 && Number(f[key]) !== Number(data[key]);
+
+  const save = async () => {
+    const straight = GROUP_PRICES.filter((p) => String(data[p[1]] ?? '') !== f[p[1]] && !isChange(p));
+    const changes = GROUP_PRICES.filter(isChange).map(([kind, key]) => ({ kind, oldPrice: Number(data[key]), newPrice: Number(f[key]) }));
+    if (straight.length && !(await act(() => rpc('settings.update', Object.fromEntries(straight.map(([, key]) => [key, f[key]]))), t('common.saved')))) return;
+    // With dialogs to show the form stays (they live inside this card); next() resets it after the last one.
+    if (changes.length && canChange) return setQueue(changes);
+    // No right to change a set price: nothing is saved for it, and the field goes back to the saved price.
+    if (changes.length) toast.error(t('prices.noChangeRight'));
+    setF(null);
+    reload();
+  };
+  const next = () => {
+    setQueue((q) => q.slice(1));
+    setF(null);
+    reload();
+    pending.reload();
+  };
+  const cancelPending = async (p) => {
+    const price = money(p.new_price, data.currency);
+    if (!(await confirm({ title: t('prices.cancelTitle'), text: t('prices.cancelText', { price, from: p.from_period }), confirmLabel: t('common.confirm') }))) return;
+    if (await act(() => rpc('prices.cancel', { id: p.id }), t('common.saved'))) pending.reload();
+  };
   return (
     <div className="card settings-section">
       <div className="card-head">
@@ -283,6 +335,28 @@ function GroupPrices() {
       </div>
       <div className="card-pad">
         <div className="small muted">{t('prices.groupsText')}</div>
+        {queue[0] && (
+          <PriceChangeDialog
+            key={queue[0].kind}
+            {...queue[0]}
+            onClose={next}
+            onDone={(appliedNow) => {
+              next();
+              // The main PC applies a change of the current month within moments.
+              if (appliedNow) {
+                clearTimeout(reloadTimer.current);
+                reloadTimer.current = setTimeout(() => { reload(); pending.reload(); }, 2500);
+              }
+            }}
+          />
+        )}
+        {(pending.data || []).map((p) => (
+          <div key={p.id} className="row small" style={{ alignItems: 'center', gap: 8 }}>
+            <Clock size={14} />
+            <span>{t(`prices.${p.kind}`)}: {t('prices.pending', { price: money(p.new_price, data.currency), from: p.from_period })}</span>
+            {canChange && <Button size="sm" variant="ghost" onClick={() => cancelPending(p)}>{t('common.cancel')}</Button>}
+          </div>
+        ))}
         <div className="grid-2">
           {GROUP_PRICES.map(([kind, key]) => (
             <Field key={key} label={t(`prices.${kind}`)}>
@@ -304,12 +378,7 @@ function GroupPrices() {
               variant="primary"
               icon={Save}
               disabled={!dirty || !valid}
-              onClick={async () => {
-                if (await act(() => rpc('settings.update', f), t('common.saved'))) {
-                  setF(null);
-                  reload();
-                }
-              }}
+              onClick={save}
             >
               {t('common.save')}
             </Button>
