@@ -270,9 +270,12 @@ function GroupPrices() {
   const act = useAction();
   const confirm = useConfirm();
   const auth = useAuth();
-  const canEdit = auth.can('settings.club') && auth.can('payments.fee');
+  const toast = useToast();
+  const canEdit = auth.can('settings.club');
+  // Changing a price that is already set goes through the price change RPCs, which need both ticks.
+  const canChange = canEdit && auth.can('payments.fee');
   const { data, reload } = useRpc('settings.get');
-  const pending = useRpc('prices.pending', undefined, { skip: !canEdit });
+  const pending = useRpc('prices.pending', undefined, { skip: !auth.canAny('payments.view', 'settings.club') });
   const [f, setF] = useState(null);
   // Price changes waiting for their dialog, one at a time.
   const [queue, setQueue] = useState([]);
@@ -289,7 +292,9 @@ function GroupPrices() {
     const changes = GROUP_PRICES.filter(isChange).map(([kind, key]) => ({ kind, oldPrice: Number(data[key]), newPrice: Number(f[key]) }));
     if (straight.length && !(await act(() => rpc('settings.update', Object.fromEntries(straight.map(([, key]) => [key, f[key]]))), t('common.saved')))) return;
     // With dialogs to show the form stays (they live inside this card); next() resets it after the last one.
-    if (changes.length) return setQueue(changes);
+    if (changes.length && canChange) return setQueue(changes);
+    // No right to change a set price: nothing is saved for it, and the field goes back to the saved price.
+    if (changes.length) toast.error(t('prices.noChangeRight'));
     setF(null);
     reload();
   };
@@ -328,7 +333,7 @@ function GroupPrices() {
           <div key={p.id} className="row small" style={{ alignItems: 'center', gap: 8 }}>
             <Clock size={14} />
             <span>{t(`prices.${p.kind}`)}: {t('prices.pending', { price: p.new_price, from: p.from_period })}</span>
-            <Button size="sm" variant="ghost" onClick={() => cancelPending(p)}>{t('common.cancel')}</Button>
+            {canChange && <Button size="sm" variant="ghost" onClick={() => cancelPending(p)}>{t('common.cancel')}</Button>}
           </div>
         ))}
         <div className="grid-2">
