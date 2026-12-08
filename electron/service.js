@@ -739,6 +739,78 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       if (c.period !== ownFirst) run('UPDATE charges SET amount = :fee WHERE id = :id', { id: c.id, fee: studentFee(fee, c.period, joinDate) });
   }
 
+  // ---------------------------------------------------------------- «Գնացուցակ» price change from a chosen month (BL-17)
+  // Scheduled now, applied once by the main computer when its month comes (applyDue, called from main.js).
+  const { newFeeFor } = require('./priceChange');
+  const PRICE_KINDS = ['training', 'championship'];
+  let priceChangeHook = null; // main.js: re-check the timer after a change was scheduled / cancelled
+  const priceArgs = (p) => {
+    const oldPrice = Number(p.oldPrice);
+    const newPrice = Number(p.newPrice);
+    if (!PRICE_KINDS.includes(p.kind) || ![oldPrice, newPrice].every((n) => Number.isInteger(n) && n > 0) || oldPrice === newPrice) throw new AppError('PRICE_INVALID');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.from))) throw new AppError('PERIOD_INVALID');
+    return { kind: p.kind, oldPrice, newPrice, from: String(p.from) };
+  };
+  const notifyPriceHook = () => {
+    // After the RPC transaction has committed.
+    if (priceChangeHook) setImmediate(() => { try { priceChangeHook(); } catch (err) { console.error('[priceChange] hook failed:', err.message); } });
+  };
+  // Who changes and how: the groups at the old price, and their active (non-individual) students with the new fee.
+  function planPriceChange({ kind, oldPrice, newPrice }) {
+    const groups = all('SELECT id, name FROM groups WHERE archived = 0 AND championship = :ch AND monthly_fee = :old ORDER BY name', { ch: kind === 'championship' ? 1 : 0, old: oldPrice });
+    const ids = groups.map((g) => Number(g.id)).join(',');
+    const rows = !groups.length ? [] : all(
+      `SELECT id, first_name, last_name, group_id, monthly_fee, category, join_date, first_fee FROM students
+       WHERE status = 'active' AND individual = 0 AND group_id IN (${ids}) ORDER BY id`
+    );
+    const gname = Object.fromEntries(groups.map((g) => [g.id, g.name]));
+    const students = rows.map((s) => ({ ...s, name: `${s.first_name} ${s.last_name}`, group: gname[s.group_id], oldFee: s.monthly_fee, ...(({ fee, rule }) => ({ newFee: fee, rule }))(newFeeFor(s.monthly_fee, s.category, oldPrice, newPrice)) }));
+    return { groups: groups.map((g) => ({ ...g, students: students.filter((s) => s.group_id === g.id).length })), students };
+  }
+  // One due change in its own transaction (a power cut leaves it fully applied or not at all).
+  function applyPriceChange(id, ctx, opts) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const row = one(`SELECT * FROM price_changes WHERE id = :id AND status = 'scheduled'`, { id });
+      if (!row) {
+        db.exec('ROLLBACK');
+        return null;
+      }
+      const plan = planPriceChange({ kind: row.kind, oldPrice: row.old_price, newPrice: row.new_price });
+      const summary = { price: 0, share: 0, special: 0, above: 0, free: 0 };
+      setSetting(`price_${row.kind}`, row.new_price);
+      for (const g of plan.groups) run('UPDATE groups SET monthly_fee = :fee WHERE id = :id', { id: g.id, fee: row.new_price });
+      for (const st of plan.students) {
+        summary[st.rule]++;
+        if (st.rule !== 'price' && st.rule !== 'share') continue;
+        run(`UPDATE students SET monthly_fee = :fee, updated_at = datetime('now', 'localtime') WHERE id = :id`, { id: st.id, fee: st.newFee });
+        // The joining month with its own first fee keeps it (as in repriceMonthly).
+        const ownFirst = st.first_fee != null ? String(st.join_date || '').slice(0, 7) : null;
+        for (const c of all(`SELECT id, period, amount FROM charges WHERE student_id = :id AND kind = 'monthly' AND status = 'unpaid' AND excused_by IS NULL AND period >= :from`, { id: st.id, from: row.from_period })) {
+          // Only a charge still at the usual amount (a hand-set amount stays).
+          if (c.period === ownFirst || c.amount !== studentFee(st.oldFee, c.period, st.join_date)) continue;
+          run('UPDATE charges SET amount = :amount WHERE id = :id', { id: c.id, amount: studentFee(st.newFee, c.period, st.join_date) });
+        }
+        log(ctx, 'student.feeRepriced', `${st.oldFee} → ${st.newFee}`, st.id, { before: { monthly_fee: st.oldFee }, after: { monthly_fee: st.newFee } });
+        opts.onStudent?.(st.id);
+      }
+      summary.groups = plan.groups.length;
+      run(`UPDATE price_changes SET status = 'applied', applied_at = datetime('now', 'localtime'), summary = :summary WHERE id = :id`, { id, summary: JSON.stringify(summary) });
+      const changedStudents = summary.price + summary.share;
+      log(ctx, 'price.changed', `${row.from_period}: ${row.old_price} → ${row.new_price}, ${changedStudents}`, null, { kind: row.kind, from: row.from_period, summary });
+      db.exec('COMMIT');
+      return { id, changedStudents };
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+  const priceChanges = {
+    due: () => all(`SELECT id, kind, from_period, old_price, new_price FROM price_changes WHERE status = 'scheduled' AND from_period <= :p ORDER BY id`, { p: currentPeriod() }),
+    // Called by main.js on the main computer only, never inside call()'s transaction.
+    applyDue: (ctx = { user: 'system' }, opts = {}) => priceChanges.due().map((r) => applyPriceChange(r.id, ctx, opts)).filter(Boolean),
+  };
+
   // A student's fee or Կարգավիճակ changed by an automation: the same effect and history as changing it in the form.
   function setStudentField(studentId, field, value, ctx) {
     const before = one('SELECT * FROM students WHERE id = :id', { id: studentId });
@@ -846,6 +918,47 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
 
   const methods = {
     'settings.get': () => settings(),
+
+    // «Գնացուցակ» price change (BL-17): what would change, then schedule / list / cancel it.
+    'prices.preview': (p) => {
+      const a = priceArgs(p);
+      const plan = planPriceChange(a);
+      const changing = new Map(plan.students.filter((s) => s.rule === 'price' || s.rule === 'share').map((s) => [s.id, s]));
+      // Paid or partly paid months of the students whose fee changes: they keep their amount.
+      const paid = [...changing.values()].flatMap((s) =>
+        all(`SELECT period, amount, status FROM charges WHERE student_id = :id AND kind = 'monthly' AND status != 'unpaid' AND period >= :from ORDER BY period`, { id: s.id, from: a.from })
+          .map((c) => ({ studentId: s.id, name: s.name, period: c.period, amount: c.amount, status: c.status }))
+      );
+      const otherGroups = all('SELECT id, name, monthly_fee FROM groups WHERE archived = 0 AND championship = :ch AND monthly_fee != :old ORDER BY name', { ch: a.kind === 'championship' ? 1 : 0, old: a.oldPrice });
+      const automations = all('SELECT id, name, actions FROM automations WHERE enabled = 1').flatMap((r) => {
+        let acts = [];
+        try { acts = JSON.parse(r.actions); } catch { /* a broken rule is not ours to judge */ }
+        return Array.isArray(acts) && acts.some((x) => x && x.type === 'setFee' && x.mode === 'fixed' && Number(x.amount) === a.oldPrice) ? [{ id: r.id, name: r.name, amount: a.oldPrice }] : [];
+      });
+      return {
+        groups: plan.groups,
+        students: plan.students.map((s) => ({ id: s.id, name: s.name, group: s.group, oldFee: s.oldFee, newFee: s.newFee, rule: s.rule })),
+        paid, otherGroups, automations,
+      };
+    },
+    'prices.schedule': (p, ctx) => {
+      const a = priceArgs(p);
+      if (a.from < currentPeriod()) throw new AppError('PERIOD_INVALID');
+      run(`UPDATE price_changes SET status = 'cancelled' WHERE kind = :kind AND status = 'scheduled'`, { kind: a.kind });
+      const id = Number(run(`INSERT INTO price_changes (kind, from_period, old_price, new_price, created_by) VALUES (:kind, :from, :oldPrice, :newPrice, :by)`, { ...a, by: ctx.user || null }).lastInsertRowid);
+      log(ctx, 'price.scheduled', `${a.from}: ${a.oldPrice} → ${a.newPrice}`, null, { kind: a.kind, from: a.from, oldPrice: a.oldPrice, newPrice: a.newPrice });
+      notifyPriceHook();
+      return { id };
+    },
+    'prices.pending': () => all(`SELECT id, kind, from_period, old_price, new_price FROM price_changes WHERE status = 'scheduled' ORDER BY id`),
+    'prices.cancel': ({ id } = {}, ctx) => {
+      const row = one(`SELECT * FROM price_changes WHERE id = :id AND status = 'scheduled'`, { id });
+      if (!row) throw new AppError('NOT_FOUND');
+      run(`UPDATE price_changes SET status = 'cancelled' WHERE id = :id`, { id });
+      log(ctx, 'price.cancelled', `${row.from_period}: ${row.old_price} → ${row.new_price}`, null, { kind: row.kind, from: row.from_period });
+      notifyPriceHook();
+      return { id: row.id };
+    },
 
     // Admins only (electron/auth.js ADMIN). id: a key of FEATURES; on: true / false.
     'features.set': ({ id, on } = {}, ctx) => {
@@ -2610,7 +2723,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     return [...dates].sort();
   }
 
-  const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|export|history|runs|links)$/;
+  const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|export|history|runs|links|pending)$/;
   const WEB_TRIGGER = /^(webUsers\.(invite|remove)|users\.|roles\.)/;
   // webUsers.link only reads, and its answer holds the invite secret: it must never reach rpc_requests.
   const isRead = (m) => READ_ONLY.test(m) || m === 'webUsers.link';
@@ -2959,6 +3072,9 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
 
   return {
     call, ensureMonthlyCharges, settings, outbox, lastAction, purgeRpc, parentBot,
+    // Main computer (main.js): due() / applyDue() for the timer, setPriceChangeHook(fn) to re-arm it after a change.
+    priceChanges,
+    setPriceChangeHook: (fn) => { priceChangeHook = fn; },
     // For the web sync on the main computer (electron/web): the web users as the server should see them.
     // accountOf: a user as auth.js builds it (with groups), the shape buildExtract needs.
     webUsers: {

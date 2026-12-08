@@ -178,6 +178,12 @@ function createAuth({ all, one, run, AppError, log }) {
     ],
     ...shared.REPORT_RULES, // the 8 report calls: one copy, also used by the browser
 
+    // «Գնացուցակ» price change: needs both the club settings and the fee right.
+    'prices.preview': () => ['settings.club', 'payments.fee'],
+    'prices.schedule': () => ['settings.club', 'payments.fee'],
+    'prices.cancel': () => ['settings.club', 'payments.fee'],
+    'prices.pending': () => [['payments.view', 'settings.club']],
+
     'groups.save': 'groups.edit',
     'groups.delete': 'groups.delete',
 
