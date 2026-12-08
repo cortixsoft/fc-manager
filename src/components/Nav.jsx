@@ -4,11 +4,62 @@ import { isConfirmOpen, useConfirm } from './ui';
 import { NavCtx, leaveBridge } from './navContext';
 import { createHistory, samePlace } from '../navHistory.mjs';
 import { createKeptRegistry } from '../keptRegistry.mjs';
+import { pickAnchor, restoreTop } from '../scrollKeep.mjs';
 import { placeToRoute, routeToPlace, toRoute, usableFor } from '../navRoute.mjs';
 
 export { useModalBack } from './navContext';
 
 export const useNav = () => useContext(NavCtx);
+
+const RESTORE_MS = 2000;
+
+const rowsOf = (el) => {
+  const base = el.getBoundingClientRect().top - el.scrollTop;
+  return [...el.querySelectorAll('[data-row-id]')].map((r) => {
+    const box = r.getBoundingClientRect();
+    return { id: r.dataset.rowId, top: box.top - base, height: box.height };
+  });
+};
+
+// { name: { anchor, raw } } for every scroll container on screen; called before the page unmounts.
+function snapshotScroll() {
+  const out = {};
+  for (const el of document.querySelectorAll('[data-keep-scroll]')) {
+    out[el.dataset.keepScroll] = { anchor: pickAnchor(rowsOf(el), el.scrollTop), raw: el.scrollTop };
+  }
+  return out;
+}
+
+// Re-applies a snapshot once the page has rendered and loaded enough rows; returns a cancel function.
+// Stops at once when the user scrolls (wheel/touch/keys/pointer) so we never fight them.
+function restoreScroll(saved) {
+  const pending = new Map(Object.entries(saved || {}));
+  if (!pending.size) return () => {};
+  const started = performance.now();
+  let frame = 0;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    for (const ev of USER_SCROLL) window.removeEventListener(ev, stop, true);
+  };
+  for (const ev of USER_SCROLL) window.addEventListener(ev, stop, true);
+  const tick = () => {
+    const timedOut = performance.now() - started > RESTORE_MS;
+    for (const [name, s] of [...pending]) {
+      const el = document.querySelector(`[data-keep-scroll="${name}"]`);
+      if (!el) continue;
+      const rows = rowsOf(el);
+      const ready = (s.anchor && rows.some((r) => r.id === s.anchor.id)) || el.scrollHeight >= s.raw + el.clientHeight;
+      if (!ready && !timedOut) continue;
+      el.scrollTop = restoreTop(s.anchor, rows, s.raw);
+      pending.delete(name);
+    }
+    if (!pending.size || timedOut) return stop();
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  return stop;
+}
+const USER_SCROLL = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
 
 // Holds the current place, the Back history, the kept-state registry, open modals and leave guards.
 // allowedPages: page ids this user may open (a history entry for another page is skipped by Back).
@@ -33,6 +84,9 @@ export function NavProvider({ allowedPages, children }) {
   confirmRef.current = confirm;
   const tRef = useRef(t);
   tRef.current = t;
+
+  const cancelRestore = useRef(() => {});
+  useEffect(() => () => cancelRestore.current(), []);
 
   const show = (r, byBack) => {
     routeRef.current = r;
@@ -75,7 +129,8 @@ export function NavProvider({ allowedPages, children }) {
     if (samePlace(routeToPlace(routeRef.current), routeToPlace(target))) return;
     guarded(() => {
       // Collected before the modals close, so their pages' state is still what the user saw.
-      const entry = { ...routeToPlace(routeRef.current), kept: registry.current.collect(), scroll: {} };
+      const entry = { ...routeToPlace(routeRef.current), kept: registry.current.collect(), scroll: snapshotScroll() };
+      cancelRestore.current();
       closeModals();
       history.current.push(entry);
       registry.current.setRestoring(null);
@@ -89,14 +144,17 @@ export function NavProvider({ allowedPages, children }) {
     guarded(() => {
       const entry = history.current.back(usableFor(allowedRef.current));
       if (!entry) return setCanBack(false);
+      cancelRestore.current();
       registry.current.setRestoring(entry.kept);
       show(placeToRoute(entry), true);
+      cancelRestore.current = restoreScroll(entry.scroll);
     });
   };
 
   // A side-menu click: a fresh start, nothing restored (even when it is the item already open).
   const reset = (page = 'students') => {
     guarded(() => {
+      cancelRestore.current();
       closeModals();
       history.current.reset();
       registry.current.setRestoring(null);

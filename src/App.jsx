@@ -308,7 +308,7 @@ function Layout({ route, nav, navItems, appState, online, children }) {
             </Button>
           </div>
         )}
-        <div className="page">{children}</div>
+        <div className="page" data-keep-scroll="page">{children}</div>
       </main>
     </div>
   );

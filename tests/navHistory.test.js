@@ -102,3 +102,18 @@ test('collect skips a getter that throws', async () => {
   r.register('bad', () => { throw new Error('x'); });
   assert.deepStrictEqual(r.collect(), { ok: 1 });
 });
+
+test('pickAnchor picks the first row below the view top', async () => {
+  const { pickAnchor } = await import('../src/scrollKeep.mjs');
+  const rows = [{ id: 'a', top: 0, height: 40 }, { id: 'b', top: 40, height: 40 }];
+  assert.deepStrictEqual(pickAnchor(rows, 50), { id: 'b', offset: -10 });
+  assert.strictEqual(pickAnchor([], 0), null);
+});
+
+test('restoreTop follows the anchor row, else the raw position', async () => {
+  const { restoreTop } = await import('../src/scrollKeep.mjs');
+  const anchor = { id: 'b', offset: -10 };
+  assert.strictEqual(restoreTop(anchor, [{ id: 'b', top: 400, height: 40 }], 50), 410);
+  assert.strictEqual(restoreTop(anchor, [{ id: 'x', top: 400, height: 40 }], 50), 50);
+  assert.strictEqual(restoreTop(null, [], 77), 77);
+});
