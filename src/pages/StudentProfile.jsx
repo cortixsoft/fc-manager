@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useKept, useNav } from '../components/Nav';
+import { useKept, useLeaveGuard, useNav } from '../components/Nav';
 import {
   ArrowLeft, Pencil, Plus, FileSignature, Trash2, Phone, Cake, Shapes, CalendarPlus, Wallet, CalendarCheck, IdCard, UserRound, FileText, Users, StickyNote, FolderOpen, Upload, ExternalLink, Download, Stethoscope, FilePlus2, Printer, UserX, Link2, History, MessageCircle,
 } from 'lucide-react';
@@ -71,7 +71,7 @@ export default function StudentProfile({ id, nav }) {
   }, [gone]);
 
   if (gone && skip !== 'failed') return null;
-  if (error) return <Empty title={t('error.NOT_FOUND')} action={<Button onClick={() => nav('students')}>{t('common.back')}</Button>} />;
+  if (error) return <Empty title={t('error.NOT_FOUND')} action={<Button onClick={() => (canBack ? back() : nav('students'))}>{t('common.back')}</Button>} />;
   if (!data) return <Loading />;
   const s = data.student;
   // «Անհատական» student: the same page, with the individual form, and back to the Անհատական sheet.
@@ -449,6 +449,7 @@ function NotesTab({ student, notes }) {
   const canAdd = auth.can('students.notes');
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
+  useLeaveGuard(adding && text.trim() !== ''); // a half-written note: menu/Back ask first
   // Anyone's note with «students.notesDelete»; one's own with «students.notes».
   const mayDelete = (n) => auth.can('students.notesDelete') || (canAdd && (!auth.required || (n.user_id && n.user_id === auth.user?.id)));
   const cancel = () => {

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { monthLine } from '../monthLine.mjs';
 import { Plus, Download, Wallet, CheckCircle2, Pencil, Ban, RotateCcw, Trash2, Printer, Package, Receipt, Undo2, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT, monthName } from '../i18n';
@@ -15,7 +15,7 @@ import {
   useAction, useClub, useConfirm,
 } from '../components/ui';
 import { useEditLock } from '../components/Locks';
-import { useKept } from '../components/Nav';
+import { useKept, useDirtyClose } from '../components/Nav';
 import { openStoredFile } from '../components/Absence';
 
 // Payment methods the club accepts, in the order shown; the first is the default.
@@ -617,7 +617,21 @@ export function PayModal({ charges, student, onClose, onDone }) {
   const canDiscount = useCan('payments.waive'); // taking less than owed
   const valid = charges.every((c) => Number(amounts[c.id]) > 0 && (canDiscount || Number(amounts[c.id]) >= c.amount));
   const nameOf = (c) => (c.first_name ? `${c.first_name} ${c.last_name}` : student ? `${student.first_name} ${student.last_name}` : '');
+  // busy: payment/receipt in flight — Back must not close the window (the cashier could take it twice).
+  const [busy, setBusy] = useState(false);
+  const start = useRef({ method, paidAt, amounts: JSON.stringify(amounts) });
+  const dirty = method !== start.current.method || paidAt !== start.current.paidAt || JSON.stringify(amounts) !== start.current.amounts;
+  const closeAsk = useDirtyClose(dirty && !busy, onClose);
   const pay = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await payNow();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const payNow = async () => {
     // Real ՀԴՄ: one receipt per student first; that student's payment is saved only when the ՀԴՄ confirms.
     if (hdm.device) {
       const groups = new Map();
@@ -684,12 +698,13 @@ export function PayModal({ charges, student, onClose, onDone }) {
     <Modal
       title={t('payments.markPaid')}
       lock={lock}
-      onClose={onClose}
+      onClose={closeAsk}
+      busy={busy}
       width={480}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" icon={CheckCircle2} onClick={pay} disabled={!valid}>
+          <Button onClick={closeAsk}>{t('common.cancel')}</Button>
+          <Button variant="primary" icon={CheckCircle2} onClick={pay} disabled={!valid || busy}>
             {t('payments.confirmPaid', { amount: '' })} <Money value={total} />
           </Button>
         </>

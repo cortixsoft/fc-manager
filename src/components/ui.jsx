@@ -28,8 +28,12 @@ export function Field({ label, hint, children, className = '' }) {
 // lock: from useEditLock — shows who is editing, and makes the form read-only while someone else is.
 const minimizeLabel = () => (document.documentElement.lang === 'en' ? 'Minimize' : 'Փոքրացնել');
 // onMinimize: a «minimize» button; hidden: minimized — not shown, but everything in it is kept.
-export function Modal({ title, onClose, children, footer, width = 560, lock, onMinimize, hidden }) {
-  useModalBack(onClose, !hidden);
+// busy: a save/payment is in flight — Back is swallowed (still registered, so it doesn't leave the page either).
+// Back minimizes a minimizable window instead of closing it, so typed data is never lost.
+const noop = () => {};
+export function Modal({ title, onClose: onCloseProp, children, footer, width = 560, lock, onMinimize, hidden, busy }) {
+  const onClose = busy ? noop : onCloseProp; // also ×, Escape and the backdrop while busy
+  useModalBack(busy ? noop : onMinimize || onCloseProp, !hidden);
   useEffect(() => {
     if (hidden) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose?.();

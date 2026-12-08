@@ -282,25 +282,36 @@ export function NewContractModal({ studentId: fixed, onClose, onCreated }) {
 
   const missing = student ? CONTRACT_FIELDS.filter(([key]) => !student[key]).map(([, label]) => t(label)) : [];
 
+  // busy: creating — Back/×/Escape must not close the window mid-save. dirty: something picked or changed by hand.
+  const [busy, setBusy] = useState(false);
+  const dirty = (!fixed && !!studentId) || startTouched || contractDate !== todayIso();
+  const closeAsk = useDirtyClose(dirty && !busy, onClose);
   const create = async () => {
-    const r = await act(
-      () => rpc('contracts.create', { studentId, docTemplateId: Number(templateId), contractDate, startDate }),
-      t('contracts.created')
-    );
-    if (!r) return;
-    await act(() => downloadContract(r.id));
-    onCreated(r.id);
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await act(
+        () => rpc('contracts.create', { studentId, docTemplateId: Number(templateId), contractDate, startDate }),
+        t('contracts.created')
+      );
+      if (!r) return;
+      await act(() => downloadContract(r.id));
+      onCreated(r.id);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <Modal
       title={t('contracts.new')}
-      onClose={onClose}
+      onClose={closeAsk}
+      busy={busy}
       width={640}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" icon={FileDown} onClick={create} disabled={!studentId || !templateId || !contractDate}>
+          <Button onClick={closeAsk}>{t('common.cancel')}</Button>
+          <Button variant="primary" icon={FileDown} onClick={create} disabled={!studentId || !templateId || !contractDate || busy}>
             {t('contracts.create')}
           </Button>
         </>
