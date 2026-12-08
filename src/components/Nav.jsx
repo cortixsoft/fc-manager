@@ -103,9 +103,13 @@ export function NavProvider({ allowedPages, children }) {
     if (saved) cancelRestore.current = restoreScroll(saved);
   }, [route]);
 
+  // Changes on every show() (nav, Back, reset, even to the page already open), so the page remounts
+  // and its useKept/useState initials are read again.
+  const [placeKey, setPlaceKey] = useState(0);
   const show = (r, byBack) => {
     routeRef.current = r;
     setRoute(r);
+    setPlaceKey((k) => k + 1);
     setArrivedByBack(byBack);
     setCanBack(history.current.canBack());
   };
@@ -223,6 +227,7 @@ export function NavProvider({ allowedPages, children }) {
 
   const value = {
     route,
+    placeKey,
     nav,
     back,
     canBack,

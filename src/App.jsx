@@ -182,7 +182,7 @@ function SignedIn({ appState, setAppState, online }) {
 
 function SignedInBody({ appState, setAppState, online, allowed }) {
   const auth = useAuth();
-  const { route, nav } = useNav();
+  const { route, nav, placeKey } = useNav();
   // A page this user can't open (e.g. after signing in as someone else) falls back to the first allowed one.
   const shown = allowed.some((n) => n.id === route.page) ? route : { page: allowed[0].id };
   const operator = auth.user ? auth.user.full_name || auth.user.username : appState.config.operator;
@@ -194,7 +194,7 @@ function SignedInBody({ appState, setAppState, online, allowed }) {
             <StudentFormHost>
               <StopNotice appState={appState} setAppState={setAppState} nav={nav} />
               <Layout route={shown} nav={nav} navItems={allowed} appState={appState} online={online}>
-                <Page route={shown} nav={nav} appState={appState} setAppState={setAppState} />
+                <Page key={placeKey} route={shown} nav={nav} appState={appState} setAppState={setAppState} />
               </Layout>
             </StudentFormHost>
           </MessengerProvider>
