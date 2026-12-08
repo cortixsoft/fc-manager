@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, FileSignature, FileText, Printer, FileDown, Trash2, Save, Download, Upload, Pencil, AlertTriangle, ExternalLink, CheckCircle2 } from 'lucide-react';
 import { useT } from '../i18n';
+import { useKept, useLeaveGuard } from '../components/Nav';
 import { useAuth, useCan } from '../components/Auth';
 import { useColumns } from '../components/Columns';
 import { ContractsUploadModal } from '../components/ContractsUpload';
@@ -111,7 +112,7 @@ export default function Contracts({ route }) {
   const t = useT();
   const auth = useAuth();
   const canUpload = auth.canAny('students.files', 'contracts.edit'); // signed contracts' scans
-  const [tab, setTab] = useState('contracts');
+  const [tab, setTab] = useKept('contracts.tab', 'contracts');
   const [uploading, setUploading] = useState(false); // «Ներբեռնել պայմանագրեր»
   return (
     <>
@@ -144,8 +145,8 @@ export default function Contracts({ route }) {
 function ContractList({ openId }) {
   const canEdit = useCan('contracts.edit');
   const t = useT();
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState(null);
+  const [search, setSearch] = useKept('contracts.search', '');
+  const [status, setStatus] = useKept('contracts.status', null);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(openId || null);
   const { data, loading } = useRpc('contracts.list', { search, status });
@@ -237,7 +238,7 @@ function ContractList({ openId }) {
             </thead>
             <tbody>
               {data.map((c) => (
-                <tr key={c.id} className="click" onClick={() => setOpen(c.id)}>
+                <tr key={c.id} data-row-id={c.id} className="click" onClick={() => setOpen(c.id)}>
                   {columns.map((col) => (
                     <Fragment key={col.id}>{col.cell(c)}</Fragment>
                   ))}
@@ -367,6 +368,7 @@ export function ContractModal({ id, onClose }) {
   const confirm = useConfirm();
   const [c, setC] = useState(null);
   const [dirty, setDirty] = useState(false);
+  useLeaveGuard(dirty);
 
   useEffect(() => {
     rpc('contracts.get', { id }).then(setC).catch(() => onClose());

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useKept } from './Nav';
 import { FileSpreadsheet, FilterX, History } from 'lucide-react';
 import { useT, useLang } from '../i18n';
 import { dictionaries } from '../locales';
@@ -11,8 +12,6 @@ import { useFeatures } from '../features';
 const PAGE = 100;
 export const LOG_SECTIONS = ['students', 'payments', 'attendance', 'groups', 'contracts', 'notes', 'users', 'system'];
 const EMPTY = { q: '', section: '', user: '', from: '', to: '' };
-// Kept while moving around the app (e.g. into a student and back).
-let kept = EMPTY;
 
 // Settings → «Գործողությունների մատյան»: everything done in the app, kept for good. Search (names, details,
 // what changed, action names), filter by section, user and dates, page through it, export what is found.
@@ -25,11 +24,12 @@ export default function ActivityLog({ nav }) {
   const on = useFeatures();
   // «Groups and timetable» is just «Groups» while the timetable is switched off.
   const sectionLabel = (s) => t(s === 'groups' && !on('schedule') ? 'logSection.groupsOnly' : `logSection.${s}`);
-  const [f, setF] = useState(kept);
-  const [q, setQ] = useState(kept.q); // typed; applied a moment later
+  // Kept with the Back history (e.g. into a student and back).
+  const [f, setF] = useKept('activity.filters', EMPTY);
+  const [q, setQ] = useState(f.q); // typed; applied a moment later
   const [data, setData] = useState(null); // { rows, total, users }
   const [busy, setBusy] = useState(false);
-  const set = (k) => (v) => setF((x) => (kept = { ...x, [k]: v }));
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
     const id = setTimeout(() => set('q')(q), 300);
@@ -64,7 +64,7 @@ export default function ActivityLog({ nav }) {
   const filtered = !!(f.q || f.section || f.user || f.from || f.to);
   const clear = () => {
     setQ('');
-    setF((kept = EMPTY));
+    setF(EMPTY);
   };
 
   const exportFile = () =>

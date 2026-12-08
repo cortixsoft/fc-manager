@@ -5,7 +5,7 @@ import { useAuth, useCan } from '../components/Auth';
 import { useRpc, rpc, todayIso, currentPeriod, addMonths, daysInMonth, weekday, fmtDate, fmtDateTime, money } from '../lib';
 import { Badge, Button, Empty, Field, Loading, Modal, Money, SearchBox, Segmented, useAction, useClub, useConfirm } from '../components/ui';
 import { EditingMark, useEditLock, useLocks } from '../components/Locks';
-import { useLeaveGuard, useNav } from '../components/Nav';
+import { useKept, useLeaveGuard, useNav } from '../components/Nav';
 
 // Marks that count as attended; anything else recorded counts as absent.
 const PRESENT = ['present', 'late'];
@@ -25,25 +25,18 @@ function SubmittedBadge({ filled, total }) {
   );
 }
 
-// The groups page's search and filters, kept while going into a group's sheet and back.
-let cardFilters = { q: '', status: 'all', coach: '', year: '' };
-// The month shown on the groups page and in a group's sheet, kept while going between them.
-let shownMonth = null;
-function useShownMonth() {
-  const [month, setMonth] = useState(() => shownMonth || currentPeriod());
-  return [month, (m) => setMonth((shownMonth = m))];
-}
+const NO_FILTERS = { q: '', status: 'all', coach: '', year: '' };
 const isSubmitted = (g) => g.days_total > 0 && g.days_filled >= g.days_total;
 const groupYear = (g) => (String(g.name || '').match(/(19|20)\d{2}/) || [''])[0];
 
 function GroupCards({ nav }) {
   const t = useT();
-  const [month, setMonth] = useShownMonth();
+  const [month, setMonth] = useKept('attendance.month', currentPeriod);
   const { data, loading, reload } = useRpc('groups.list', { month });
   const groups = (data || []).filter((g) => !g.archived);
   const locks = useLocks();
-  const [flt, setFlt] = useState(cardFilters);
-  const setF = (k) => (v) => setFlt((f) => (cardFilters = { ...f, [k]: v }));
+  const [flt, setFlt] = useKept('attendance.filters', NO_FILTERS);
+  const setF = (k) => (v) => setFlt((f) => ({ ...f, [k]: v }));
   const coaches = useMemo(() => [...new Set(groups.map((g) => g.coach).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hy')), [data]);
   const years = useMemo(() => [...new Set(groups.map(groupYear).filter(Boolean))].sort(), [data]);
   const q = flt.q.trim().toLowerCase();
@@ -121,7 +114,7 @@ function GroupCards({ nav }) {
           )}
           <PrintAllButton groups={shown} month={month} />
           {filtered && (
-            <Button variant="ghost" icon={FilterX} onClick={() => setFlt((cardFilters = { q: '', status: 'all', coach: '', year: '' }))}>
+            <Button variant="ghost" icon={FilterX} onClick={() => setFlt(NO_FILTERS)}>
               {t('sheet.clearFilters')}
             </Button>
           )}
@@ -148,9 +141,10 @@ function GroupCards({ nav }) {
           {shown.map((g) => (
             <button
               key={g.id}
+              data-row-id={g.id}
               className="card group-pick"
               style={{ borderTop: `4px solid ${g.color || 'var(--border-strong)'}` }}
-              onClick={() => nav('attendance', { groupId: g.id })}
+              onClick={() => nav('attendance', { groupId: g.id, month })}
             >
               <div className="row">
                 <h3 className="grow">
@@ -190,8 +184,9 @@ function GroupSheet({ groupId, nav }) {
   const t = useT();
   const act = useAction();
   const confirm = useConfirm();
-  const { back, canBack } = useNav();
-  const [month, setMonth] = useShownMonth();
+  const { back, canBack, route } = useNav();
+  // A sheet opens on the month the cards showed; Back to it keeps the month it was left on.
+  const [month, setMonth] = useKept('attendance.sheetMonth', () => route.month || currentPeriod());
   const [readyMonth, setReadyMonth] = useState(null);
   const [draft, setDraft] = useState({}); // "studentId|date" -> 'present' | 'absent', changed but not saved yet
   const [menu, setMenu] = useState(null); // { day?, add?, x, y }

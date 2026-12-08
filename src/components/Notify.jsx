@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 import { rpc, useRpc, fmtDateTime } from '../lib';
 import { Badge, Button, Field, Loading, useAction, useConfirm, useToast } from './ui';
 import { useCan } from './Auth';
+import { useLeaveGuard } from './Nav';
 import { MessengerTemplates } from './Messenger';
 
 const ok = (r) => {
@@ -40,6 +41,10 @@ export function NotifySettings() {
     });
   }, []);
 
+  // Host only: a client has nothing to save here. Computed before the early returns (hooks keep their order).
+  const dirty = !!state?.isHost && !!f && JSON.stringify(f) !== JSON.stringify(state.config);
+  useLeaveGuard(dirty);
+
   if (!state) return <Loading />;
   if (!state.isHost)
     return (
@@ -52,7 +57,6 @@ export function NotifySettings() {
       </>
     );
 
-  const dirty = JSON.stringify(f) !== JSON.stringify(state.config);
   const set = (path, value) => {
     const [a, b] = path.split('.');
     setF((x) => (b ? { ...x, [a]: { ...x[a], [b]: value } } : { ...x, [a]: value }));

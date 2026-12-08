@@ -11,7 +11,7 @@ import { PayModal } from './Payments';
 import { ContractReadyModal } from './Contracts';
 import { GroupsExportModal } from '../components/GroupsExport';
 import { useStudentForm } from '../components/StudentFormHost';
-import { useKept } from '../components/Nav';
+import { useKept, useNav } from '../components/Nav';
 
 export const CATEGORIES = ['siblings', 'half', 'war', 'staff', 'orphan', 'order'];
 
@@ -53,9 +53,10 @@ export default function Students({ nav, route }) {
   const [category, setCategory] = useKept('students.category', ''); // '' all · 'none' without a category · a category key
   // New / edited students open in the app-wide form (it can be minimized to look at another page).
   const studentForm = useStudentForm();
+  const { arrivedByBack } = useNav();
   const addStudent = () => studentForm.open({}, { onSaved: (id) => nav('students', { id }) });
   useEffect(() => {
-    if (route.create) addStudent();
+    if (route.create && !arrivedByBack) addStudent(); // Back restores the view, not actions
   }, [route.create]);
   const [paying, setPaying] = useState(null);
   const [exportAll, setExportAll] = useState(false); // «Բոլոր սաները Excel»

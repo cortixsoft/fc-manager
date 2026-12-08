@@ -6,6 +6,7 @@ import { ChevronRight, MessageCircle, RotateCcw, X } from 'lucide-react';
 import { useT, useLang, monthName } from '../i18n';
 import { rpc, money, todayIso, currentPeriod, fmtDate } from '../lib';
 import { useCan } from './Auth';
+import { useLeaveGuard } from './Nav';
 import { useReadOnly } from '../platform';
 import { Button, Field, Loading, Modal, Segmented, useClub, useToast } from './ui';
 
@@ -258,6 +259,7 @@ export function MessengerTemplates({ bare = false }) {
   const canEdit = useCan('settings.notify');
   const [f, setF] = useState(() => Object.fromEntries(MESSAGE_KINDS.map((k) => [k, templateOf(club, lang, k)])));
   const [dirty, setDirty] = useState(false);
+  useLeaveGuard(dirty);
   const save = async () => {
     try {
       await rpc('settings.update', Object.fromEntries(MESSAGE_KINDS.map((k) => [`msg_${k}`, f[k] === defaultTemplate(lang, k) ? '' : f[k]])));
