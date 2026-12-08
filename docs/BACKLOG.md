@@ -77,9 +77,9 @@ Not good enough.
 - **Add a «Վերականգնել» / "Reactivate" button** on a terminated student's page.
 
 ### «Վերականգնել» — how it should work (proposal)
-- Who: same right as termination (); shown only for inactive students.
+- Who: same right as termination (`students.terminate`); shown only for inactive students.
 - Asks for the **return date** (default today) and a short note; confirm window.
-- Sets status back to active, clears  /  /  on the student (the old
+- Sets status back to active, clears `leave_date` / `inactive_reason` / `unilateral` on the student (the old
   termination stays in Մատյան and in the student's history, so nothing is lost).
 - **Fees:** termination deleted the unpaid monthly charges after the leave month. Reactivation creates monthly
   charges again **only from the return month on** at the student's current fee (part month by the return date,
