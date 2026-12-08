@@ -748,7 +748,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     const oldPrice = Number(p.oldPrice);
     const newPrice = Number(p.newPrice);
     if (!PRICE_KINDS.includes(p.kind) || ![oldPrice, newPrice].every((n) => Number.isInteger(n) && n > 0) || oldPrice === newPrice) throw new AppError('PRICE_INVALID');
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.from))) throw new AppError('PERIOD_INVALID');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.from))) throw new AppError('PRICE_PERIOD_INVALID');
     return { kind: p.kind, oldPrice, newPrice, from: String(p.from) };
   };
   const notifyPriceHook = () => {
@@ -808,7 +808,16 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
   const priceChanges = {
     due: () => all(`SELECT id, kind, from_period, old_price, new_price FROM price_changes WHERE status = 'scheduled' AND from_period <= :p ORDER BY id`, { p: currentPeriod() }),
     // Called by main.js on the main computer only, never inside call()'s transaction.
-    applyDue: (ctx = { user: 'system' }, opts = {}) => priceChanges.due().map((r) => applyPriceChange(r.id, ctx, opts)).filter(Boolean),
+    applyDue: (ctx = { user: 'system' }, opts = {}) =>
+      priceChanges.due().map((r) => {
+        const done = applyPriceChange(r.id, ctx, opts);
+        // Outside call(): give the same write signal, so other PCs refresh and fees are re-checked.
+        if (done) {
+          feesChecked = null;
+          onWrite?.();
+        }
+        return done;
+      }).filter(Boolean),
   };
 
   // A student's fee or Կարգավիճակ changed by an automation: the same effect and history as changing it in the form.
@@ -943,7 +952,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     },
     'prices.schedule': (p, ctx) => {
       const a = priceArgs(p);
-      if (a.from < currentPeriod()) throw new AppError('PERIOD_INVALID');
+      if (a.from < currentPeriod()) throw new AppError('PRICE_PERIOD_INVALID');
       run(`UPDATE price_changes SET status = 'cancelled' WHERE kind = :kind AND status = 'scheduled'`, { kind: a.kind });
       const id = Number(run(`INSERT INTO price_changes (kind, from_period, old_price, new_price, created_by) VALUES (:kind, :from, :oldPrice, :newPrice, :by)`, { ...a, by: ctx.user || null }).lastInsertRowid);
       log(ctx, 'price.scheduled', `${a.from}: ${a.oldPrice} → ${a.newPrice}`, null, { kind: a.kind, from: a.from, oldPrice: a.oldPrice, newPrice: a.newPrice });

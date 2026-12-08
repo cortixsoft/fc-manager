@@ -201,11 +201,11 @@ test('a late joiner pays the half of the new price in the joining month', () => 
 test('prices.schedule refuses a past month and bad prices', () => {
   const { service } = setup();
   const bad = (p) => service.call('prices.schedule', { kind: 'training', oldPrice: 30000, newPrice: 25000, from: '2027-01', ...p });
-  assert.equal(bad({ from: '2026-11' }).ok, false);
-  assert.equal(bad({ from: 'x' }).ok, false);
-  assert.equal(bad({ newPrice: 30000 }).ok, false);
-  assert.equal(bad({ newPrice: -5 }).ok, false);
-  assert.equal(bad({ kind: 'other' }).ok, false);
+  assert.equal(bad({ from: '2026-11' }).error, 'PRICE_PERIOD_INVALID');
+  assert.equal(bad({ from: 'x' }).error, 'PRICE_PERIOD_INVALID');
+  assert.equal(bad({ newPrice: 30000 }).error, 'PRICE_INVALID');
+  assert.equal(bad({ newPrice: -5 }).error, 'PRICE_INVALID');
+  assert.equal(bad({ kind: 'other' }).error, 'PRICE_INVALID');
   assert.equal(bad({}).ok, true);
 });
 
@@ -228,4 +228,29 @@ test('prices.schedule calls the hook after the save', async () => {
   assert.equal(calls, 0);
   await new Promise((r) => setImmediate(r));
   assert.equal(calls, 1);
+});
+
+test('applyDue gives the write signal once per applied change, none when nothing is due', () => {
+  let now = new Date(2026, 11, 10, 12, 0);
+  let signals = 0;
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { openDatabase } = require('../electron/db');
+  const { createService } = require('../electron/service');
+  const db = openDatabase(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-test-')), 't.db'));
+  const service = createService(db, { getNotify: () => ({}), clock: () => now, onWrite: () => { signals++; } });
+  ok(service.call('groups.save', { name: 'T', monthly_fee: 30000, championship: 0 }));
+  ok(service.call('prices.schedule', { kind: 'training', oldPrice: 30000, newPrice: 25000, from: '2027-01' }));
+  const before = signals;
+  service.priceChanges.applyDue();
+  assert.equal(signals, before);
+  now = new Date(2027, 0, 1, 12, 0);
+  service.priceChanges.applyDue();
+  assert.equal(signals, before + 1);
+  service.priceChanges.applyDue();
+  assert.equal(signals, before + 1);
+});
+
+test('price error texts exist in both languages', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../electron/locales.mjs'), 'utf8');
+  for (const k of ['error.PRICE_INVALID', 'error.PRICE_PERIOD_INVALID']) assert.equal(src.split(`'${k}'`).length - 1, 2, k);
 });
