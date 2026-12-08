@@ -1,0 +1,50 @@
+/* Web-only screens. Classes only (the page's CSP forbids inline style attributes); colours come from the app's
+   variables in src/styles.css. */
+.wb-center { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 40px 16px; box-sizing: border-box; background: var(--bg); }
+.wb-card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 32px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; }
+.wb-card.wide { max-width: 640px; }
+.wb-head { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.wb-logo { width: 72px; height: 72px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 28px; overflow: hidden; }
+.wb-logo img { width: 100%; height: 100%; object-fit: cover; }
+.wb-logo.small { width: 36px; height: 36px; font-size: 15px; flex-shrink: 0; }
+.wb-title { font-size: 20px; font-weight: 600; margin: 0; }
+.wb-sub { font-size: 14px; color: var(--text-2); margin: 0; }
+.wb-note { font-size: 13px; color: var(--text-2); text-align: center; }
+.wb-warn { font-size: 13px; color: var(--warn); background: var(--warn-soft); border-radius: 7px; padding: 8px 10px; }
+.wb-error { font-size: 13.5px; color: var(--bad); background: var(--bad-soft); border-radius: 7px; padding: 8px 10px; }
+.wb-ok { font-size: 13.5px; color: var(--good); background: var(--good-soft); border-radius: 7px; padding: 8px 10px; }
+.wb-form { display: flex; flex-direction: column; gap: 18px; }
+.wb-input { height: 44px; padding: 0 12px; width: 100%; box-sizing: border-box; }
+.wb-code { height: 52px; font-size: 22px; letter-spacing: 6px; text-align: center; }
+.wb-btn { height: 44px; padding: 0 18px; justify-content: center; }
+.wb-actions { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
+.wb-link { border: 0; background: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
+.wb-lang { display: flex; gap: 6px; justify-content: center; }
+.wb-lang button { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 3px 12px; cursor: pointer; font: inherit; font-size: 12.5px; }
+.wb-lang button.on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+.wb-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.wb-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.wb-step { font-weight: 600; }
+.wb-qr { width: 168px; height: 168px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.wb-secret { font-family: Consolas, monospace; font-size: 13px; word-break: break-all; background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; user-select: all; }
+@media (max-width: 640px) { .wb-cols { grid-template-columns: minmax(0, 1fr); } .wb-card { padding: 22px; } }
+
+/* signed-in shell */
+.wb-shell { display: flex; flex-direction: column; height: 100%; }
+.wb-top { background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }
+.wb-club { font-weight: 600; font-size: 16px; }
+.wb-spacer { flex: 1; }
+.wb-meta { font-size: 13px; color: var(--text-2); }
+.wb-body { flex: 1; min-height: 0; display: flex; }
+/* The top bar and the footer take height the app has, so the dashboard gets a taller minimum here and the page
+   scrolls on a small window rather than squeezing the chart. */
+.wb-body .dash-page { min-height: 900px; }
+.wb-foot { font-size: 12px; color: var(--text-3); padding: 8px 20px 12px; text-align: center; flex-shrink: 0; }
+.wb-usermenu { position: relative; }
+.wb-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; z-index: 30; display: flex; flex-direction: column; }
+.wb-menu button { border: 0; background: none; text-align: left; padding: 9px 12px; border-radius: 6px; cursor: pointer; font: inherit; color: var(--text); }
+.wb-menu button:hover { background: var(--surface-hover); }
+.wb-toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 60; }
+.wb-idle { max-width: 380px; }
+.wb-loading { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-2); }
+@media (max-width: 760px) { .wb-body .sidebar { display: none; } .wb-body .page { padding: 16px; } }

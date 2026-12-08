@@ -16,11 +16,13 @@ function createCopiesWiring(deps) {
     clearTimer = clearTimeout,
     stopBudgetMs = 500,
     onError = () => {},
+    onCycleDone = () => {}, // after each finished copy (the web extracts follow the data the copy just covered)
   } = deps;
   const inert = !Buffer.isBuffer(master) || master.length !== 32 || !String(url || '').trim();
 
   let uploader = null;
   let saveTimer = null;
+  let seenAt = null; // lastAt of the last state seen: a new value = a copy was just uploaded
 
   const cfg = () => getConfig() || {};
   const guard = (fn) => { try { return fn(); } catch (err) { try { onError(err); } catch {} return undefined; } };
@@ -61,6 +63,11 @@ function createCopiesWiring(deps) {
 
   // lastAt / lastBytes survive a restart: saved a few seconds after they change (never one write per state event).
   function onState(s) {
+    if (seenAt === null) seenAt = (cfg().copies || {}).lastAt ?? 0;
+    if (s.lastAt && s.lastAt !== seenAt) {
+      seenAt = s.lastAt;
+      guard(() => onCycleDone());
+    }
     const c = (cfg().copies) || {};
     if (s.lastAt === (c.lastAt ?? null) && s.lastBytes === (c.lastBytes ?? null)) return;
     if (saveTimer != null) return;

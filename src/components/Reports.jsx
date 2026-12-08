@@ -6,6 +6,7 @@ import {
   BarChart3, UserCheck,
 } from 'lucide-react';
 import { statsSheets, individualSheets } from './ReportBooks.mjs';
+import { platform } from '../platform';
 import { useT, monthName } from '../i18n';
 import { useRpc, rpc, todayIso, currentPeriod, addMonths, daysInMonth, fmtDate, money } from '../lib';
 import { Button, Field, Modal, Segmented, useAction, useClub } from './ui';
@@ -66,7 +67,7 @@ function ReportOptions({ report, onBack, onDone }) {
     if (report.book) {
       const range = `${fmtDate(from)} – ${fmtDate(to)}`;
       const res = await act(async () => {
-        const r = await window.fc.saveXlsx({
+        const r = await platform().saveXlsx({
           perm: 'reports.excel',
           kind: 'workbook',
           defaultName: `${title} ${from} - ${to}.xlsx`.replace(/[\\/:*?"<>|]/g, '_'),
@@ -83,7 +84,7 @@ function ReportOptions({ report, onBack, onDone }) {
     if (report.id === 'salesAnalysis') {
       const yy = (d) => d.split('-').reverse().map((x, i) => (i === 2 ? x.slice(2) : x)).join('/');
       const res = await act(async () => {
-        const r = await window.fc.saveXlsx({ perm: 'reports.excel', 
+        const r = await platform().saveXlsx({ perm: 'reports.excel', 
           kind: 'salesAnalysis',
           defaultName: `SalesAnalysis ${from} - ${to}${groupName ? ` ${groupName}` : ''}.xlsx`.replace(/[\\/:*?"<>|]/g, '_'),
           title: `Վաճառքների վերլուծություն ${yy(from)} - ${yy(to)}`,
@@ -97,7 +98,7 @@ function ReportOptions({ report, onBack, onDone }) {
     }
     const sheet = sheetOf(report.id, rows || [], t);
     const res = await act(async () => {
-      const r = await window.fc.saveXlsx({ perm: 'reports.excel', 
+      const r = await platform().saveXlsx({ perm: 'reports.excel', 
         kind: 'table',
         defaultName: `${title} ${report.params === 'period' ? period : report.params === 'range' ? `${from} - ${to}` : todayIso()}${groupName ? ` ${groupName}` : ''}.xlsx`.replace(/[\\/:*?"<>|]/g, '_'),
         sheetName: title,

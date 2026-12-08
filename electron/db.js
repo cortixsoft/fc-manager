@@ -633,6 +633,49 @@ const MIGRATIONS = [
       ALTER TABLE parent_bot_state_new RENAME TO parent_bot_state;
     `);
   },
+  // v47: web users (BL-29): app users allowed to open the club's reports on the web, with their invite state.
+  // invite_secret is encrypted (safeStorage); row kept in state 'removed' until the server confirms.
+  `CREATE TABLE IF NOT EXISTS web_users (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    state TEXT NOT NULL CHECK (state IN ('invited','active','refused','removed')),
+    invite_id TEXT,
+    invite_secret TEXT,
+    invite_expires_at INTEGER,
+    accepted_at INTEGER,
+    pub TEXT,
+    pub_ok_at INTEGER,
+    reset_count INTEGER NOT NULL DEFAULT 0,
+    synced_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  // v48: a web user's row goes with its app user (deleting a user who had web access failed on the foreign key).
+  // SQLite cannot add ON DELETE CASCADE in place: the table is rebuilt with its rows, all in this one transaction.
+  (db) => {
+    db.exec(`
+      DROP TABLE IF EXISTS web_users_new;
+      CREATE TABLE web_users_new (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        state TEXT NOT NULL CHECK (state IN ('invited','active','refused','removed')),
+        invite_id TEXT,
+        invite_secret TEXT,
+        invite_expires_at INTEGER,
+        accepted_at INTEGER,
+        pub TEXT,
+        pub_ok_at INTEGER,
+        reset_count INTEGER NOT NULL DEFAULT 0,
+        synced_at INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      INSERT INTO web_users_new (user_id, state, invite_id, invite_secret, invite_expires_at, accepted_at, pub, pub_ok_at,
+                                 reset_count, synced_at, created_at, updated_at)
+        SELECT user_id, state, invite_id, invite_secret, invite_expires_at, accepted_at, pub, pub_ok_at,
+               reset_count, synced_at, created_at, updated_at FROM web_users WHERE user_id IN (SELECT id FROM users);
+      DROP TABLE web_users;
+      ALTER TABLE web_users_new RENAME TO web_users;
+    `);
+  },
 ];
 
 // «PRAGMA integrity_check»: 'ok', or the first problems found (after a power cut / crash).

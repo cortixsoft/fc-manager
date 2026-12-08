@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { openDatabase, checkIntegrity } = require('./db');
 const runMarker = require('./runMarker');
+const { readJsonSafe, writeJsonSafe } = require('./safeFile');
 const { createService, DEFAULT_TEMPLATES } = require('./service');
 const notify = require('./notify');
 const { startParentBot, checkParentBot } = require('./parentBotPoller');
@@ -27,6 +28,9 @@ const { createConfigStore } = require('./configStore');
 const { createTelemetry } = require('./telemetry/runtime');
 const { createDbQueue, createFileQueue } = require('./telemetry/queue');
 const { fetchJoinSecret } = require('./telemetry/hostSecret');
+const { createWebPolicy } = require('./web/policy');
+const { createWebWiring } = require('./web/wiring');
+const { createWebExtracts } = require('./web/extracts');
 const { createCopiesWiring, damagedStatus } = require('./copies/wiring');
 const copiesConfig = require('./copies/config');
 
@@ -49,6 +53,19 @@ let service = null;
 let host = null;
 let remote = null;
 let dataVersion = 0;
+// The data stamp the web extracts compare is `<per-start prefix>.<dataVersion>`: after a restart the counter begins at 0
+// again and must not match a key stored by an earlier run that reached the same number.
+const DATA_STAMP_PREFIX = crypto.randomBytes(6).toString('hex');
+// A data restore leaves a marker file (written BEFORE the swap, atomically); the next start of the service applies the
+// web users' bump once and deletes the marker (the bump stores the marker's id in the same transaction).
+const webRestoreMarker = () => path.join(userDir(), 'web-restore.json');
+const dropWebRestoreMarker = () => ['', '.tmp', '.bak'].forEach((x) => fs.rmSync(webRestoreMarker() + x, { force: true }));
+function applyWebRestoreMarker() {
+  const marker = readJsonSafe(webRestoreMarker());
+  if (!marker || typeof marker.id !== 'string') return;
+  service.webUsers.afterRestore(marker.id);
+  dropWebRestoreMarker();
+}
 let backupTimer = null;
 let cloudTimer = null;
 let cloudFirstTimer = null;
@@ -155,6 +172,7 @@ let lastStop = null;
 // over the good backups. Only a successful restore clears it — dismissing the notice does not.
 let dbDamaged = false;
 let verifyNext = false; // check the database again at the next start (after a restore)
+let webWiring = null; // web reports sync (main computer only)
 let copies = null; // encrypted copies (main computer only; null while the master key is not pinned)
 let copiesPinned = false; // a master key is pinned: copies would run, so a damaged database is worth a status code
 let copiesStopping = Promise.resolve(); // the uploader's stop, bounded to 500 ms (a restore waits for it)
@@ -163,6 +181,10 @@ function stopBackend() {
   try {
     telemetry.stop(); // flushes the queue (before the database closes) and stops the sender; never blocks
   } catch {}
+  try {
+    webWiring?.stop();
+  } catch {}
+  webWiring = null;
   try {
     // Aborts a copy in flight right away (before the database closes); waiting is bounded, never on this path.
     if (copies) copiesStopping = copies.stop();
@@ -232,7 +254,15 @@ async function startBackend() {
       notifyChanged();
       notifier?.sendNow(); // receipts / alerts go out right away
     };
-    service = createService(db, { onWrite, getNotify: notifyCfg });
+    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox, onWebChange: () => { webWiring?.kick(); webWiring?.extractsSoon(); } });
+    {
+      // The restored copy may be older than what the web server holds (see webUsers.afterRestore).
+      try {
+        applyWebRestoreMarker();
+      } catch (err) {
+        logger.error('restore', 'web users not adjusted', err);
+      }
+    }
     parentBotOnWrite = onWrite; // the parents' bot writes the database outside the RPC path
     notifier = notify.startWorker({
       getConfig: notifyCfg,
@@ -300,6 +330,7 @@ async function startBackend() {
     }
     startTelemetry('host');
     startCopies();
+    startWebSync();
   } else if (config.mode === 'client') {
     remote = network.createRemote({
       pcId: () => config.pcId,
@@ -337,6 +368,14 @@ async function startBackend() {
 
 // Error reporting for the monitoring server. Nothing here may delay or break the backend: every step is guarded, the
 // sender itself starts 10+ seconds later, and with no server address nothing is built at all (telemetry/runtime.js).
+// The web reports policy from the server, kept in config.web (saveConfig is power-safe). Built on first use: the
+// config is not loaded yet when this module starts.
+let webPolicyInst = null;
+const webPolicy = () => (webPolicyInst ||= createWebPolicy({
+  load: () => config?.web || null,
+  save: (w) => { config.web = w; saveConfig(); },
+}));
+
 function startTelemetry(role) {
   try {
     telemetry.start({
@@ -366,6 +405,7 @@ function startTelemetry(role) {
       },
       runInfo: () => startInfo,
       onPolicy: (p) => copies?.setPolicy(p), // the server's say on encrypted copies, from the status reply
+      onWebPolicy: (p) => webPolicy().set(p), // and on the web reports
       statusExtra: () => (role === 'host' ? { dbFile: dbFile(), backups, copies: copies?.status() || (copiesPinned && dbDamaged ? damagedStatus() : null) } : { dataDir: dataDir(), hostReachable: remote ? remote.isOnline() : null, hostAddress: config.hostAddress || null }),
       getJoinSecretFromHost: () => fetchJoinSecret({ host: config.hostAddress, port: config.hostPort, key: config.accessKey }),
     });
@@ -381,6 +421,52 @@ function liveSize() {
     try { total += fs.statSync(dbFile() + suffix).size; } catch (err) { if (!suffix) return null; }
   }
   return total;
+}
+
+// The club's name and logo for the web pages: the logo is a data URL in the settings; only a PNG is used.
+function webClubInfo() {
+  const st = service?.settings() || {};
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(st.club_logo || ''));
+  return { displayName: st.club_name || '', logoPng: m ? Buffer.from(m[1], 'base64') : null };
+}
+
+// Web reports sync (main computer only). A failure never reaches the app; the first sync comes 20 s later.
+function startWebSync() {
+  try {
+    if (!db || dbDamaged || !service) return;
+    webWiring = createWebWiring({
+      role: 'host',
+      url: telemetryUrl,
+      db,
+      listUsers: service.webUsers.listForSync,
+      crypt: secretBox,
+      policy: webPolicy(),
+      getToken: () => (config.telemetry && typeof config.telemetry.token === 'string' && config.telemetry.token) || null,
+      clubInfo: webClubInfo,
+      extracts: createWebExtracts({
+        url: telemetryUrl,
+        dir: path.join(userDir(), 'web-tmp'),
+        db,
+        getToken: () => (config.telemetry && typeof config.telemetry.token === 'string' && config.telemetry.token) || null,
+        snapshot: (file) => {
+          if (!backups) throw new Error('NO_BACKUPS');
+          backups.snapshotQuiet(file, { fsync: false }); // VACUUM INTO, not counted as a local backup; deleted right after
+        },
+        publicUserOf: (id) => service.webUsers.accountOf(id),
+        clubName: () => (service.settings() || {}).club_name || '',
+        dataStamp: () => `${DATA_STAMP_PREFIX}.${dataVersion}`,
+        log: (area, msg, detail) => logger.error(area, msg, detail),
+      }),
+      // Fixed messages only (the logger groups by text); 'settled' / 'skipped' are normal, not errors.
+      log: (area, msg, detail) => {
+        if (/settled|skipped/.test(String(msg))) console.info(`[${area}] ${msg}`);
+        else logger.error(area, msg, detail);
+      },
+    });
+    webWiring.start();
+  } catch (err) {
+    logger.error('web', 'sync could not start', err);
+  }
 }
 
 function startCopies() {
@@ -406,6 +492,7 @@ function startCopies() {
       liveSize,
       isBlocked: () => dbDamaged,
       onError: (err) => logger.error('copies', 'failed', err),
+      onCycleDone: () => webWiring?.extractsSoon(), // a finished copy: the web users' extracts follow
     });
     copies.start();
   } catch {
@@ -511,6 +598,11 @@ function cloudSync({ only = null } = {}) {
     logger.error('backup', 'cloud copy failed', err);
   }
 }
+// Secrets kept on disk (the Google token, web invite secrets): encrypted with Windows' own protection.
+const secretBox = {
+  encrypt: (str) => (safeStorage.isEncryptionAvailable() ? 'enc:' + safeStorage.encryptString(str).toString('base64') : 'raw:' + str),
+  decrypt: (str) => (str.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(str.slice(4), 'base64')) : str.replace(/^raw:/, '')),
+};
 // ------------------------------------------------------------------ Google Drive copy of backups
 const gdrive = createGDrive({
   getCfg: () => config.gdrive,
@@ -520,8 +612,8 @@ const gdrive = createGDrive({
     notifyGdrive();
   },
   // The sign-in token, encrypted with Windows' own protection for this user.
-  encrypt: (str) => (safeStorage.isEncryptionAvailable() ? 'enc:' + safeStorage.encryptString(str).toString('base64') : 'raw:' + str),
-  decrypt: (str) => (str.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(str.slice(4), 'base64')) : str.replace(/^raw:/, '')),
+  encrypt: secretBox.encrypt,
+  decrypt: secretBox.decrypt,
   // Testing (FC_GDRIVE_MOCK): the fake Google answers the sign-in page itself.
   openUrl: (url) => (process.env.FC_GDRIVE_MOCK ? fetch(url).catch(() => {}) : shell.openExternal(url)),
   keep: BACKUPS_KEPT,
@@ -934,6 +1026,15 @@ function registerIpc() {
     app.quit();
   });
   handle('rpc', async (_e, method, params) => {
+    // Answered from this PC's own policy copy (every PC's status exchange receives it); any signed-in user may ask.
+    // online / lastSyncAt are filled by the web sync (null until then).
+    if (method === 'web.status') {
+      const st = await currentAccess();
+      if (!st || (st.required && !st.user)) return { ok: false, error: 'FORBIDDEN' };
+      const { enabled, address } = webPolicy().get();
+      const s = webWiring?.status();
+      return { ok: true, result: { enabled, address, online: s ? s.online : null, lastSyncAt: s ? s.lastSyncAt : null } };
+    }
     if (/^(users|roles)\./.test(method)) access.at = 0; // someone's permissions may change
     if (config.mode === 'host' && service) return service.call(method, params, { user: config.operator || 'host', pc: config.operator || 'host', owner: INSTANCE_ID, token: authToken });
     if (config.mode === 'client' && remote) return remote.call(method, params);
@@ -1147,7 +1248,13 @@ function registerIpc() {
           }
         }
         for (const suffix of ['-wal', '-shm']) fs.rmSync(dbFile() + suffix, { force: true });
-        copyReplace(source, dbFile());
+        writeJsonSafe(webRestoreMarker(), { id: crypto.randomUUID() }, 2, { backup: false }); // before the swap: a crash in between still bumps
+        try {
+          copyReplace(source, dbFile());
+        } catch (err) {
+          dropWebRestoreMarker(); // nothing was swapped
+          throw err;
+        }
         // A backup is back: the notice about the power cut is done, and the database is checked once more on start.
         dbDamaged = false;
         verifyNext = true;
