@@ -30,7 +30,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-21 | P2 | Student without a group missing from the Students list | small |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
 | BL-29 | P2 | Accountant's web access: read-only Reports from the server copy (login + 2FA, export) | medium–large |
-| BL-31 | P2 | Terminated student: show date, reason, who and remaining debt on the card (not just «Ոչ ակտիվ») | small |
+| BL-31 | P2 | Terminated student: termination details at the top of the page + «Վերականգնել» (reactivate) | small–medium |
 | BL-28 | P2 (ready before the 2nd client) | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-04 | P3 | A separate codebase per client (tenant) on our server | medium |
 | BL-05 | P3 | Demo version (7 days) | small–medium |
@@ -52,7 +52,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 ## BL-31 · Terminated student: show the termination on the student card
 
-**Priority:** P2 · **Added:** 2026-12-08 · **Status:** idea, proposal below · **Size:** small
+**Priority:** P2 · **Added:** 2026-12-08 · **Status:** decided, ready to plan · **Size:** small–medium (with Reactivate)
 
 ### What the owner wants
 A terminated student's card shows only the grey «Ոչ ակտիվ» badge at the top — nothing says when or why they left.
@@ -70,13 +70,25 @@ Not good enough.
 2. **A short notice under the header** (only for terminated students): date, reason, «Միակողմանի» if one-sided,
    who did it and when (from Մատյան), and the **debt left at leaving** if any (with a link to Payments).
 3. The data section keeps the same fields as today.
-4. Maybe also in the Students list (Inactive tab): the termination date in the row / a column on by default.
-5. New strings in hy and en.
+4. New strings in hy and en.
 
-### Open questions for the owner
-- Which "card" exactly: the student's profile page header, the Students list row, or both?
-- What must be shown: date, reason, one-sided, who terminated, remaining debt — anything else (e.g. a
-  "Վերականգնել" / reactivate button)?
+### Decided (owner, 2026-12-08)
+- Only the **top of the student's page** (profile header) — not the Students list (point 4 dropped).
+- **Add a «Վերականգնել» / "Reactivate" button** on a terminated student's page.
+
+### «Վերականգնել» — how it should work (proposal)
+- Who: same right as termination (); shown only for inactive students.
+- Asks for the **return date** (default today) and a short note; confirm window.
+- Sets status back to active, clears  /  /  on the student (the old
+  termination stays in Մատյան and in the student's history, so nothing is lost).
+- **Fees:** termination deleted the unpaid monthly charges after the leave month. Reactivation creates monthly
+  charges again **only from the return month on** at the student's current fee (part month by the return date,
+  as for a new student). The months while away are not charged. Old debt from before leaving stays as it was.
+- Same safety as other saves: one transaction, request id (no double reactivation), Մատյան entry
+  «Վերականգնված է», a status-changed event (so automations / the parents' bot see it).
+- Optional after saving: offer a message to the parent (like after termination).
+- Size stays **small–medium** with the button (fees part needs tests: return in the same month, later month,
+  next year, with debt left).
 
 ---
 
