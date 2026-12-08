@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Shield, LogIn, UserPlus, Pencil, Trash2, KeyRound, ShieldCheck, Lock, ChevronDown, ChevronRight, Plus, Undo2, Users, Copy } from 'lucide-react';
 import { useT } from '../i18n';
 import { rpc, fmtDateTime, DataVersion } from '../lib';
 import { Badge, BrandLogo, Button, Field, Loading, Modal, Segmented, useAction, useClub, useConfirm, useToast } from './ui';
 import HostUnreachable from './HostUnreachable';
 import { leaveBridge } from './navContext';
+import { useDirtyClose } from './Nav';
 import CATALOG from '../../electron/permissions.json';
 import { FEATURES, useFeatures } from '../features';
 import { WebUserPanel, WebBadge } from './WebUserPanel';
@@ -444,6 +445,11 @@ function UserModal({ user, roles, groups, onClose, onSaved }) {
   const [perms, setPerms] = useState(() => new Set(user.is_admin ? [] : user.perms || []));
   const [scope, setScope] = useState(() => (user.groups ? new Set(user.groups) : null)); // null: all groups
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e });
+  // Password and ticks are typed in here: closing with edits asks first.
+  const start = useRef(null);
+  const now = JSON.stringify([f, [...perms].sort(), scope ? [...scope].sort() : null]);
+  if (start.current === null) start.current = now;
+  const closeAsk = useDirtyClose(now !== start.current, onClose);
   const role = roles.find((r) => r.id === Number(f.role_id)) || null;
   const base = useMemo(() => (role ? new Set(role.perms) : null), [role]);
 
@@ -470,11 +476,11 @@ function UserModal({ user, roles, groups, onClose, onSaved }) {
   return (
     <Modal
       title={user.first ? t('users.createAdmin') : isNew ? t('users.add') : f.full_name || f.username}
-      onClose={onClose}
+      onClose={closeAsk}
       width={f.is_admin ? 640 : 920}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={closeAsk}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={save} disabled={!f.username.trim() || (isNew && f.password.length < 4) || (scope && scope.size === 0)}>
             {t('common.save')}
           </Button>
@@ -571,17 +577,21 @@ function RoleModal({ role, onClose, onSaved }) {
   const act = useAction();
   const [name, setName] = useState(role.name || '');
   const [perms, setPerms] = useState(() => new Set(role.perms || []));
+  const start = useRef(null);
+  const now = JSON.stringify([name, [...perms].sort()]);
+  if (start.current === null) start.current = now;
+  const closeAsk = useDirtyClose(now !== start.current, onClose);
   const save = async () => {
     if (await act(() => rpc('roles.save', { id: role.id, name, perms: [...perms] }), t('common.saved'))) onSaved();
   };
   return (
     <Modal
       title={role.id ? role.name : t('roles.add')}
-      onClose={onClose}
+      onClose={closeAsk}
       width={920}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={closeAsk}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={save} disabled={!name.trim()}>
             {t('common.save')}
           </Button>

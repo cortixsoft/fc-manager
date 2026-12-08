@@ -84,6 +84,7 @@ export function NavProvider({ allowedPages, children }) {
   const [arrivedByBack, setArrivedByBack] = useState(false);
   const [canBack, setCanBack] = useState(false);
   const modals = useRef([]);
+  const closingModals = useRef(false);
   const guards = useRef(new Set());
   const allowedRef = useRef(allowedPages);
   allowedRef.current = allowedPages;
@@ -133,6 +134,8 @@ export function NavProvider({ allowedPages, children }) {
 
   // Runs `go` at once when nothing is unsaved (keeps it synchronous), else after the user agrees to lose it.
   const guarded = (go) => {
+    // A modal's own close handler runs while we close modals after the user already agreed: don't ask twice.
+    if (closingModals.current) return go();
     let text = null;
     for (const g of guards.current) text = text || g();
     if (!text) return go();
@@ -140,7 +143,12 @@ export function NavProvider({ allowedPages, children }) {
   };
 
   const closeModals = () => {
-    for (const close of [...modals.current].reverse()) close();
+    closingModals.current = true;
+    try {
+      for (const close of [...modals.current].reverse()) close();
+    } finally {
+      closingModals.current = false;
+    }
   };
 
   const nav = (page, params = {}) => {
@@ -253,8 +261,16 @@ export function useKept(name, initial) {
 
 // While `isDirty`, leaving the page (nav, Back, side menu, sign-out) asks first. textKey: a locale key for the question.
 export function useLeaveGuard(isDirty, textKey = 'nav.unsavedConfirm') {
-  const { registerGuard } = useContext(NavCtx);
+  const registerGuard = useContext(NavCtx)?.registerGuard; // none outside the app shell (sign-in gate)
   const latest = useRef({ isDirty, textKey });
   latest.current = { isDirty, textKey };
-  useEffect(() => registerGuard(() => (latest.current.isDirty ? latest.current.textKey : null)), [registerGuard]);
+  useEffect(() => (registerGuard ? registerGuard(() => (latest.current.isDirty ? latest.current.textKey : null)) : undefined), [registerGuard]);
+}
+
+// For a modal with a form: guards leaving the page while `dirty`, and returns the close handler for its ×, Escape,
+// backdrop, Cancel and Back, which asks first when dirty. Saving should call the plain onClose (nothing to lose then).
+export function useDirtyClose(dirty, onClose) {
+  useLeaveGuard(dirty);
+  const guardLeave = useContext(NavCtx)?.guardLeave;
+  return () => (dirty && guardLeave ? guardLeave(onClose) : onClose());
 }

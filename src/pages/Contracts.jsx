@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, FileSignature, FileText, Printer, FileDown, Trash2, Save, Download, Upload, Pencil, AlertTriangle, ExternalLink, CheckCircle2 } from 'lucide-react';
 import { useT } from '../i18n';
-import { useKept, useLeaveGuard } from '../components/Nav';
+import { useKept, useDirtyClose } from '../components/Nav';
 import { useAuth, useCan } from '../components/Auth';
 import { useColumns } from '../components/Columns';
 import { ContractsUploadModal } from '../components/ContractsUpload';
@@ -368,7 +368,7 @@ export function ContractModal({ id, onClose }) {
   const confirm = useConfirm();
   const [c, setC] = useState(null);
   const [dirty, setDirty] = useState(false);
-  useLeaveGuard(dirty);
+  const close = useDirtyClose(dirty, onClose);
 
   useEffect(() => {
     rpc('contracts.get', { id }).then(setC).catch(() => onClose());
@@ -394,7 +394,7 @@ export function ContractModal({ id, onClose }) {
   return (
     <Modal
       title={`${c.number ? `№ ${c.number} — ` : ''}${[c.first_name, c.last_name, c.patronymic].filter(Boolean).join(' ')}`}
-      onClose={onClose}
+      onClose={close}
       width={isWord ? 640 : 920}
       footer={
         <>
