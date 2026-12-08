@@ -93,9 +93,9 @@ few places that have a rule for it today.
     selected item that no longer exists is just dropped.
   - Tests for scroll + selection restore on the long lists (Students, Payments, Debts, reports, Մատյան).
 
-### Open questions for the owner
-- Report windows (Հաշվետվություններ): should Back from a student opened inside a report reopen that report
-  with the same dates and filters (proposed: yes)?
+- Reports (Հաշվետվություններ): checked 2026-12-08 — rows in reports do not open a student today, so nothing to
+  go back to there. If clickable report rows are added later, Back reopens the report with the same dates,
+  filters and scroll.
 
 ---
 
