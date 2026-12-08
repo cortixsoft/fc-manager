@@ -73,3 +73,32 @@ test('kept registry collects, unregisters and restores', async () => {
   r.setRestoring(null);
   assert.strictEqual(r.initial('search', ''), '');
 });
+
+test('back(isUsable) skips a page no longer allowed (role change) and returns the earlier usable one', async () => {
+  const { createHistory } = await import('../src/navHistory.mjs');
+  const { usableFor } = await import('../src/navRoute.mjs');
+  const h = createHistory();
+  const a = e('students'), b = e('payments'), c = e('students', { id: 3 });
+  h.push(a); h.push(b); h.push(c);
+  const allowed = ['students', 'groups']; // payments was taken away
+  assert.strictEqual(h.back(usableFor(allowed)), c);
+  assert.strictEqual(h.back(usableFor(allowed)), a);
+  assert.strictEqual(h.back(usableFor(allowed)), null);
+});
+
+test('toRoute sends a moved Settings tab to its own page; places round-trip', async () => {
+  const { toRoute, routeToPlace, placeToRoute } = await import('../src/navRoute.mjs');
+  assert.deepStrictEqual(toRoute('settings', { tab: 'club', x: 1 }), { page: 'club', x: 1 });
+  assert.deepStrictEqual(toRoute('settings', { tab: 'network' }), { page: 'settings', tab: 'network' });
+  const r = { page: 'students', id: 5, from: 'dashboard' };
+  assert.deepStrictEqual(routeToPlace(r), { page: 'students', params: { id: 5, from: 'dashboard' } });
+  assert.deepStrictEqual(placeToRoute(routeToPlace(r)), r);
+});
+
+test('collect skips a getter that throws', async () => {
+  const { createKeptRegistry } = await import('../src/keptRegistry.mjs');
+  const r = createKeptRegistry();
+  r.register('ok', () => 1);
+  r.register('bad', () => { throw new Error('x'); });
+  assert.deepStrictEqual(r.collect(), { ok: 1 });
+});

@@ -11,7 +11,12 @@ export function createKeptRegistry() {
     },
     collect() {
       const out = {};
-      for (const [name, get] of getters) out[name] = get();
+      // One broken getter must not break navigation: its key is just skipped.
+      for (const [name, get] of getters) {
+        try {
+          out[name] = get();
+        } catch {}
+      }
       return out;
     },
     setRestoring(kept) { restoring = kept || null; },

@@ -5,12 +5,14 @@ import { useAuth, useCan } from '../components/Auth';
 import { useRpc, rpc, todayIso, currentPeriod, addMonths, daysInMonth, weekday, fmtDate, fmtDateTime, money } from '../lib';
 import { Badge, Button, Empty, Field, Loading, Modal, Money, SearchBox, Segmented, useAction, useClub, useConfirm } from '../components/ui';
 import { EditingMark, useEditLock, useLocks } from '../components/Locks';
+import { useLeaveGuard, useNav } from '../components/Nav';
 
 // Marks that count as attended; anything else recorded counts as absent.
 const PRESENT = ['present', 'late'];
 
 export default function Attendance({ route, nav }) {
-  return route.groupId ? <GroupSheet groupId={route.groupId} nav={nav} /> : <GroupCards nav={nav} />;
+  // key: another group's sheet is a fresh one (its unsaved marks never carry over).
+  return route.groupId ? <GroupSheet key={route.groupId} groupId={route.groupId} nav={nav} /> : <GroupCards nav={nav} />;
 }
 
 // «Ներկայացված» once every training day of the month has saved attendance.
@@ -188,6 +190,7 @@ function GroupSheet({ groupId, nav }) {
   const t = useT();
   const act = useAction();
   const confirm = useConfirm();
+  const { back, canBack } = useNav();
   const [month, setMonth] = useShownMonth();
   const [readyMonth, setReadyMonth] = useState(null);
   const [draft, setDraft] = useState({}); // "studentId|date" -> 'present' | 'absent', changed but not saved yet
@@ -243,7 +246,9 @@ function GroupSheet({ groupId, nav }) {
     setDraft((d) => ({ ...d, [key]: current(key) === 'present' ? 'absent' : 'present' }));
   };
 
-  // Leaving or switching month drops unsaved marks, so ask first.
+  // Leaving the page (links, Back, side menu, sign-out) asks first through the shared guard.
+  useLeaveGuard(changes > 0, 'sheet.unsavedConfirm');
+  // Switching month also drops unsaved marks, so ask first (the page itself stays).
   const leave = async (go) => {
     if (changes && !(await confirm({ text: t('sheet.unsavedConfirm'), confirmLabel: t('sheet.discard') }))) return;
     setDraft({});
@@ -284,8 +289,8 @@ function GroupSheet({ groupId, nav }) {
   return (
     <>
       <div className="page-head" style={{ flexWrap: 'wrap', rowGap: 10 }}>
-        <Button variant="ghost" icon={ArrowLeft} onClick={() => leave(() => nav('attendance'))}>
-          {t('nav.attendance')}
+        <Button variant="ghost" icon={ArrowLeft} onClick={() => (canBack ? back() : nav('attendance'))}>
+          {canBack ? t('common.back') : t('nav.attendance')}
         </Button>
         <div>
           <h1 className="row" style={{ gap: 10 }}>
@@ -390,7 +395,7 @@ function GroupSheet({ groupId, nav }) {
                         href="#"
                         className="nowrap"
                         style={{ fontWeight: 500, textDecoration: 'none', color: 'inherit' }}
-                        onClick={(e) => (e.preventDefault(), leave(() => nav('students', { id: s.id })))}
+                        onClick={(e) => (e.preventDefault(), nav('students', { id: s.id }))}
                       >
                         {[s.first_name, s.last_name, s.patronymic].filter(Boolean).join(' ')}
                       </a>

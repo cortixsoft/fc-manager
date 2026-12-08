@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNav } from '../components/Nav';
 import {
   ArrowLeft, Pencil, Plus, FileSignature, Trash2, Phone, Cake, Shapes, CalendarPlus, Wallet, CalendarCheck, IdCard, UserRound, FileText, Users, StickyNote, FolderOpen, Upload, ExternalLink, Download, Stethoscope, FilePlus2, Printer, UserX, Link2, History, MessageCircle,
 } from 'lucide-react';
@@ -30,7 +31,8 @@ function DiscountBurst({ size = 24 }) {
   );
 }
 
-export default function StudentProfile({ id, nav, route }) {
+export default function StudentProfile({ id, nav }) {
+  const { back, canBack, arrivedByBack } = useNav();
   const studentForm = useStudentForm();
   const auth = useAuth();
   const can = auth.can;
@@ -55,6 +57,17 @@ export default function StudentProfile({ id, nav, route }) {
     };
   }, [data]);
 
+  // Back landed on a student who is gone (deleted since): step over it, once.
+  const skipGone = !!error && arrivedByBack;
+  const skipped = useRef(false);
+  useEffect(() => {
+    if (skipGone && !skipped.current) {
+      skipped.current = true;
+      back();
+    }
+  }, [skipGone]);
+
+  if (skipGone) return null;
   if (error) return <Empty title={t('error.NOT_FOUND')} action={<Button onClick={() => nav('students')}>{t('common.back')}</Button>} />;
   if (!data) return <Loading />;
   const s = data.student;
@@ -82,9 +95,9 @@ export default function StudentProfile({ id, nav, route }) {
   return (
     <>
       <div className="page-head">
-        {/* Opened from another page (e.g. «Այսօրվա վաճառքներ» on Reports): back goes there, not to the list. */}
-        <Button variant="ghost" icon={ArrowLeft} onClick={() => (route?.back ? nav(route.back.page, route.back.params) : nav(home))}>
-          {t(route?.back ? `nav.${route.back.page}` : ind ? 'nav.individual' : 'nav.students')}
+        {/* Back goes to where the user came from; with no history it goes to the list. */}
+        <Button variant="ghost" icon={ArrowLeft} onClick={() => (canBack ? back() : nav(home))}>
+          {canBack ? t('common.back') : t(ind ? 'nav.individual' : 'nav.students')}
         </Button>
         <div className="spacer" />
         {can(ind ? 'individual.delete' : 'students.delete') && (

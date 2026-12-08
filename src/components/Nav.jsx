@@ -1,0 +1,166 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../i18n';
+import { isConfirmOpen, useConfirm } from './ui';
+import { NavCtx } from './navContext';
+import { createHistory, samePlace } from '../navHistory.mjs';
+import { createKeptRegistry } from '../keptRegistry.mjs';
+import { placeToRoute, routeToPlace, toRoute, usableFor } from '../navRoute.mjs';
+
+export { useModalBack } from './navContext';
+
+export const useNav = () => useContext(NavCtx);
+
+// Holds the current place, the Back history, the kept-state registry, open modals and leave guards.
+// allowedPages: page ids this user may open (a history entry for another page is skipped by Back).
+// It is mounted inside the sign-in gate, so login / logout / switch user remount it: a fresh history on `students`.
+export function NavProvider({ allowedPages, children }) {
+  const t = useT();
+  const confirm = useConfirm();
+  const history = useRef(null);
+  const registry = useRef(null);
+  if (!history.current) history.current = createHistory({ max: 50 });
+  if (!registry.current) registry.current = createKeptRegistry();
+
+  const [route, setRoute] = useState({ page: 'students' });
+  const routeRef = useRef(route);
+  const [arrivedByBack, setArrivedByBack] = useState(false);
+  const [canBack, setCanBack] = useState(false);
+  const modals = useRef([]);
+  const guards = useRef(new Set());
+  const allowedRef = useRef(allowedPages);
+  allowedRef.current = allowedPages;
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const show = (r, byBack) => {
+    routeRef.current = r;
+    setRoute(r);
+    setArrivedByBack(byBack);
+    setCanBack(history.current.canBack());
+  };
+
+  // Restoring ends once the new page has mounted (its useKept initial values were read while rendering).
+  useEffect(() => {
+    registry.current.setRestoring(null);
+  }, [route]);
+
+  const registerModal = useCallback((close) => {
+    modals.current.push(close);
+    return () => {
+      modals.current = modals.current.filter((c) => c !== close);
+    };
+  }, []);
+
+  const registerGuard = useCallback((getText) => {
+    guards.current.add(getText);
+    return () => guards.current.delete(getText);
+  }, []);
+
+  // Runs `go` at once when nothing is unsaved (keeps it synchronous), else after the user agrees to lose it.
+  const guarded = (go) => {
+    let text = null;
+    for (const g of guards.current) text = text || g();
+    if (!text) return go();
+    return confirmRef.current({ text: tRef.current(text), confirmLabel: tRef.current('sheet.discard') }).then((ok) => ok && go());
+  };
+
+  const closeModals = () => {
+    for (const close of [...modals.current].reverse()) close();
+  };
+
+  const nav = (page, params = {}) => {
+    const target = toRoute(page, params);
+    if (samePlace(routeToPlace(routeRef.current), routeToPlace(target))) return;
+    guarded(() => {
+      // Collected before the modals close, so their pages' state is still what the user saw.
+      const entry = { ...routeToPlace(routeRef.current), kept: registry.current.collect(), scroll: {} };
+      closeModals();
+      history.current.push(entry);
+      registry.current.setRestoring(null);
+      show(target, false);
+    });
+  };
+
+  const back = () => {
+    if (modals.current.length) return modals.current[modals.current.length - 1]();
+    if (!history.current.canBack()) return;
+    guarded(() => {
+      const entry = history.current.back(usableFor(allowedRef.current));
+      if (!entry) return setCanBack(false);
+      registry.current.setRestoring(entry.kept);
+      show(placeToRoute(entry), true);
+    });
+  };
+
+  // A side-menu click: a fresh start, nothing restored (even when it is the item already open).
+  const reset = (page = 'students') => {
+    guarded(() => {
+      closeModals();
+      history.current.reset();
+      registry.current.setRestoring(null);
+      show(toRoute(page), false);
+    });
+  };
+
+  // Sign out / switch user ask first when something is unsaved; the gate remounts us on the sign-in screen.
+  const guardLeave = (go) => guarded(go);
+
+  // The listeners must call the newest closures: keep them in a ref, register once.
+  const latest = useRef({});
+  latest.current = { back };
+  useEffect(() => {
+    const onMouseDown = (e) => e.button === 3 && e.preventDefault();
+    const onMouseUp = (e) => {
+      if (e.button !== 3) return;
+      e.preventDefault();
+      if (!isConfirmOpen()) latest.current.back();
+    };
+    const onKey = (e) => {
+      if (!(e.altKey && e.key === 'ArrowLeft') || e.repeat || e.ctrlKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault();
+      if (!isConfirmOpen()) latest.current.back();
+    };
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  const value = {
+    route,
+    nav,
+    back,
+    canBack,
+    reset,
+    arrivedByBack,
+    guardLeave,
+    registry: registry.current,
+    registerModal,
+    registerGuard,
+  };
+  return <NavCtx.Provider value={value}>{children}</NavCtx.Provider>;
+}
+
+// Like useState, but the value is kept with the place in the Back history and restored when Back returns to it.
+export function useKept(name, initial) {
+  const { registry } = useContext(NavCtx);
+  const [value, setValue] = useState(() => registry.initial(name, typeof initial === 'function' ? initial() : initial));
+  const latest = useRef(value);
+  latest.current = value;
+  useEffect(() => registry.register(name, () => latest.current), [registry, name]);
+  return [value, setValue];
+}
+
+// While `isDirty`, leaving the page (nav, Back, side menu, sign-out) asks first. textKey: a locale key for the question.
+export function useLeaveGuard(isDirty, textKey = 'nav.unsavedConfirm') {
+  const { registerGuard } = useContext(NavCtx);
+  const latest = useRef({ isDirty, textKey });
+  latest.current = { isDirty, textKey };
+  useEffect(() => registerGuard(() => (latest.current.isDirty ? latest.current.textKey : null)), [registerGuard]);
+}

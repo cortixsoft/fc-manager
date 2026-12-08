@@ -8,8 +8,9 @@ import { Avatar, Button, Empty, Loading, Modal, Money, Segmented, useClub } from
 import { chargeLabel, MethodTag, PAYMENT_METHODS } from './Payments';
 import { ReportsModal } from '../components/Reports';
 import { useReadOnly } from '../platform';
+import { useKept } from '../components/Nav';
 
-export default function Dashboard({ nav: navTo, route }) {
+export default function Dashboard({ nav: navTo }) {
   const t = useT();
   // The web page is read-only: no write buttons, and rows / cards are plain text instead of links.
   const readOnly = useReadOnly();
@@ -21,7 +22,7 @@ export default function Dashboard({ nav: navTo, route }) {
   const [exporting, setExporting] = useState(false);
   const [chartMode, setChartMode] = useState('paid'); // 'paid': by payment date · 'fees': by the month the fee is for
   // Back from a student opened in «Այսօրվա վաճառքներ»: the list opens again, on the same day and «mine» choice.
-  const [showToday, setShowToday] = useState(route?.sales || false);
+  const [showToday, setShowToday] = useKept('sales', false);
   const canExcel = useCan('reports.view'); // «Հաշվետվություններ» (the reports to Excel)
   const canRemind = useCan('payments.remind'); // messages to the debtors' parents
   if (!data) return <Loading />;
@@ -32,7 +33,7 @@ export default function Dashboard({ nav: navTo, route }) {
 
   return (
     <div className="fill-page dash-page">
-      {showToday && <TodaySalesModal nav={nav} readOnly={readOnly} initial={showToday === true ? null : showToday} onClose={() => setShowToday(false)} />}
+      {showToday && <TodaySalesModal nav={nav} readOnly={readOnly} initial={showToday === true ? null : showToday} onChange={setShowToday} onClose={() => setShowToday(false)} />}
       <div className="page-head">
         <div>
           <h1>{t('nav.dashboard')}</h1>
@@ -178,7 +179,7 @@ export default function Dashboard({ nav: navTo, route }) {
             ) : (
               <div className="list">
                 {data.recentPayments.map((p) => (
-                  <div key={p.id} className={`list-item ${link}`} onClick={() => nav('students', { id: p.student_id, from: 'dashboard', back: { page: 'dashboard' } })}>
+                  <div key={p.id} className={`list-item ${link}`} onClick={() => nav('students', { id: p.student_id, from: 'dashboard' })}>
                     <Avatar first={p.first_name} last={p.last_name} seed={p.student_id} size={30} />
                     <div className="grow">
                       <div>
@@ -213,7 +214,7 @@ export default function Dashboard({ nav: navTo, route }) {
             ) : (
               <div className="list">
                 {data.debtors.map((d) => (
-                  <div key={d.id} className={`list-item ${link}`} onClick={() => nav('students', { id: d.id, from: 'dashboard', back: { page: 'dashboard' } })}>
+                  <div key={d.id} className={`list-item ${link}`} onClick={() => nav('students', { id: d.id, from: 'dashboard' })}>
                     <Avatar first={d.first_name} last={d.last_name} seed={d.id} size={30} />
                     <div className="grow">
                       <div>
@@ -396,12 +397,14 @@ function DebtorsMessageButton() {
 // «Այսօրվա վաճառքներ» opened: today's payments in the order they were taken, numbered, with the exact time.
 // When users sign in, first only the ones this user took («Իմ վճարումները»), or everyone's.
 // Any of the last 7 days can be picked instead of today, or all 7 together.
-function TodaySalesModal({ nav, readOnly, initial, onClose }) {
+function TodaySalesModal({ nav, readOnly, initial, onChange, onClose }) {
   const t = useT();
   const { currency } = useClub();
   const [mine, setMine] = useState(initial ? initial.mine : true);
   const today = todayIso();
   const [day, setDay] = useState(initial?.day || today); // a date, or 'week'
+  // Reports the day / «mine» choice up, so the page keeps it for Back.
+  useEffect(() => onChange?.({ day, mine }), [day, mine]);
   const canAll = useCan('reports.salesAll'); // everyone's sales, not only one's own
   const { data } = useRpc('dashboard.today.list', { mine, date: day });
   const lastDays = Array.from({ length: 7 }, (_, i) => addDays(today, -i)); // today first
@@ -422,9 +425,8 @@ function TodaySalesModal({ nav, readOnly, initial, onClose }) {
   });
   const showWho = data && !data.mine;
   const open = (r) => {
-    onClose();
-    // «Back» on the profile returns here, to this list (not to the students list).
-    nav('students', { id: r.student_id, from: 'dashboard', back: { page: 'dashboard', params: { sales: { day, mine } } } });
+    // nav closes this window itself; Back restores it through the kept `sales` state.
+    nav('students', { id: r.student_id, from: 'dashboard' });
   };
   return (
     <Modal
