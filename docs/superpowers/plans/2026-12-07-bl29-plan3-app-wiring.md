@@ -308,4 +308,4 @@ restore of an older DB vs the server's reset counter (server reply carries reset
 restore marker bumps counters +1000 and kills old invites once), activity flood and IPs (upload/fetch events not
 imported, IP only in meta). Also: deep money strip, stop aborts uploads, early refusals recognised, per-start data stamp,
 rid-safe invite, currency in the extract meta. QA found the web policy was never passed to the sender (dde51ef, fixed).
-Open for the owner: money for users with reports.view but no payments.view — see the BL-29 summary.
+Owner decision 2026-12-08 (QA F2): report amounts for a reports.view user without payments.view stay as in the app — no change.

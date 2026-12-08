@@ -37,7 +37,7 @@ without the club's data becoming readable on our server.
 - Our server (or someone who breaks into it, or a copy of its disk / backups) can read any club's report data or the
   key that opens it.
 - A web user sees something their app permissions hide (e.g. parents' phones without `students.personal`, amounts
-  without `payments.view`, other cashiers' sales without `reports.salesAll`) — **including in the downloaded file**,
+  the app's Reports page doesn't show them, other cashiers' sales without `reports.salesAll`) — **including in the downloaded file**,
   not only on screen.
 - The extract contains data no report shows to that user (files, contracts' text, passwords, tokens…). Parents'
   document / ՀԾՀ numbers, addresses and notes are shown **exactly as in the app** for that user's permissions (owner,
@@ -138,8 +138,9 @@ builds extract for user U  ──lock──► extract_U.fcmrpt (locked to U's p
   and at once after a web user is (re)activated or their permissions change. Only on the host PC; secondary PCs
   never build or upload. Built off the main thread / in small steps so the app stays responsive.
 - Content: a new SQLite file with **only the tables and columns the Reports page and report sheets read**, then
-  redacted for U: e.g. `PERSONAL_FIELDS` blanked without `students.personal`, money columns blanked without
-  `payments.view`, other users' sales removed without `reports.salesAll`, report kinds U can't open
+  redacted for U: e.g. `PERSONAL_FIELDS` blanked without `students.personal`, amounts exactly as the app's own
+  Reports page shows them to U — a `reports.view` user without `payments.view` sees the same report amounts as in the
+  app (owner, 2026-12-08); money in activity-log details/meta stays hidden without `payments.view`; other users' sales removed without `reports.salesAll`, report kinds U can't open
   (e.g. `salesAnalysis` without `reports.sales`) have no data. Personal fields (incl. document / ՀԾՀ numbers,
   addresses) and notes follow the app exactly (owner, 2026-12-07). Never in any extract: files, contracts' text,
   passwords, sessions, config secrets, tokens, Telegram links, outbox, telemetry. Plus a small `meta` table: club name,
