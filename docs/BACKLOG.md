@@ -806,7 +806,7 @@ plan above:
 
 ## BL-17 · New monthly fee from January 2027 (30 000 → 25 000, non-competition groups)
 
-**Priority:** P1 (deadline) · **Added:** 2026-12-05 · **Status:** idea, plan proposed · **Size:** small–medium (~3–5 days incl. QA)
+**Priority:** P1 (deadline) · **Added:** 2026-12-05 · **Status:** on hold (owner, 2026-12-08: waiting a bit longer for the client's answers; if too late for the 15 Dec release, use the by-hand fallback in January) · plan proposed · **Size:** small–medium (~3–5 days incl. QA)
 
 ### What the client wants
 From **January 2027** every student of a **non-competition** group pays **25 000** a month instead of
