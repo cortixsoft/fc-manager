@@ -84,8 +84,16 @@ few places that have a rule for it today.
 6. Tests: open student from Payments / Debts / a report / a group / another student → Back returns there with
    filters kept; deleted target skipped; unsaved-changes guard; side-menu reset.
 
+### Decided (owner, 2026-12-08)
+- **Back shows the page exactly as you left it:** same scroll position (page and inner lists / tables),
+  same sub-tab, filters, search, and the same **selected** rows / items (ticked students, highlighted row,
+  opened expanders). E.g. scroll down the Students list, tick 3 students, open one → Back = same place, same
+  3 ticked, scrolled to the same row.
+  - If the list changed meanwhile (new / removed rows), scroll to the same item if it is still there; a
+    selected item that no longer exists is just dropped.
+  - Tests for scroll + selection restore on the long lists (Students, Payments, Debts, reports, Մատյան).
+
 ### Open questions for the owner
-- Should Back also restore the **scroll position** and opened sub-tab (proposed: yes)?
 - Report windows (Հաշվետվություններ): should Back from a student opened inside a report reopen that report
   with the same dates and filters (proposed: yes)?
 
