@@ -15,6 +15,7 @@ import {
   useAction, useClub, useConfirm,
 } from '../components/ui';
 import { useEditLock } from '../components/Locks';
+import { useKept } from '../components/Nav';
 import { openStoredFile } from '../components/Absence';
 
 // Payment methods the club accepts, in the order shown; the first is the default.
@@ -122,11 +123,12 @@ export default function Payments({ route, nav }) {
 function ChargesView({ preset, nav }) {
   const auth = useAuth();
   const t = useT();
-  const [status, setStatus] = useState(preset || 'all');
-  const [kind, setKind] = useState('');
-  const [period, setPeriod] = useState(preset === 'paid' ? currentPeriod() : '');
-  const [groupId, setGroupId] = useState('');
-  const [search, setSearch] = useState('');
+  // Kept with the Back history; the route's `preset` only sets the initial values on a fresh open.
+  const [status, setStatus] = useKept('payments.status', preset || 'all');
+  const [kind, setKind] = useKept('payments.kind', '');
+  const [period, setPeriod] = useKept('payments.period', preset === 'paid' ? currentPeriod() : '');
+  const [groupId, setGroupId] = useKept('payments.groupId', '');
+  const [search, setSearch] = useKept('payments.search', '');
   const [creating, setCreating] = useState(false);
   const { data: groups } = useRpc('groups.list');
   const { data, loading } = useRpc('charges.list', {
@@ -229,11 +231,11 @@ export function ChargesTable({ rows, showStudent, selectable, onOpenStudent, stu
   const act = useAction();
   const confirm = useConfirm();
   const club = useClub();
-  const [selected, setSelected] = useState(() => new Set());
+  const [selected, setSelected] = useKept('charges.selected', () => new Set());
   const [paying, setPaying] = useState(null);
   const [editing, setEditing] = useState(null);
 
-  // Drop selections that disappeared after a refresh.
+  // Drop selections that disappeared after a refresh (this table is only drawn once its rows are loaded).
   useEffect(() => {
     setSelected((s) => new Set([...s].filter((id) => rows.some((r) => r.id === id && r.status === 'unpaid'))));
   }, [rows]);
@@ -458,7 +460,7 @@ export function ChargesTable({ rows, showStudent, selectable, onOpenStudent, stu
           </thead>
           <tbody>
             {rows.map((c, i) => (
-              <tr key={c.id} className={selected.has(c.id) ? 'selected' : ''}>
+              <tr key={c.id} data-row-id={c.id} className={selected.has(c.id) ? 'selected' : ''}>
                 {columns.map((col) => (
                   <Fragment key={col.id}>{col.cell(c, i)}</Fragment>
                 ))}

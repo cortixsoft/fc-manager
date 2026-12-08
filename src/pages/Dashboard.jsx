@@ -20,9 +20,9 @@ export default function Dashboard({ nav: navTo }) {
   const { currency } = useClub();
   const { data } = useRpc('dashboard.summary');
   const [exporting, setExporting] = useState(false);
-  const [chartMode, setChartMode] = useState('paid'); // 'paid': by payment date · 'fees': by the month the fee is for
+  const [chartMode, setChartMode] = useKept('dash.chartMode', 'paid'); // 'paid': by payment date · 'fees': by the month the fee is for
   // Back from a student opened in «Այսօրվա վաճառքներ»: the list opens again, on the same day and «mine» choice.
-  const [showToday, setShowToday] = useKept('sales', false);
+  const [showToday, setShowToday] = useKept('dash.sales', false);
   const canExcel = useCan('reports.view'); // «Հաշվետվություններ» (the reports to Excel)
   const canRemind = useCan('payments.remind'); // messages to the debtors' parents
   if (!data) return <Loading />;

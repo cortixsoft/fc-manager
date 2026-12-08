@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNav } from '../components/Nav';
+import { useKept, useNav } from '../components/Nav';
 import {
   ArrowLeft, Pencil, Plus, FileSignature, Trash2, Phone, Cake, Shapes, CalendarPlus, Wallet, CalendarCheck, IdCard, UserRound, FileText, Users, StickyNote, FolderOpen, Upload, ExternalLink, Download, Stethoscope, FilePlus2, Printer, UserX, Link2, History, MessageCircle,
 } from 'lucide-react';
@@ -44,7 +44,7 @@ export default function StudentProfile({ id, nav }) {
   const confirm = useConfirm();
   const { currency } = useClub();
   const { data, error } = useRpc('students.get', { id });
-  const [tab, setTab] = useState(() => (seesPayments ? 'payments' : 'info')); // a student opens on their payments
+  const [tab, setTab] = useKept('profile.tab', () => (seesPayments ? 'payments' : 'info')); // a student opens on their payments
   const [modal, setModal] = useState(null);
 
   const totals = useMemo(() => {
