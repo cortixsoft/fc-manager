@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
+import { useDirtyClose } from '../components/Nav';
 import {
   ChevronLeft, ChevronRight, Copy, Printer, FileSpreadsheet, CalendarPlus, MapPin, AlertTriangle, RotateCcw, Trash2, CalendarRange, Users, Pencil,
 } from 'lucide-react';
@@ -511,6 +512,8 @@ function PitchesModal({ pitches, onClose }) {
   const act = useAction();
   const lock = useEditLock('schedule:pitches');
   const [text, setText] = useState(pitches.join('\n'));
+  const start = useRef(text);
+  const closeAsk = useDirtyClose(text !== start.current, onClose);
   const save = async () => {
     if (await act(() => rpc('schedule.savePitches', { names: text.split('\n') }), t('common.saved'))) onClose();
   };
@@ -518,11 +521,11 @@ function PitchesModal({ pitches, onClose }) {
     <Modal
       title={t('schedule.pitches')}
       lock={lock}
-      onClose={onClose}
+      onClose={closeAsk}
       width={420}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={closeAsk}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={save}>
             {t('common.save')}
           </Button>

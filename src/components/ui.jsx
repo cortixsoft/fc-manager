@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, CheckCircle2, AlertCircle, Search, Inbox, MoreHorizontal, Shield, Minus, CircleX } from 'lucide-react';
 import { avatarColor, money, rpc } from '../lib';
 import { useT } from '../i18n';
+import { useModalBack } from './navContext';
 
 export function Button({ variant, size, icon: Icon, children, className = '', ...rest }) {
   const cls = ['btn', variant, size, !children && Icon ? 'icon' : '', className].filter(Boolean).join(' ');
@@ -27,7 +28,12 @@ export function Field({ label, hint, children, className = '' }) {
 // lock: from useEditLock — shows who is editing, and makes the form read-only while someone else is.
 const minimizeLabel = () => (document.documentElement.lang === 'en' ? 'Minimize' : 'Փոքրացնել');
 // onMinimize: a «minimize» button; hidden: minimized — not shown, but everything in it is kept.
-export function Modal({ title, onClose, children, footer, width = 560, lock, onMinimize, hidden }) {
+// busy: a save/payment is in flight — Back is swallowed (still registered, so it doesn't leave the page either).
+// Back minimizes a minimizable window instead of closing it, so typed data is never lost.
+const noop = () => {};
+export function Modal({ title, onClose: onCloseProp, children, footer, width = 560, lock, onMinimize, hidden, busy }) {
+  const onClose = busy ? noop : onCloseProp; // also ×, Escape and the backdrop while busy
+  useModalBack(busy ? noop : onMinimize || onCloseProp, !hidden);
   useEffect(() => {
     if (hidden) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose?.();
@@ -318,9 +324,19 @@ export function ToastProvider({ children }) {
 const ConfirmCtx = createContext(null);
 export const useConfirm = () => useContext(ConfirmCtx);
 
+// True while a confirm window is up: the global Back (mouse / Alt+←) must leave it alone.
+let confirmOpen = false;
+export const isConfirmOpen = () => confirmOpen;
+
 export function ConfirmProvider({ children }) {
   const t = useT();
   const [req, setReq] = useState(null);
+  useEffect(() => {
+    confirmOpen = !!req;
+    return () => {
+      confirmOpen = false;
+    };
+  }, [req]);
   const confirm = useCallback(
     (opts) => new Promise((resolve) => setReq({ ...(typeof opts === 'string' ? { text: opts } : opts), resolve })),
     []

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { monthLine } from '../monthLine.mjs';
 import { Plus, Download, Wallet, CheckCircle2, Pencil, Ban, RotateCcw, Trash2, Printer, Package, Receipt, Undo2, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT, monthName } from '../i18n';
@@ -15,6 +15,7 @@ import {
   useAction, useClub, useConfirm,
 } from '../components/ui';
 import { useEditLock } from '../components/Locks';
+import { useKept, useDirtyClose } from '../components/Nav';
 import { openStoredFile } from '../components/Absence';
 
 // Payment methods the club accepts, in the order shown; the first is the default.
@@ -122,11 +123,12 @@ export default function Payments({ route, nav }) {
 function ChargesView({ preset, nav }) {
   const auth = useAuth();
   const t = useT();
-  const [status, setStatus] = useState(preset || 'all');
-  const [kind, setKind] = useState('');
-  const [period, setPeriod] = useState(preset === 'paid' ? currentPeriod() : '');
-  const [groupId, setGroupId] = useState('');
-  const [search, setSearch] = useState('');
+  // Kept with the Back history; the route's `preset` only sets the initial values on a fresh open.
+  const [status, setStatus] = useKept('payments.status', preset || 'all');
+  const [kind, setKind] = useKept('payments.kind', '');
+  const [period, setPeriod] = useKept('payments.period', preset === 'paid' ? currentPeriod() : '');
+  const [groupId, setGroupId] = useKept('payments.groupId', '');
+  const [search, setSearch] = useKept('payments.search', '');
   const [creating, setCreating] = useState(false);
   const { data: groups } = useRpc('groups.list');
   const { data, loading } = useRpc('charges.list', {
@@ -229,11 +231,11 @@ export function ChargesTable({ rows, showStudent, selectable, onOpenStudent, stu
   const act = useAction();
   const confirm = useConfirm();
   const club = useClub();
-  const [selected, setSelected] = useState(() => new Set());
+  const [selected, setSelected] = useKept('charges.selected', () => new Set());
   const [paying, setPaying] = useState(null);
   const [editing, setEditing] = useState(null);
 
-  // Drop selections that disappeared after a refresh.
+  // Drop selections that disappeared after a refresh (this table is only drawn once its rows are loaded).
   useEffect(() => {
     setSelected((s) => new Set([...s].filter((id) => rows.some((r) => r.id === id && r.status === 'unpaid'))));
   }, [rows]);
@@ -458,7 +460,7 @@ export function ChargesTable({ rows, showStudent, selectable, onOpenStudent, stu
           </thead>
           <tbody>
             {rows.map((c, i) => (
-              <tr key={c.id} className={selected.has(c.id) ? 'selected' : ''}>
+              <tr key={c.id} data-row-id={c.id} className={selected.has(c.id) ? 'selected' : ''}>
                 {columns.map((col) => (
                   <Fragment key={col.id}>{col.cell(c, i)}</Fragment>
                 ))}
@@ -615,7 +617,21 @@ export function PayModal({ charges, student, onClose, onDone }) {
   const canDiscount = useCan('payments.waive'); // taking less than owed
   const valid = charges.every((c) => Number(amounts[c.id]) > 0 && (canDiscount || Number(amounts[c.id]) >= c.amount));
   const nameOf = (c) => (c.first_name ? `${c.first_name} ${c.last_name}` : student ? `${student.first_name} ${student.last_name}` : '');
+  // busy: payment/receipt in flight — Back must not close the window (the cashier could take it twice).
+  const [busy, setBusy] = useState(false);
+  const start = useRef({ method, paidAt, amounts: JSON.stringify(amounts) });
+  const dirty = method !== start.current.method || paidAt !== start.current.paidAt || JSON.stringify(amounts) !== start.current.amounts;
+  const closeAsk = useDirtyClose(dirty && !busy, onClose);
   const pay = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await payNow();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const payNow = async () => {
     // Real ՀԴՄ: one receipt per student first; that student's payment is saved only when the ՀԴՄ confirms.
     if (hdm.device) {
       const groups = new Map();
@@ -682,12 +698,13 @@ export function PayModal({ charges, student, onClose, onDone }) {
     <Modal
       title={t('payments.markPaid')}
       lock={lock}
-      onClose={onClose}
+      onClose={closeAsk}
+      busy={busy}
       width={480}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" icon={CheckCircle2} onClick={pay} disabled={!valid}>
+          <Button onClick={closeAsk}>{t('common.cancel')}</Button>
+          <Button variant="primary" icon={CheckCircle2} onClick={pay} disabled={!valid || busy}>
             {t('payments.confirmPaid', { amount: '' })} <Money value={total} />
           </Button>
         </>

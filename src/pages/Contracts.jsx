@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, FileSignature, FileText, Printer, FileDown, Trash2, Save, Download, Upload, Pencil, AlertTriangle, ExternalLink, CheckCircle2 } from 'lucide-react';
 import { useT } from '../i18n';
+import { useKept, useDirtyClose } from '../components/Nav';
 import { useAuth, useCan } from '../components/Auth';
 import { useColumns } from '../components/Columns';
 import { ContractsUploadModal } from '../components/ContractsUpload';
@@ -111,7 +112,7 @@ export default function Contracts({ route }) {
   const t = useT();
   const auth = useAuth();
   const canUpload = auth.canAny('students.files', 'contracts.edit'); // signed contracts' scans
-  const [tab, setTab] = useState('contracts');
+  const [tab, setTab] = useKept('contracts.tab', 'contracts');
   const [uploading, setUploading] = useState(false); // «Ներբեռնել պայմանագրեր»
   return (
     <>
@@ -144,8 +145,8 @@ export default function Contracts({ route }) {
 function ContractList({ openId }) {
   const canEdit = useCan('contracts.edit');
   const t = useT();
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState(null);
+  const [search, setSearch] = useKept('contracts.search', '');
+  const [status, setStatus] = useKept('contracts.status', null);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(openId || null);
   const { data, loading } = useRpc('contracts.list', { search, status });
@@ -237,7 +238,7 @@ function ContractList({ openId }) {
             </thead>
             <tbody>
               {data.map((c) => (
-                <tr key={c.id} className="click" onClick={() => setOpen(c.id)}>
+                <tr key={c.id} data-row-id={c.id} className="click" onClick={() => setOpen(c.id)}>
                   {columns.map((col) => (
                     <Fragment key={col.id}>{col.cell(c)}</Fragment>
                   ))}
@@ -281,25 +282,36 @@ export function NewContractModal({ studentId: fixed, onClose, onCreated }) {
 
   const missing = student ? CONTRACT_FIELDS.filter(([key]) => !student[key]).map(([, label]) => t(label)) : [];
 
+  // busy: creating — Back/×/Escape must not close the window mid-save. dirty: something picked or changed by hand.
+  const [busy, setBusy] = useState(false);
+  const dirty = (!fixed && !!studentId) || startTouched || contractDate !== todayIso();
+  const closeAsk = useDirtyClose(dirty && !busy, onClose);
   const create = async () => {
-    const r = await act(
-      () => rpc('contracts.create', { studentId, docTemplateId: Number(templateId), contractDate, startDate }),
-      t('contracts.created')
-    );
-    if (!r) return;
-    await act(() => downloadContract(r.id));
-    onCreated(r.id);
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await act(
+        () => rpc('contracts.create', { studentId, docTemplateId: Number(templateId), contractDate, startDate }),
+        t('contracts.created')
+      );
+      if (!r) return;
+      await act(() => downloadContract(r.id));
+      onCreated(r.id);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <Modal
       title={t('contracts.new')}
-      onClose={onClose}
+      onClose={closeAsk}
+      busy={busy}
       width={640}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" icon={FileDown} onClick={create} disabled={!studentId || !templateId || !contractDate}>
+          <Button onClick={closeAsk}>{t('common.cancel')}</Button>
+          <Button variant="primary" icon={FileDown} onClick={create} disabled={!studentId || !templateId || !contractDate || busy}>
             {t('contracts.create')}
           </Button>
         </>
@@ -367,6 +379,7 @@ export function ContractModal({ id, onClose }) {
   const confirm = useConfirm();
   const [c, setC] = useState(null);
   const [dirty, setDirty] = useState(false);
+  const close = useDirtyClose(dirty, onClose);
 
   useEffect(() => {
     rpc('contracts.get', { id }).then(setC).catch(() => onClose());
@@ -392,7 +405,7 @@ export function ContractModal({ id, onClose }) {
   return (
     <Modal
       title={`${c.number ? `№ ${c.number} — ` : ''}${[c.first_name, c.last_name, c.patronymic].filter(Boolean).join(' ')}`}
-      onClose={onClose}
+      onClose={close}
       width={isWord ? 640 : 920}
       footer={
         <>

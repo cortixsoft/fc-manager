@@ -3,6 +3,7 @@
 // = 4 lessons) and a row of days: a lesson given is marked on its date with its number (1, 2, 3…). A lesson from
 // another month can count toward this month's package (e.g. 29.09 for October); it gets its own column.
 import { useMemo, useState } from 'react';
+import { useKept } from '../components/Nav';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, UserRound, CalendarPlus, CheckCircle2, Check, X } from 'lucide-react';
 import { useT, monthName } from '../i18n';
 import { useAuth } from '../components/Auth';
@@ -40,21 +41,17 @@ function useIndividualOptions() {
   return { prices: data?.prices || {}, coaches };
 }
 
-// The month shown, kept while moving to other pages and back.
-let shownMonth = null;
-
 export default function Individual({ nav }) {
   const t = useT();
   const auth = useAuth();
   const act = useAction();
   const confirm = useConfirm();
-  const [month, setMonthState] = useState(shownMonth || currentPeriod());
-  const setMonth = (m) => setMonthState((shownMonth = m));
+  const [month, setMonth] = useKept('individual.month', currentPeriod);
   const { data, loading } = useRpc('individual.list', { month });
   const coaches = useCoaches(data?.students || []);
   const [adding, setAdding] = useState(false);
-  const [q, setQ] = useState('');
-  const [coach, setCoach] = useState('');
+  const [q, setQ] = useKept('individual.q', '');
+  const [coach, setCoach] = useKept('individual.coach', '');
   const [editing, setEditing] = useState(null); // the student being edited
   const [paying, setPaying] = useState(null); // { student, charge }
   const [otherDate, setOtherDate] = useState(null); // the student a lesson on another date is added for
@@ -166,7 +163,7 @@ export default function Individual({ nav }) {
             <div className="spacer" />
             <span className="small muted">{t('individual.cellHint')}</span>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap" data-keep-scroll="individual">
             <table className="table ind-sheet">
               <thead>
                 <tr>
@@ -207,7 +204,7 @@ export default function Individual({ nav }) {
                   const used = r.lessons.length;
                   const number = new Map(r.lessons.map((l, n) => [l.date, n + 1]));
                   return (
-                    <tr key={r.id} className={`${r.status === 'inactive' ? 'ind-inactive' : ''} ${canProfile ? 'click' : ''}`} onClick={() => openProfile(r)}>
+                    <tr key={r.id} data-row-id={r.id} className={`${r.status === 'inactive' ? 'ind-inactive' : ''} ${canProfile ? 'click' : ''}`} onClick={() => openProfile(r)}>
                       <td className="sticky-col ind-idx num muted">{i + 1}</td>
                       <td className="sticky-col ind-name">
                         <a

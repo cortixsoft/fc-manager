@@ -47,6 +47,8 @@ const CLOUD_DAILY_KEEP = 14;
 let win = null;
 let tray = null;
 let quitting = false;
+// The 3 s "sign out anyway" after the window's × (see win.on('close')); the page can hold it to ask about unsaved work.
+let logoutTimer = null;
 let authToken = null; // this PC's sign-in session (kept in config only with "remember me") // true once the app is really quitting (not just hiding to the tray)
 let config = null;
 let db = null;
@@ -726,7 +728,8 @@ function createWindow() {
     toPage('logout-requested');
     // In case the page could not do it itself: forget that sign-in here too (not a newer one).
     const was = authToken;
-    setTimeout(() => {
+    clearTimeout(logoutTimer);
+    logoutTimer = setTimeout(() => {
       if (!was || authToken !== was) return;
       authToken = null;
       delete config.authToken;
@@ -1062,6 +1065,13 @@ function registerIpc() {
     updater.install();
   });
 
+  // The page has unsaved work at ×: stop the forced sign-out and bring the window back to ask. If the user
+  // cancels, the window simply stays open and signed in; if they agree, the page signs out itself.
+  handle('app:holdLogout', () => {
+    clearTimeout(logoutTimer);
+    showWindow();
+    return true;
+  });
   // The user confirmed "Quit" in the app's own window.
   handle('app:confirmClose', () => {
     quitting = true;

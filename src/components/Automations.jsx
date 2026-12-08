@@ -1,11 +1,12 @@
 // «Ավտոմատացումներ» (Settings): the owner's own rules — When (a trigger) → If (conditions) → Then (actions).
 // The rules run on the main computer for everyone's saves (electron/automations.js); this screen lists them,
 // edits them and shows what each run did.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Workflow, Plus, Pencil, Trash2, History, X } from 'lucide-react';
 import { useT } from '../i18n';
 import { useRpc, rpc, fmtDateTime } from '../lib';
 import { Badge, Button, Empty, Field, Loading, Modal, Segmented, useAction, useConfirm, useToast } from './ui';
+import { useDirtyClose } from './Nav';
 import { CATEGORIES } from '../pages/Students';
 import { PAYMENT_METHODS } from '../pages/Payments';
 import { REPORT_KINDS } from '../../electron/reportSheets.mjs';
@@ -133,6 +134,9 @@ function AutomationEditor({ rule, groups, onClose }) {
     conditions: rule.conditions || [],
     actions: rule.actions || [],
   }));
+  const start = useRef(null); // the form as opened, to tell edits from none
+  if (start.current === null) start.current = JSON.stringify(f);
+  const close = useDirtyClose(JSON.stringify(f) !== start.current, onClose);
   const tr = f.trigger;
   const isSchedule = tr.type === 'schedule';
   const fields = FIELDS_BY_TRIGGER[tr.type] || [];
@@ -165,7 +169,7 @@ function AutomationEditor({ rule, groups, onClose }) {
   return (
     <Modal
       title={rule.id ? t('auto.editTitle') : t('auto.new')}
-      onClose={onClose}
+      onClose={close}
       width={820}
       footer={
         <>
@@ -174,7 +178,7 @@ function AutomationEditor({ rule, groups, onClose }) {
             {t('auto.enabled')}
           </label>
           <div className="grow" />
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={close}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={save} disabled={!f.name.trim() || !f.actions.length}>
             {t('common.save')}
           </Button>

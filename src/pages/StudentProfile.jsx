@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useKept, useLeaveGuard, useNav } from '../components/Nav';
 import {
   ArrowLeft, Pencil, Plus, FileSignature, Trash2, Phone, Cake, Shapes, CalendarPlus, Wallet, CalendarCheck, IdCard, UserRound, FileText, Users, StickyNote, FolderOpen, Upload, ExternalLink, Download, Stethoscope, FilePlus2, Printer, UserX, Link2, History, MessageCircle,
 } from 'lucide-react';
@@ -30,7 +31,8 @@ function DiscountBurst({ size = 24 }) {
   );
 }
 
-export default function StudentProfile({ id, nav, route }) {
+export default function StudentProfile({ id, nav }) {
+  const { back, canBack, arrivedByBack } = useNav();
   const studentForm = useStudentForm();
   const auth = useAuth();
   const can = auth.can;
@@ -42,7 +44,7 @@ export default function StudentProfile({ id, nav, route }) {
   const confirm = useConfirm();
   const { currency } = useClub();
   const { data, error } = useRpc('students.get', { id });
-  const [tab, setTab] = useState(() => (seesPayments ? 'payments' : 'info')); // a student opens on their payments
+  const [tab, setTab] = useKept('profile.tab', () => (seesPayments ? 'payments' : 'info')); // a student opens on their payments
   const [modal, setModal] = useState(null);
 
   const totals = useMemo(() => {
@@ -55,7 +57,21 @@ export default function StudentProfile({ id, nav, route }) {
     };
   }, [data]);
 
-  if (error) return <Empty title={t('error.NOT_FOUND')} action={<Button onClick={() => nav('students')}>{t('common.back')}</Button>} />;
+  // Back landed on a student who is gone (deleted since): step over it, once per arrival. Only the not-found
+  // answer counts (a network blip must not bounce the user), and if Back cannot move we show the not-found screen.
+  const gone = error?.code === 'NOT_FOUND' && arrivedByBack;
+  const [skip, setSkip] = useState('idle'); // idle -> trying -> failed
+  useEffect(() => {
+    if (!gone || skip !== 'idle') return;
+    setSkip('trying');
+    // A successful Back unmounts this page; if we are still here afterwards, there was nowhere to go.
+    back();
+    const id = setTimeout(() => setSkip('failed'), 300);
+    return () => clearTimeout(id);
+  }, [gone]);
+
+  if (gone && skip !== 'failed') return null;
+  if (error) return <Empty title={t('error.NOT_FOUND')} action={<Button onClick={() => (canBack ? back() : nav('students'))}>{t('common.back')}</Button>} />;
   if (!data) return <Loading />;
   const s = data.student;
   // «Անհատական» student: the same page, with the individual form, and back to the Անհատական sheet.
@@ -82,9 +98,9 @@ export default function StudentProfile({ id, nav, route }) {
   return (
     <>
       <div className="page-head">
-        {/* Opened from another page (e.g. «Այսօրվա վաճառքներ» on Reports): back goes there, not to the list. */}
-        <Button variant="ghost" icon={ArrowLeft} onClick={() => (route?.back ? nav(route.back.page, route.back.params) : nav(home))}>
-          {t(route?.back ? `nav.${route.back.page}` : ind ? 'nav.individual' : 'nav.students')}
+        {/* Back goes to where the user came from; with no history it goes to the list. */}
+        <Button variant="ghost" icon={ArrowLeft} onClick={() => (canBack ? back() : nav(home))}>
+          {canBack ? t('common.back') : t(ind ? 'nav.individual' : 'nav.students')}
         </Button>
         <div className="spacer" />
         {can(ind ? 'individual.delete' : 'students.delete') && (
@@ -433,6 +449,7 @@ function NotesTab({ student, notes }) {
   const canAdd = auth.can('students.notes');
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
+  useLeaveGuard(adding && text.trim() !== ''); // a half-written note: menu/Back ask first
   // Anyone's note with «students.notesDelete»; one's own with «students.notes».
   const mayDelete = (n) => auth.can('students.notesDelete') || (canAdd && (!auth.required || (n.user_id && n.user_id === auth.user?.id)));
   const cancel = () => {

@@ -306,7 +306,7 @@ export function HistoryRow({ e, studentCell }) {
   const m = e.meta || {};
   const h = historyText(t, e, (v) => money(v, currency), on);
   return (
-    <tr>
+    <tr data-row-id={e.id}>
       <td className="small nowrap">{e.action === 'attendance.mark' ? fmtDate(m.date) : fmtDateTime(e.at)}</td>
       <td className="small">{e.user || <span className="muted">—</span>}</td>
       {studentCell !== undefined && <td className="small">{studentCell}</td>}

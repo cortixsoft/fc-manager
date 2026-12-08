@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { useAuth, useCan } from '../components/Auth';
 import { useRpc, rpc } from '../lib';
 import { Badge, Button, Empty, Field, Loading, Modal, Money, RowMenu, SearchBox, useAction, useConfirm, useToast } from '../components/ui';
+import { useKept } from '../components/Nav';
 import { EditingMark, useEditLock, useLocks } from '../components/Locks';
 
 const COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
@@ -23,8 +24,8 @@ export default function Groups({ nav }) {
   const { data, loading } = useRpc('groups.list');
   const [editing, setEditing] = useState(null);
   const [exporting, setExporting] = useState(false);
-  const [search, setSearch] = useState('');
-  const [view, setView] = useState(() => {
+  const [search, setSearch] = useKept('groups.search', '');
+  const [view, setView] = useKept('groups.view', () => {
     try {
       return localStorage.getItem('fc.groups.view') || 'cards';
     } catch {
@@ -145,7 +146,7 @@ export default function Groups({ nav }) {
               {rows.map((g) => {
                 const { age, year } = splitName(g.name);
                 return (
-                  <tr key={g.id} className={`click ${g.archived ? 'archived' : ''}`} onClick={() => open.students(g)}>
+                  <tr key={g.id} data-row-id={g.id} className={`click ${g.archived ? 'archived' : ''}`} onClick={() => open.students(g)}>
                     <td>
                       <span className="row nowrap" style={{ gap: 10 }}>
                         <span className="group-swatch" style={{ background: g.color || 'var(--border-strong)' }} />
@@ -185,6 +186,7 @@ export default function Groups({ nav }) {
             return (
               <div
                 key={g.id}
+                data-row-id={g.id}
                 className={`card group-card ${g.archived ? 'archived' : ''}`}
                 style={{ '--g': color }}
                 role="button"

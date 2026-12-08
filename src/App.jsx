@@ -41,6 +41,7 @@ import { AutomationToasts } from './components/Automations';
 import { AuthGate, useAuth } from './components/Auth';
 import HostUnreachable from './components/HostUnreachable';
 import { useFeatures } from './features';
+import { NavProvider, useNav } from './components/Nav';
 
 // perm: the tick needed to see the menu (see Settings → Users). Settings is always shown (This computer tab).
 // Students opens for anyone who sees students, payments, attendance or contracts (their lists start there).
@@ -59,8 +60,6 @@ const NAV = [
   { id: 'automations', block: 'settings', icon: Workflow, perms: ['settings.automations'] },
 ];
 const BLOCKS = ['manage', 'settings'];
-// These were Settings tabs; a link that still opens them as a tab goes to their own page.
-const MOVED_TABS = ['club', 'activity', 'automations'];
 
 export default function App() {
   const [appState, setState] = useState(null);
@@ -126,7 +125,6 @@ function CloseGuard({ isHost }) {
 function Shell({ appState, setAppState }) {
   const [version, setVersion] = useState(0);
   const [online, setOnline] = useState(appState.online !== false);
-  const [route, setRoute] = useState({ page: 'students' });
 
   useEffect(() => {
     const bump = () => setVersion((v) => v + 1);
@@ -155,19 +153,11 @@ function Shell({ appState, setAppState }) {
     return () => clearTimeout(id);
   }, [online]);
 
-  const nav = (page, params = {}) => {
-    if (page === 'settings' && MOVED_TABS.includes(params.tab)) {
-      const { tab, ...rest } = params;
-      return setRoute({ page: tab, ...rest });
-    }
-    setRoute({ page, ...params });
-  };
-
   return (
     <DataVersion.Provider value={version}>
       <ClubProvider>
         <AuthGate appState={appState} setAppState={setAppState}>
-          <SignedIn appState={appState} setAppState={setAppState} route={route} nav={nav} online={online} />
+          <SignedIn appState={appState} setAppState={setAppState} online={online} />
         </AuthGate>
         {isClient && downLong && !online && (
           <HostUnreachable overlay appState={appState} setAppState={setAppState} onRecovered={() => setDownLong(false)} />
@@ -177,11 +167,22 @@ function Shell({ appState, setAppState }) {
   );
 }
 
-function SignedIn({ appState, setAppState, route, nav, online }) {
+function SignedIn({ appState, setAppState, online }) {
   const auth = useAuth();
   const on = useFeatures();
   // A menu switched off in Settings → Features is gone for everyone (an open page falls back below).
   const allowed = NAV.filter((n) => (!n.perms || auth.canAny(...n.perms)) && (!n.feature || on(n.feature)));
+  // The Back history lives here: signing in or out remounts the gate's children, so it starts empty each time.
+  return (
+    <NavProvider key={auth.user?.id ?? 'none'} allowedPages={allowed.map((n) => n.id)}>
+      <SignedInBody appState={appState} setAppState={setAppState} online={online} allowed={allowed} />
+    </NavProvider>
+  );
+}
+
+function SignedInBody({ appState, setAppState, online, allowed }) {
+  const auth = useAuth();
+  const { route, nav, placeKey } = useNav();
   // A page this user can't open (e.g. after signing in as someone else) falls back to the first allowed one.
   const shown = allowed.some((n) => n.id === route.page) ? route : { page: allowed[0].id };
   const operator = auth.user ? auth.user.full_name || auth.user.username : appState.config.operator;
@@ -193,7 +194,7 @@ function SignedIn({ appState, setAppState, route, nav, online }) {
             <StudentFormHost>
               <StopNotice appState={appState} setAppState={setAppState} nav={nav} />
               <Layout route={shown} nav={nav} navItems={allowed} appState={appState} online={online}>
-                <Page route={shown} nav={nav} appState={appState} setAppState={setAppState} />
+                <Page key={placeKey} route={shown} nav={nav} appState={appState} setAppState={setAppState} />
               </Layout>
             </StudentFormHost>
           </MessengerProvider>
@@ -240,6 +241,7 @@ function Layout({ route, nav, navItems, appState, online, children }) {
   const t = useT();
   const auth = useAuth();
   const club = useClub();
+  const { reset, guardLeave } = useNav();
   const isHost = appState.config.mode === 'host';
   return (
     <div className="app">
@@ -263,7 +265,7 @@ function Layout({ route, nav, navItems, appState, online, children }) {
                   <button
                     key={n.id}
                     className={`nav-item ${(route.from || route.page) === n.id ? 'active' : ''}`}
-                    onClick={() => nav(n.id)}
+                    onClick={() => reset(n.id)}
                   >
                     <n.icon size={18} />
                     {t(`nav.${n.id}`)}
@@ -282,7 +284,7 @@ function Layout({ route, nav, navItems, appState, online, children }) {
             <div className="operator">
               <UserRound size={14} />
               <span className="grow">{auth.user.full_name || auth.user.username}</span>
-              <button className="signout" title={t('auth.signOut')} onClick={auth.logout}>
+              <button className="signout" title={t('auth.signOut')} onClick={() => guardLeave(auth.logout)}>
                 <LogOut size={14} />
               </button>
             </div>
@@ -306,7 +308,7 @@ function Layout({ route, nav, navItems, appState, online, children }) {
             </Button>
           </div>
         )}
-        <div className="page">{children}</div>
+        <div className="page" data-keep-scroll="page">{children}</div>
       </main>
     </div>
   );

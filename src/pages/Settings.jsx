@@ -16,6 +16,7 @@ import ActivityLog from '../components/ActivityLog';
 import { useEditLock } from '../components/Locks';
 import PriceChangeDialog from '../components/PriceChangeDialog';
 import { Badge, BrandLogo, Button, Field, Loading, Segmented, Tabs, useAction, useConfirm, useToast } from '../components/ui';
+import { useKept, useLeaveGuard, useNav } from '../components/Nav';
 import { INDIVIDUAL_SERVICES } from './Individual';
 import { diagnosticsStatus, formatSentAt } from '../diagnosticsText.mjs';
 
@@ -59,7 +60,9 @@ export default function Settings({ route, nav, appState, setAppState }) {
     auth.canAny('payments.view', 'settings.club', 'individual.view') && { id: 'prices', label: t('prices.tab'), icon: Tags },
     { id: 'about', label: t('about.tab'), icon: Info },
   ].filter(Boolean);
-  const [picked, setTab] = useState(route.tab || tabs[0].id);
+  const { guardLeave } = useNav();
+  // Kept with the Back history, so Back returns to the same tab.
+  const [picked, setTab] = useKept('settings.tab', () => route.tab || tabs[0].id);
   const tab = tabs.some((x) => x.id === picked) ? picked : tabs[0].id;
   return (
     <>
@@ -68,7 +71,7 @@ export default function Settings({ route, nav, appState, setAppState }) {
       </div>
       <Tabs
         value={tab}
-        onChange={setTab}
+        onChange={(id) => guardLeave(() => setTab(id))} // a tab with unsaved edits asks before it closes
         tabs={tabs}
       />
       <div style={{ maxWidth: tab === 'notify' ? 1180 : 820 }}>
@@ -103,6 +106,8 @@ function ClubSettings() {
   const confirm = useConfirm();
   const { data } = useRpc('settings.get');
   const [f, setF] = useState(null);
+  const [dirty, setDirty] = useState(false); // edited since it was loaded or saved
+  useLeaveGuard(dirty);
   const logoRef = useRef(null);
   // One person changes the club settings at a time: the lock is taken at the first change.
   const lock = useEditLock('settings:club', { lazy: true, idleMs: 5 * 60 * 1000 });
@@ -112,6 +117,7 @@ function ClubSettings() {
   if (!f) return <Loading />;
   const set = (k) => (e) => {
     lock.ensure();
+    setDirty(true);
     setF({ ...f, [k]: e.target.value });
   };
   return (
@@ -130,7 +136,7 @@ function ClubSettings() {
               {f.club_logo ? t('logo.change') : t('logo.upload')}
             </Button>
             {f.club_logo && (
-              <Button variant="ghost" icon={Trash2} onClick={() => setF({ ...f, club_logo: '' })}>
+              <Button variant="ghost" icon={Trash2} onClick={() => (setDirty(true), setF({ ...f, club_logo: '' }))}>
                 {t('common.remove')}
               </Button>
             )}
@@ -142,7 +148,7 @@ function ClubSettings() {
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) setF({ ...f, club_logo: await fitImage(file, 256) });
+                if (file) (setDirty(true), setF({ ...f, club_logo: await fitImage(file, 256) }));
               }}
             />
           </div>
@@ -177,12 +183,13 @@ function ClubSettings() {
             value={f.holidays}
             onChange={(v) => {
               lock.ensure();
+              setDirty(true);
               setF({ ...f, holidays: v });
             }}
           />
         </div>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Button variant="primary" icon={Save} disabled={lock.readOnly} onClick={() => act(() => rpc('settings.update', clubPayload(f)), t('common.saved'))}>
+          <Button variant="primary" icon={Save} disabled={lock.readOnly} onClick={async () => (await act(() => rpc('settings.update', clubPayload(f)), t('common.saved'))) && setDirty(false)}>
             {t('common.save')}
           </Button>
         </div>
@@ -204,8 +211,9 @@ function ContractNumbering() {
   useEffect(() => {
     if (next && !f) setF({ prefix: next.prefix, from: next.from });
   }, [next]);
+  const dirty = !!f && !!next && (f.prefix !== next.prefix || String(f.from) !== String(next.from));
+  useLeaveGuard(dirty);
   if (!f) return null;
-  const dirty = f.prefix !== next.prefix || String(f.from) !== String(next.from);
   const preview = `${f.prefix}${f.from}`;
   return (
     <div className="card settings-section">
@@ -300,8 +308,9 @@ function GroupPrices() {
     }
     seeded.current = fresh;
   }, [data]);
+  const dirty = !!f && !!data && GROUP_PRICES.some(([, key]) => String(data[key] ?? '') !== f[key]);
+  useLeaveGuard(dirty);
   if (!f) return null;
-  const dirty = GROUP_PRICES.some(([, key]) => String(data[key] ?? '') !== f[key]);
   const valid = GROUP_PRICES.every(([, key]) => /^\d*$/.test(f[key]));
   const isChange = ([, key]) => Number(data[key]) > 0 && Number(f[key]) > 0 && Number(f[key]) !== Number(data[key]);
 
@@ -398,8 +407,9 @@ function IndividualPrices() {
   useEffect(() => {
     if (data && !f) setF(Object.fromEntries(INDIVIDUAL_SERVICES.map((s) => [s, String(data.prices?.[s] ?? '')])));
   }, [data]);
+  const dirty = !!f && !!data && INDIVIDUAL_SERVICES.some((s) => String(data.prices?.[s] ?? '') !== f[s]);
+  useLeaveGuard(dirty);
   if (!f) return null;
-  const dirty = INDIVIDUAL_SERVICES.some((s) => String(data.prices?.[s] ?? '') !== f[s]);
   const valid = INDIVIDUAL_SERVICES.every((s) => /^\d+$/.test(f[s]));
   return (
     <div className="card settings-section">
@@ -453,6 +463,8 @@ function PcSettings({ appState, setAppState }) {
   const [operator, setOperator] = useState(appState.config.operator || '');
   const update = async (patch) => setAppState(await window.fc.updateLocal(patch));
   const auth = useAuth();
+  // The typed name that isn't saved yet (the field is shown only while sign-in is off).
+  useLeaveGuard(!auth.required && operator.trim() !== (appState.config.operator || ''));
   return (
     <>
     <MyAccount />

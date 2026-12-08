@@ -11,6 +11,7 @@ import { PayModal } from './Payments';
 import { ContractReadyModal } from './Contracts';
 import { GroupsExportModal } from '../components/GroupsExport';
 import { useStudentForm } from '../components/StudentFormHost';
+import { useKept, useNav } from '../components/Nav';
 
 export const CATEGORIES = ['siblings', 'half', 'war', 'staff', 'orphan', 'order'];
 
@@ -36,11 +37,6 @@ export function monthStatus(m, period, joinDate) {
   return m.due_date && m.due_date < todayIso() ? 'overdue' : 'unpaid';
 }
 
-// The list's search and filters, kept while a student is opened and the list is come back to (until the app
-// closes). Opened from elsewhere with a preset (a group, «debtors») the list starts from that instead.
-const LIST_DEFAULTS = { search: '', status: 'active', groupId: '', debtOnly: false, category: '', colFilters: {}, sort: null };
-let keptList = LIST_DEFAULTS;
-
 export default function Students({ nav, route }) {
   const act = useAction();
   const canAdd = useCan('students.add');
@@ -48,21 +44,19 @@ export default function Students({ nav, route }) {
   const canTake = useCan('payments.take');
   const canExcel = useCan('students.excel');
   const t = useT();
-  const [start] = useState(() =>
-    route.groupId || route.debtOnly
-      ? { ...LIST_DEFAULTS, groupId: route.groupId ? String(route.groupId) : '', debtOnly: !!route.debtOnly }
-      : keptList
-  );
-  const [search, setSearch] = useState(start.search);
-  const [status, setStatus] = useState(start.status);
-  const [groupId, setGroupId] = useState(start.groupId);
-  const [debtOnly, setDebtOnly] = useState(start.debtOnly);
-  const [category, setCategory] = useState(start.category); // '' all · 'none' without a category · a category key
+  // View state is kept with the Back history (useKept). A route preset (a group, «debtors») sets the initial
+  // value on a fresh open; on a Back arrival the kept value wins over it.
+  const [search, setSearch] = useKept('students.search', '');
+  const [status, setStatus] = useKept('students.status', 'active');
+  const [groupId, setGroupId] = useKept('students.groupId', route.groupId ? String(route.groupId) : '');
+  const [debtOnly, setDebtOnly] = useKept('students.debtOnly', !!route.debtOnly);
+  const [category, setCategory] = useKept('students.category', ''); // '' all · 'none' without a category · a category key
   // New / edited students open in the app-wide form (it can be minimized to look at another page).
   const studentForm = useStudentForm();
+  const { arrivedByBack } = useNav();
   const addStudent = () => studentForm.open({}, { onSaved: (id) => nav('students', { id }) });
   useEffect(() => {
-    if (route.create) addStudent();
+    if (route.create && !arrivedByBack) addStudent(); // Back restores the view, not actions
   }, [route.create]);
   const [paying, setPaying] = useState(null);
   const [exportAll, setExportAll] = useState(false); // «Բոլոր սաները Excel»
@@ -88,11 +82,8 @@ export default function Students({ nav, route }) {
   );
 
   // Excel-style filters in the column headers: { columnId: values shown }, and one sorted column.
-  const [colFilters, setColFilters] = useState(start.colFilters);
-  const [sort, setSort] = useState(start.sort); // { id, dir: 1 | -1 }
-  useEffect(() => {
-    keptList = { search, status, groupId, debtOnly, category, colFilters, sort };
-  }, [search, status, groupId, debtOnly, category, colFilters, sort]);
+  const [colFilters, setColFilters] = useKept('students.colFilters', {});
+  const [sort, setSort] = useKept('students.sort', null); // { id, dir: 1 | -1 }
   const [menu, setMenu] = useState(null); // { id, rect }
   const fdefs = useMemo(() => {
     const plainDef = (get, sortBy) => ({ value: (s) => String(get(s) ?? ''), ...(sortBy ? { sort: sortBy } : {}) });
@@ -147,8 +138,16 @@ export default function Students({ nav, route }) {
 
   // Big lists draw in steps: the first rows right away, more as the list is scrolled to its end.
   const STEP = 150;
-  const [limit, setLimit] = useState(STEP);
-  useEffect(() => setLimit(STEP), [rows]);
+  const [limit, setLimit] = useKept('students.limit', STEP);
+  // Back to the first step only when the user changes a filter or the sort — not on the first render or
+  // when the data (re)loads, so a restored list keeps its length.
+  const viewKey = JSON.stringify([search, status, groupId, debtOnly, category, colFilters, sort]);
+  const lastViewKey = useRef(viewKey);
+  useEffect(() => {
+    if (lastViewKey.current === viewKey) return;
+    lastViewKey.current = viewKey;
+    setLimit(STEP);
+  }, [viewKey]);
   const moreRef = useRef(null);
   useEffect(() => {
     const el = moreRef.current;
@@ -436,14 +435,14 @@ export default function Students({ nav, route }) {
           />
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" data-keep-scroll="students">
           <table className="table students-table">
             <thead>
               <tr>{columns.map((c) => <Fragment key={c.id}>{c.head()}</Fragment>)}</tr>
             </thead>
             <tbody>
               {rows.slice(0, limit).map((s, i) => (
-                <tr key={s.id} className="click" onClick={() => nav('students', { id: s.id })}>
+                <tr key={s.id} className="click" data-row-id={s.id} onClick={() => nav('students', { id: s.id })}>
                   {columns.map((c) => <Fragment key={c.id}>{c.cell(s, i)}</Fragment>)}
                 </tr>
               ))}
