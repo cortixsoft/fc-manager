@@ -81,9 +81,15 @@ Not good enough.
 - Asks for the **return date** (default today) and a short note; confirm window.
 - Sets status back to active, clears `leave_date` / `inactive_reason` / `unilateral` on the student (the old
   termination stays in Մատյան and in the student's history, so nothing is lost).
-- **Fees:** termination deleted the unpaid monthly charges after the leave month. Reactivation creates monthly
-  charges again **only from the return month on** at the student's current fee (part month by the return date,
-  as for a new student). The months while away are not charged. Old debt from before leaving stays as it was.
+- **Rule (owner, 2026-12-08): no debt may ever be deleted** — not by termination, not by reactivation.
+  Reactivation only adds: monthly charges **from the return month on** at the student's current fee (part month
+  by the return date, as for a new student). Every debt the student has stays exactly as it is.
+- **Termination must follow the same rule — check/fix in the code.** Today `students.terminate` deletes
+  unpaid monthly charges with period after the leave month. For a termination dated today that only removes
+  months not yet due (not debt). But a **backdated** termination (leave date in the past) would delete months
+  that were already due = real debt. Fix: only remove unpaid charges for months **after the current month**
+  (not yet due); months already due stay as debt even if after the leave date. Show in the termination window
+  what stays as debt. Tests for: termination today, backdated, in the closure month.
 - Same safety as other saves: one transaction, request id (no double reactivation), Մատյան entry
   «Վերականգնված է», a status-changed event (so automations / the parents' bot see it).
 - Optional after saving: offer a message to the parent (like after termination).
