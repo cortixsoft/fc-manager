@@ -30,6 +30,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-21 | P2 | Student without a group missing from the Students list | small |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
 | BL-29 | P2 | Accountant's web access: read-only Reports from the server copy (login + 2FA, export) | medium–large |
+| BL-31 | P2 | Terminated student: show date, reason, who and remaining debt on the card (not just «Ոչ ակտիվ») | small |
 | BL-28 | P2 (ready before the 2nd client) | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-04 | P3 | A separate codebase per client (tenant) on our server | medium |
 | BL-05 | P3 | Demo version (7 days) | small–medium |
@@ -46,6 +47,36 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-23 | Done (live 2026-12-06) | cortixsoft.com — a sales-ready company website | medium |
 | BL-26 | Done (2026-12-06, 1.11.7) | Move the product repos to `cortixsoft` (`fc-manager`, `cortixsoft-server`) | small |
 | BL-27 | Done (2026-12-07) | Rename the server side from "fcm" to "cortixsoft" (service, folders, data, user, host, keys) | small–medium |
+
+---
+
+## BL-31 · Terminated student: show the termination on the student card
+
+**Priority:** P2 · **Added:** 2026-12-08 · **Status:** idea, proposal below · **Size:** small
+
+### What the owner wants
+A terminated student's card shows only the grey «Ոչ ակտիվ» badge at the top — nothing says when or why they left.
+Not good enough.
+
+### What is there today (checked in the code, 2026-12-08)
+- «Դադարեցում» (`students.terminate`) saves `status = 'inactive'`, `leave_date`, `inactive_reason` and
+  `unilateral` (one-sided termination).
+- The profile header (`src/pages/StudentProfile.jsx`, `profile-head`) shows only the badge `status.inactive`.
+  Date, reason and "one-sided" are shown only further down, in the data section (Training block) — easy to miss.
+
+### Proposal
+1. **Header badge says what happened:** «Դադարեցված է 15.11.2026» / "Terminated 15.11.2026" (red-ish), instead
+   of a plain «Ոչ ակտիվ». A student made inactive by hand (no termination) keeps «Ոչ ակտիվ».
+2. **A short notice under the header** (only for terminated students): date, reason, «Միակողմանի» if one-sided,
+   who did it and when (from Մատյան), and the **debt left at leaving** if any (with a link to Payments).
+3. The data section keeps the same fields as today.
+4. Maybe also in the Students list (Inactive tab): the termination date in the row / a column on by default.
+5. New strings in hy and en.
+
+### Open questions for the owner
+- Which "card" exactly: the student's profile page header, the Students list row, or both?
+- What must be shown: date, reason, one-sided, who terminated, remaining debt — anything else (e.g. a
+  "Վերականգնել" / reactivate button)?
 
 ---
 
