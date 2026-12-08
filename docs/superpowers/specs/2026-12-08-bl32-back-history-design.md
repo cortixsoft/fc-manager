@@ -1,6 +1,6 @@
 # BL-32 · «Հետ» (Back) always returns to where you came from — everywhere
 
-**Status:** design for owner approval (2026-12-08) · **Size:** medium · **Approach:** A (owner picked)
+**Status:** design for owner approval (2026-12-08), builder-checked · **Size:** medium · **Approach:** A (owner picked)
 
 ## Why
 Staff open a student from Payments, a debtor list, a group, the log or another student, and Back throws them
@@ -80,6 +80,24 @@ The owner wants Back to return to the exact place they came from, on every scree
 7. **Mouse and keyboard:** mouse back button (button 3) and Alt+← call the same Back; no double handling.
    Ignored while typing in a text field for Alt+← only if it conflicts with text editing (Alt+← is not a
    text-editing key on Windows, so it always goes back).
+
+8. **Details settled (designer's calls, owner can correct):**
+   - **Every way of leaving asks** when the page has unsaved changes: Back, links, side menu, log out /
+     switch user. Cancel keeps you where you are.
+   - **Attendance group sheet is its own place** (it is already a route param, `groupId`): Back from the sheet
+     goes to the group cards, then further back.
+   - **No history yet** (right after a fresh start): Back buttons stay visible and keep today's fixed target
+     (student → Students / Individual, sheet → group cards). Mouse back / Alt+← then do nothing.
+   - **Same place twice is not a new entry:** opening the page you are on with the same params adds nothing;
+     student A → student B is a new entry. A side-menu click on the current item also starts fresh.
+   - **Deleted student:** the profile, when reached by Back and the student is not found, shows nothing and
+     goes back again at once (no "not found" screen). Only student entries point at deletable things today.
+   - **Leaving from inside a window** (e.g. a link in a payment window) closes the window first, with its own
+     unsaved check; Back does not reopen windows.
+   - **Paged lists:** the shown-rows count is restored first, then the scroll; if the remembered row is no
+     longer in the list (deleted or filtered), the raw position is used.
+   - **Mouse / keyboard:** handled only in the window (mouse button 3 = back, Alt+←); Electron itself does no
+     history navigation for this app, so the main process needs no change.
 
 ## Non-goals
 - No Forward. No history saved to disk. No "reopen where I left off".
