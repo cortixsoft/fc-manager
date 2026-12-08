@@ -67,6 +67,8 @@ function applyWebRestoreMarker() {
   dropWebRestoreMarker();
 }
 let backupTimer = null;
+let priceTimer = null;
+let priceRunning = false; // no re-entry: the timer, start-up and the schedule hook can overlap
 let cloudTimer = null;
 let cloudFirstTimer = null;
 let backups = null; // power-safe backups (host only)
@@ -191,6 +193,7 @@ function stopBackend() {
   } catch {}
   copies = null;
   clearInterval(backupTimer);
+  clearInterval(priceTimer);
   clearInterval(cloudTimer);
   clearTimeout(cloudFirstTimer);
   try {
@@ -287,6 +290,9 @@ async function startBackend() {
         logger.error('automations', 'moving the notify automations failed', err);
       }
     }
+    // Before the monthly charges, so a new month is created at the new price.
+    service.setPriceChangeHook(runDuePriceChanges);
+    runDuePriceChanges();
     service.ensureMonthlyCharges();
     restartParentBot(); // only now: the host start-up got this far with a usable database
     if (lastStop && !lastStop.lastAction) {
@@ -312,7 +318,8 @@ async function startBackend() {
         logger.error('backup', 'hourly failed', err);
       }
     }, 60 * 60 * 1000);
-    cloudTimer = setInterval(() => cloudSync(), CLOUD_EVERY_MS);
+    priceTimer = setInterval(runDuePriceChanges, 10 * 60 * 1000);
+    cloudTimer =setInterval(() => cloudSync(), CLOUD_EVERY_MS);
     cloudFirstTimer = setTimeout(() => cloudSync(), 60 * 1000);
     try {
       host = await network.startHost({
@@ -512,6 +519,22 @@ function createBackup(label = 'manual', { prune = true } = {}) {
   backups.snapshot(file);
   if (prune) backups.prune();
   return file;
+}
+
+// Applies scheduled price changes that are due. The restore point comes first; if it fails nothing is applied
+// (the next tick retries), so a price change never runs without one.
+function runDuePriceChanges() {
+  if (priceRunning || config.mode !== 'host' || !service || dbDamaged) return;
+  priceRunning = true;
+  try {
+    if (!service.priceChanges.due().length) return;
+    createBackup('before-price-change', { prune: false });
+    service.priceChanges.applyDue();
+  } catch (err) {
+    logger.error('price-change', 'applying due price changes failed', err);
+  } finally {
+    priceRunning = false;
+  }
 }
 
 // ------------------------------------------------------------------ OneDrive copy of backups
