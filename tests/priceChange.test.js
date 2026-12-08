@@ -385,3 +385,22 @@ test('price.changed log details are formatted with the amounts and a student cou
   assert.match(d, /25,000/);
   assert.match(d, /2 սան/);
 });
+
+test('price.scheduled and price.cancelled log formatted amounts', () => {
+  const { service, db, schedule } = setup();
+  const id = schedule('2027-01');
+  ok(service.call('prices.cancel', { id }));
+  for (const a of ['price.scheduled', 'price.cancelled']) {
+    const d = db.prepare('SELECT details FROM activity_log WHERE action = ? ORDER BY id DESC').get(a).details;
+    assert.doesNotMatch(d, /30000|25000/, a);
+  }
+});
+
+// Code-read checks for electron/main.js (no harness for it): the restore cancel is a persisted marker.
+test('main.js: restore writes a price-cancel marker before the swap and gates applying on it', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../electron/main.js'), 'utf8');
+  assert.doesNotMatch(src, /cancelDueOnStart/);
+  assert.ok(src.indexOf('writeJsonSafe(priceCancelMarker()') < src.indexOf('copyReplace(source, dbFile())'));
+  assert.match(src, /dropPriceCancelMarker\(\);\s*throw err;/);
+  assert.match(src, /if \(!settlePriceCancelMarker\(\)\) return;/);
+});

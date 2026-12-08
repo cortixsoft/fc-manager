@@ -91,6 +91,12 @@ export default function Settings({ route, nav, appState, setAppState }) {
   );
 }
 
+// Prices are changed only in Գնացուցակ (settings.update refuses them), so the Club form never sends them.
+function clubPayload(f) {
+  const { price_training, price_championship, ...rest } = f; // eslint-disable-line no-unused-vars
+  return rest;
+}
+
 function ClubSettings() {
   const t = useT();
   const act = useAction();
@@ -176,7 +182,7 @@ function ClubSettings() {
           />
         </div>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Button variant="primary" icon={Save} disabled={lock.readOnly} onClick={() => act(() => rpc('settings.update', f), t('common.saved'))}>
+          <Button variant="primary" icon={Save} disabled={lock.readOnly} onClick={() => act(() => rpc('settings.update', clubPayload(f)), t('common.saved'))}>
             {t('common.save')}
           </Button>
         </div>

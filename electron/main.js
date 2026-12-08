@@ -69,7 +69,22 @@ function applyWebRestoreMarker() {
 let backupTimer = null;
 let priceTimer = null;
 let priceBackedUp = ''; // sorted due ids that already have a restore point (reset when the backend restarts)
-let cancelDueOnStart = false; // a "before-price-change" restore point was restored: its due change must not run again
+// A "before-price-change" restore point still has its change scheduled and due. The marker (written BEFORE the swap,
+// atomically) survives a power cut; it is removed only after cancelDue committed, and nothing applies while it exists.
+const priceCancelMarker = () => path.join(userDir(), 'price-cancel-due.json');
+const dropPriceCancelMarker = () => ['', '.tmp', '.bak'].forEach((x) => fs.rmSync(priceCancelMarker() + x, { force: true }));
+// true when no cancel is pending (or it just succeeded); false keeps the marker and blocks applying.
+function settlePriceCancelMarker() {
+  if (!readJsonSafe(priceCancelMarker())) return true;
+  try {
+    service.priceChanges.cancelDue({ user: 'system' }, 'restore');
+    dropPriceCancelMarker();
+    return true;
+  } catch (err) {
+    logger.error('price-change', 'cancelling the due change after a restore failed; will retry', err);
+    return false;
+  }
+}
 let priceRunning = false; // no re-entry: the timer, start-up and the schedule hook can overlap
 let cloudTimer = null;
 let cloudFirstTimer = null;
@@ -295,15 +310,7 @@ async function startBackend() {
     }
     // Before the monthly charges, so a new month is created at the new price.
     service.setPriceChangeHook(runDuePriceChanges);
-    if (cancelDueOnStart) {
-      cancelDueOnStart = false;
-      try {
-        service.priceChanges.cancelDue({ user: 'system' }, 'restore');
-      } catch (err) {
-        logger.error('price-change', 'cancelling the due change after a restore failed', err);
-      }
-    }
-    runDuePriceChanges();
+    runDuePriceChanges(); // settles a pending restore cancel first; applies nothing while that fails
     service.ensureMonthlyCharges();
     restartParentBot(); // only now: the host start-up got this far with a usable database
     if (lastStop && !lastStop.lastAction) {
@@ -538,6 +545,7 @@ function runDuePriceChanges() {
   if (priceRunning || config.mode !== 'host' || !service || dbDamaged) return;
   priceRunning = true;
   try {
+    if (!settlePriceCancelMarker()) return;
     const ids = service.priceChanges.due().map((r) => r.id).sort((a, b) => a - b).join(',');
     if (!ids) return;
     // One restore point per due set: a change that keeps failing must not add a snapshot every tick.
@@ -1289,18 +1297,20 @@ function registerIpc() {
         }
         for (const suffix of ['-wal', '-shm']) fs.rmSync(dbFile() + suffix, { force: true });
         writeJsonSafe(webRestoreMarker(), { id: crypto.randomUUID() }, 2, { backup: false }); // before the swap: a crash in between still bumps
+        // That file still has the change scheduled and due: the marker makes the next start cancel it, not apply it.
+        const cancelDue = /before-price-change/i.test(path.basename(restoredName));
+        if (cancelDue) writeJsonSafe(priceCancelMarker(), { at: Date.now() }, 2, { backup: false });
         try {
           copyReplace(source, dbFile());
         } catch (err) {
           dropWebRestoreMarker(); // nothing was swapped
+          dropPriceCancelMarker();
           throw err;
         }
         // A backup is back: the notice about the power cut is done, and the database is checked once more on start.
         dbDamaged = false;
         verifyNext = true;
         lastStop = null;
-        // That file still has the change scheduled and due: without this the start would apply it again at once.
-        cancelDueOnStart = /before-price-change/i.test(path.basename(restoredName));
       } catch (err) {
         logger.error('restore', 'failed', err);
         result = { ok: false, error: err.message };

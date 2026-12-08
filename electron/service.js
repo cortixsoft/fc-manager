@@ -982,7 +982,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       if (saved > 0 && saved !== a.oldPrice) throw new AppError('PRICE_INVALID');
       run(`UPDATE price_changes SET status = 'cancelled' WHERE kind = :kind AND status = 'scheduled'`, { kind: a.kind });
       const id = Number(run(`INSERT INTO price_changes (kind, from_period, old_price, new_price, created_by) VALUES (:kind, :from, :oldPrice, :newPrice, :by)`, { ...a, by: ctx.user || null }).lastInsertRowid);
-      log(ctx, 'price.scheduled', `${a.from}: ${a.oldPrice} → ${a.newPrice}`, null, { kind: a.kind, from: a.from, oldPrice: a.oldPrice, newPrice: a.newPrice });
+      log(ctx, 'price.scheduled', `${a.from}: ${amd(a.oldPrice)} → ${amd(a.newPrice)}`, null, { kind: a.kind, from: a.from, oldPrice: a.oldPrice, newPrice: a.newPrice });
       notifyPriceHook();
       return { id };
     },
@@ -991,7 +991,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       const row = one(`SELECT * FROM price_changes WHERE id = :id AND status = 'scheduled'`, { id });
       if (!row) throw new AppError('NOT_FOUND');
       run(`UPDATE price_changes SET status = 'cancelled' WHERE id = :id`, { id });
-      log(ctx, 'price.cancelled', `${row.from_period}: ${row.old_price} → ${row.new_price}`, null, { kind: row.kind, from: row.from_period });
+      log(ctx, 'price.cancelled', `${row.from_period}: ${amd(row.old_price)} → ${amd(row.new_price)}`, null, { kind: row.kind, from: row.from_period });
       notifyPriceHook();
       return { id: row.id };
     },
