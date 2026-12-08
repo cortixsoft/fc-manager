@@ -92,6 +92,11 @@ few places that have a rule for it today.
   - If the list changed meanwhile (new / removed rows), scroll to the same item if it is still there; a
     selected item that no longer exists is just dropped.
   - Tests for scroll + selection restore on the long lists (Students, Payments, Debts, reports, Մատյան).
+- **History lives only while the app is open.** Closing the app (or a power cut) forgets it — nothing is
+  saved to disk. After opening the app and logging in, it **always starts on «Սաներ» (Students)**, top of
+  the list, no filters kept, nothing selected. (Today's start page is already Students; keep it that way and
+  do not add "reopen where I left off".) Same after log out / switch user.
+  - A role without access to Students (if one ever exists) starts on the first page it may see.
 
 - Reports (Հաշվետվություններ): checked 2026-12-08 — rows in reports do not open a student today, so nothing to
   go back to there. If clickable report rows are added later, Back reopens the report with the same dates,
