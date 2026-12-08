@@ -30,6 +30,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-21 | P2 | Student without a group missing from the Students list | small |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
 | BL-29 | P2 | Accountant's web access: read-only Reports from the server copy (login + 2FA, export) | medium–large |
+| BL-32 | P2 | «Հետ» (Back) always returns to where you came from, on every screen (one app-wide history) | small–medium |
 | BL-31 | P2 | Terminated student: termination details at the top of the page + «Վերականգնել» (reactivate) | small–medium |
 | BL-28 | P2 (ready before the 2nd client) | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-04 | P3 | A separate codebase per client (tenant) on our server | medium |
@@ -47,6 +48,46 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-23 | Done (live 2026-12-06) | cortixsoft.com — a sales-ready company website | medium |
 | BL-26 | Done (2026-12-06, 1.11.7) | Move the product repos to `cortixsoft` (`fc-manager`, `cortixsoft-server`) | small |
 | BL-27 | Done (2026-12-07) | Rename the server side from "fcm" to "cortixsoft" (service, folders, data, user, host, keys) | small–medium |
+
+---
+
+## BL-32 · «Հետ» (Back) always returns to where you came from — everywhere
+
+**Priority:** P2 · **Added:** 2026-12-08 · **Status:** idea, proposal below · **Size:** small–medium
+
+### What the owner wants
+The Back button must always return to the page or card you opened it from — on every screen, not only in the
+few places that have a rule for it today.
+
+### How it works today (checked in the code, 2026-12-08)
+- One route object in `src/App.jsx` (`nav(page, params)` → `setRoute`); no history kept.
+- Back only works where the caller passed a `back: { page, params }` by hand — 3 places (Dashboard → student,
+  sales list → student). Everywhere else Back goes to a fixed page (e.g. the student page → Students list,
+  even if you came from Payments, Debts, a report, a group or another student).
+
+### Proposal: one history for the whole app
+1. **`nav()` remembers where you were**: every move pushes the current place on a history list (page + its
+   params: student id, tab, filters, search, selected month, opened report, scroll position).
+2. **Back = go to the previous place exactly as it was** (same tab, filters, search, scroll), on every screen.
+   The per-call `back:` rules are replaced by this (no screen has to remember to pass it).
+3. **Also:** the mouse back button (side button) and Alt+← do the same; Back is disabled / goes to the
+   dashboard when there is nothing to go back to.
+4. **Side menu click = a fresh start** (clears the history), so Back never jumps across unrelated work.
+5. **Safe cases:**
+   - Unsaved changes: Back asks first (same «Չպահպանված փոփոխություններ» guard as today's `leave()`).
+   - The place you came from no longer exists (student / payment deleted): skip it and go one further back.
+   - No permission any more (role changed): skip it.
+   - Windows/modals (a payment window, a report window): Back inside them closes them and returns to the page
+     under them; reopening a closed modal is not part of history unless it was a full screen (e.g. Reports).
+   - Log out / switch user clears the history.
+   - Client PCs work the same (history is per window, nothing is sent to the host).
+6. Tests: open student from Payments / Debts / a report / a group / another student → Back returns there with
+   filters kept; deleted target skipped; unsaved-changes guard; side-menu reset.
+
+### Open questions for the owner
+- Should Back also restore the **scroll position** and opened sub-tab (proposed: yes)?
+- Report windows (Հաշվետվություններ): should Back from a student opened inside a report reopen that report
+  with the same dates and filters (proposed: yes)?
 
 ---
 
