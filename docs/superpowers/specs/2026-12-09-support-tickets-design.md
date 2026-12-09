@@ -55,10 +55,14 @@ covers repeats).
 - Incoming message, chat has an open ticket → added to it.
 - Incoming message, the last ticket was resolved < 24 h ago → that ticket reopens (`reopened_count`+1).
 - Otherwise → new ticket.
-- Outgoing message → goes into the chat's open ticket; if there is none (owner writes first) → a new
-  ticket opens. Replying never changes the status.
+- Outgoing message → goes into the chat's open ticket; if there is none, but the latest ticket was resolved
+  < 24 h ago → it joins that resolved ticket (its status stays resolved); otherwise (older, or no ticket:
+  the owner writes first) → a new ticket opens. Replying never changes the status.
+- **Resolve** sends the newest message id the owner has seen; if a newer incoming message exists the server
+  answers 409 `NEW_MESSAGE` and the panel reloads the thread.
 - **Resolve** / **Reopen** buttons; both audited (`support.ticket.resolve` / `.reopen`).
-- "Waiting for you" = open ticket whose last message is incoming. "Waiting for them" = open, last
+- "Waiting for you" = open ticket whose last message is incoming. An outgoing message that was not
+  delivered does not count as the last message (a failed reply is no answer). "Waiting for them" = open, last
   message outgoing.
 - Retention prunes messages as today; a ticket with no messages left is deleted with them.
 
