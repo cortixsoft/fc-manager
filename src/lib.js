@@ -10,7 +10,9 @@ export class RpcError extends Error {
   }
 }
 
-const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|links)$/;
+// Must stay the same as electron/service.js and electron/network.js (tests/readOnlyList.test.js checks it):
+// a read missing here counts as a save, refreshes the window, and a screen that reads it reloads forever.
+const READ_ONLY = /\.(get|list|summary|sheet|month|preview|document|status|export|history|runs|links|pending)$/;
 
 export async function rpc(method, params) {
   const r = await platform().rpc(method, params);
