@@ -1,5 +1,8 @@
-import { Mail, Phone, Globe, Copy, ClipboardCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { Mail, Phone, Globe, Copy, ClipboardCheck, Send } from 'lucide-react';
 import { useT } from '../i18n';
+import { supportBotUrl } from '../supportBot.mjs';
 import { Button, useToast } from './ui';
 import cortixLogo from '../assets/cortixsoft-logo.png';
 
@@ -10,7 +13,35 @@ const CONTACT = {
   phoneTel: '+37444809888',
   website: 'https://www.cortixsoft.com/',
 };
+const SUPPORT_BOT = { username: '' }; // set when the owner creates the bot in @BotFather (BL-35)
 const BRAND_RED = '#DF2733'; // the CortixSoft logo colour
+
+// Telegram support: QR for the phone plus a link. Renders nothing until a valid bot username is set.
+function SupportCard({ t }) {
+  const url = supportBotUrl(SUPPORT_BOT.username);
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!url) return undefined;
+    let live = true;
+    QRCode.toDataURL(url, { margin: 1, width: 176 }).then((u) => live && setSrc(u), () => live && setSrc(''));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (!url) return null;
+  return (
+    <div className="card settings-section">
+      <div className="card-pad about-support">
+        {src && <img className="about-qr" src={src} alt={t('about.supportQrAlt')} width={176} height={176} />}
+        <div className="about-support-text">
+          <div className="strong" style={{ fontSize: 16 }}>{t('about.supportTitle')}</div>
+          <div className="muted" style={{ marginTop: 4 }}>{t('about.supportText')}</div>
+          <a className="about-support-link" href={url} target="_blank" rel="noreferrer"><Send size={16} /> {t('about.supportOpen')}</a>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // One way to reach us: the whole tile opens it (mail app, phone, browser); the small button copies the text.
 function ContactTile({ icon: Icon, label, value, href, onCopy }) {
@@ -57,6 +88,11 @@ export function AboutSettings({ appState }) {
         .about-tile-icon { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; color: ${BRAND_RED}; background: rgba(223,39,51,.1); }
         .about-tile-text { display: flex; flex-direction: column; min-width: 0; }
         .about-tile-text .strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .about-support { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+        .about-qr { flex: none; background: #fff; padding: 8px; border-radius: 12px; box-sizing: content-box; }
+        .about-support-text { flex: 1; min-width: 220px; }
+        .about-support-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 14px; border-radius: var(--radius); background: ${BRAND_RED}; color: #fff; font-weight: 600; text-decoration: none; }
+        .about-support-link:hover { filter: brightness(1.08); }
         .about-foot { text-align: center; margin: 18px 0 4px; }
       `}</style>
 
@@ -93,6 +129,8 @@ export function AboutSettings({ appState }) {
           </div>
         </div>
       </div>
+
+      <SupportCard t={t} />
 
       <div className="muted small about-foot">{t('about.rights')}</div>
     </>
