@@ -9,6 +9,7 @@ param(
     [Parameter(Mandatory = $true)][ValidateSet('CheckKey', 'FindMain', 'CheckMain', 'WriteHandoff')][string]$Action,
     [string]$Key = '',
     [string]$KeyFile = '',
+    [string]$ServerUrl = '',
     [string]$OutFile = '',
     [switch]$Lines,
     [string]$PublicKeyFile = '',
@@ -91,6 +92,31 @@ function Test-KeyPayload($p) {
     return ($null -ne $p) -and ($p.v -eq 1) -and ($p.id -is [string]) -and ($p.clubId -is [string]) -and ($p.type -is [string])
 }
 
+# Asks the licence server whether the key is still good: 'ok', 'REVOKED' or 'UNKNOWN_KEY'. Anything else (no internet,
+# server down, odd answer) is 'ok': the signature already passed, and the app asks the server again when it activates.
+function Get-ServerVerdict($keyText) {
+    try {
+        $req = [System.Net.HttpWebRequest]::Create($ServerUrl.TrimEnd('/') + '/v1/licence/status')
+        $req.Method = 'POST'
+        $req.ContentType = 'application/json'
+        $req.Timeout = 5000
+        $req.ReadWriteTimeout = 5000
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @{ key = $keyText } -Compress))
+        $req.ContentLength = $bytes.Length
+        $s = $req.GetRequestStream(); $s.Write($bytes, 0, $bytes.Length); $s.Close()
+        $resp = $req.GetResponse(); $resp.Close()
+        return 'ok'
+    } catch [System.Net.WebException] {
+        $resp = $_.Exception.Response
+        if ($null -eq $resp) { return 'ok' }
+        $code = [int]$resp.StatusCode
+        $resp.Close()
+        if ($code -eq 403) { return 'REVOKED' }
+        if ($code -eq 404) { return 'UNKNOWN_KEY' }
+        return 'ok'
+    } catch { return 'ok' }
+}
+
 function Invoke-CheckKey {
     $text = Clean-Text $Key
     if ($text -eq '') { return @{ ok = $false; error = 'EMPTY' } }
@@ -112,6 +138,10 @@ function Invoke-CheckKey {
     $day = $Today
     if ($day -eq '') { $day = (Get-Date).ToUniversalTime().AddHours(4).ToString('yyyy-MM-dd') } # Armenia
     if ($payload.type -ne 'lifetime' -and $payload.validUntil -is [string] -and $payload.validUntil -lt $day) { return @{ ok = $false; error = 'EXPIRED' } }
+    if ($ServerUrl -ne '') {
+        $verdict = Get-ServerVerdict $text
+        if ($verdict -ne 'ok') { return @{ ok = $false; error = $verdict } }
+    }
     $features = $payload.features
     if ($features -isnot [string]) { $features = @($features) }
     return [ordered]@{

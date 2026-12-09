@@ -47,5 +47,16 @@ test('manual host check disables Next before it checks and never overwrites the 
   const fn = src.slice(src.indexOf('Function FcmManualCheck'), src.indexOf('Function FcmFindPage'));
   assert.ok(fn.includes('${NSD_GetText} $FcmHostBox $FcmType'), 'typed text goes to a temp variable');
   assert.ok(!fn.includes('${NSD_GetText} $FcmHostBox $FcmHostAddr'));
-  assert.ok(fn.indexOf('StrCpy $FcmHostOk 0') < fn.indexOf('Call FcmRun'), 'Next is off before the check runs');
+  assert.ok(fn.indexOf('StrCpy $FcmHostOk 0') < fn.indexOf('Call FcmStart'), 'Next is off before the check runs');
+});
+
+test('searching never blocks the window: pages start the helper in the background and poll for its answer', () => {
+  const src = fs.readFileSync(NSH, 'utf8');
+  for (const name of ['FcmKeyCheck', 'FcmDoFind', 'FcmManualCheck']) {
+    const fn = src.slice(src.indexOf(`Function ${name}`), src.indexOf('FunctionEnd', src.indexOf(`Function ${name}`)));
+    assert.ok(fn.includes('Call FcmStart'), `${name} starts a background run`);
+    assert.ok(!fn.includes('Call FcmRun'), `${name} does not wait for the helper`);
+  }
+  assert.ok(src.includes('ExecShell "open"') && src.includes('SW_HIDE'), 'helper is started without waiting');
+  assert.ok(src.includes('NSD_CreateTimer} FcmPoll') && src.includes('msctls_progress32'), 'timer polls, progress bar shown');
 });

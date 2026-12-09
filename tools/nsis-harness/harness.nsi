@@ -1,6 +1,7 @@
 ; Compile-only harness: expands build/installer.nsh the way electron-builder's installer.nsi does, with stand-ins
 ; for the defines electron-builder provides. Output goes to the path given with /DOUT=...
 Unicode true
+XPStyle on
 !define PRODUCT_FILENAME "FC Manager"
 !define BUILD_RESOURCES_DIR "${PROJECT_DIR}\build"
 Name "harness"

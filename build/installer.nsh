@@ -57,6 +57,12 @@
   LangString FCM_E_EXPIRED 1067 "Այս բանալու ժամկետը լրացել է։ Դիմեք CortixSoft։"
   LangString FCM_E_SCRIPT 1033 "The key could not be checked. Try again."
   LangString FCM_E_SCRIPT 1067 "Բանալին չհաջողվեց ստուգել։ Փորձեք կրկին։"
+  LangString FCM_KEY_CHECKING 1033 "Checking the key"
+  LangString FCM_KEY_CHECKING 1067 "Բանալին ստուգվում է"
+  LangString FCM_E_REVOKED 1033 "This key has been revoked. Contact CortixSoft."
+  LangString FCM_E_REVOKED 1067 "Այս բանալին չեղարկվել է։ Դիմեք CortixSoft։"
+  LangString FCM_E_UNKNOWN_KEY 1033 "This key is no longer valid. Contact CortixSoft."
+  LangString FCM_E_UNKNOWN_KEY 1067 "Այս բանալին այլևս վավեր չէ։ Դիմեք CortixSoft։"
   LangString FCM_KEY_ONLINE 1033 "The key is activated when FC Manager starts and this computer is online."
   LangString FCM_KEY_ONLINE 1067 "Բանալին ակտիվանում է FC Manager-ի գործարկման ժամանակ, երբ համակարգիչը կապի մեջ է ինտերնետին։"
   LangString FCM_KEY_HELP 1033 "No key? Contact CortixSoft: https://cortixsoft.com"
@@ -66,8 +72,8 @@
   LangString FCM_FIND_TITLE 1067 "Գլխավոր համակարգչի որոնում"
   LangString FCM_FIND_SUB 1033 "A Secondary PC can be installed only when the Main PC is found on the network."
   LangString FCM_FIND_SUB 1067 "Երկրորդական համակարգիչը կարելի է տեղադրել միայն այն դեպքում, երբ գլխավոր համակարգիչը գտնվել է ցանցում։"
-  LangString FCM_FIND_SEARCHING 1033 "Looking for the Main PC..."
-  LangString FCM_FIND_SEARCHING 1067 "Որոնում ենք գլխավոր համակարգիչը..."
+  LangString FCM_FIND_SEARCHING 1033 "Looking for the Main PC"
+  LangString FCM_FIND_SEARCHING 1067 "Որոնում ենք գլխավոր համակարգիչը"
   LangString FCM_FIND_RETRY 1033 "Search again"
   LangString FCM_FIND_RETRY 1067 "Փնտրել կրկին"
   LangString FCM_FIND_NONE 1033 "Main PC not found: turn it on and check the network."
@@ -116,6 +122,12 @@
   Var /GLOBAL FcmFH
   Var /GLOBAL FcmCount
   Var /GLOBAL FcmType
+  Var /GLOBAL FcmWhat
+  Var /GLOBAL FcmWait
+  Var /GLOBAL FcmSeq
+  Var /GLOBAL FcmBusy
+  Var /GLOBAL FcmBar
+  Var /GLOBAL FcmDots
 
   ; ---- small helpers -------------------------------------------------------------------------------------------
 
@@ -203,6 +215,91 @@
     Call FcmReadAnswer
   FunctionEnd
 
+  ; ---- background runs: the helper runs hidden while a timer waits for its answer file, so the window never freezes and
+  ; shows a moving bar and animated dots. $FcmWhat = key | find | manual says what the answer is for.
+
+  Function FcmBusyUi
+    StrCpy $FcmB 0
+    Call FcmNextEnable
+    ${If} $FcmWhat == "key"
+      EnableWindow $FcmKeyBtn 0
+    ${Else}
+      EnableWindow $FcmRetryBtn 0
+      EnableWindow $FcmCheckBtn 0
+    ${EndIf}
+    ShowWindow $FcmBar ${SW_SHOW}
+    SendMessage $FcmBar 0x40A 1 30 ; PBM_SETMARQUEE
+  FunctionEnd
+
+  Function FcmIdleUi
+    ${If} $FcmWhat == "key"
+      EnableWindow $FcmKeyBtn 1
+    ${Else}
+      EnableWindow $FcmRetryBtn 1
+      EnableWindow $FcmCheckBtn 1
+    ${EndIf}
+    SendMessage $FcmBar 0x40A 0 0
+    ShowWindow $FcmBar ${SW_HIDE}
+  FunctionEnd
+
+  Function FcmTick
+    IntOp $FcmA $FcmWait % 4
+    StrCpy $FcmDots ""
+    ${If} $FcmA > 0
+      StrCpy $FcmDots "."
+    ${EndIf}
+    ${If} $FcmA > 1
+      StrCpy $FcmDots ".."
+    ${EndIf}
+    ${If} $FcmA > 2
+      StrCpy $FcmDots "..."
+    ${EndIf}
+    ${If} $FcmWhat == "key"
+      ${NSD_SetText} $FcmKeyResult "$(FCM_KEY_CHECKING)$FcmDots"
+    ${Else}
+      ${NSD_SetText} $FcmFindStatus "$(FCM_FIND_SEARCHING)$FcmDots"
+    ${EndIf}
+  FunctionEnd
+
+  ; arguments in $FcmText, purpose in $FcmWhat
+  Function FcmStart
+    ${If} $FcmBusy == "1"
+      Return
+    ${EndIf}
+    Call FcmExtract
+    IntOp $FcmSeq $FcmSeq + 1
+    StrCpy $FcmFile "$PLUGINSDIR\out$FcmSeq.txt"
+    StrCpy $FcmBusy 1
+    StrCpy $FcmWait 0
+    Call FcmBusyUi
+    Call FcmTick
+    ExecShell "open" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\fcm-installer.ps1" $FcmText -Lines -OutFile "$FcmFile"' SW_HIDE
+    ${NSD_CreateTimer} FcmPoll 250
+  FunctionEnd
+
+  Function FcmPoll
+    IntOp $FcmWait $FcmWait + 1
+    IfFileExists "$FcmFile" fin
+    ${If} $FcmWait > 80
+      StrCpy $FcmFile ""
+      Goto fin
+    ${EndIf}
+    Call FcmTick
+    Return
+    fin:
+    ${NSD_KillTimer} FcmPoll
+    StrCpy $FcmBusy 0
+    Call FcmIdleUi
+    Call FcmReadAnswer
+    ${If} $FcmWhat == "key"
+      Call FcmKeyDone
+    ${ElseIf} $FcmWhat == "find"
+      Call FcmFindDone
+    ${Else}
+      Call FcmManualDone
+    ${EndIf}
+  FunctionEnd
+
   Function FcmNextEnable
     GetDlgItem $FcmA $HWNDPARENT 1
     EnableWindow $FcmA $FcmB
@@ -261,8 +358,12 @@
     FileOpen $FcmA "$PLUGINSDIR\key.txt" w
     FileWriteUTF16LE /BOM $FcmA "$FcmText"
     FileClose $FcmA
-    StrCpy $FcmText '-Action CheckKey -KeyFile "$PLUGINSDIR\key.txt" -PublicKeyFile "$PLUGINSDIR\publicKey.pem"'
-    Call FcmRun
+    StrCpy $FcmText '-Action CheckKey -KeyFile "$PLUGINSDIR\key.txt" -PublicKeyFile "$PLUGINSDIR\publicKey.pem" -ServerUrl "https://api.cortixsoft.com"'
+    StrCpy $FcmWhat "key"
+    Call FcmStart
+  FunctionEnd
+
+  Function FcmKeyDone
     StrCpy $FcmIdx 0
     Call FcmField
     ${If} $FcmF == "OK"
@@ -309,6 +410,10 @@
         ${NSD_SetText} $FcmKeyResult "$(FCM_E_BAD_SIGNATURE)"
       ${ElseIf} $FcmF == "EXPIRED"
         ${NSD_SetText} $FcmKeyResult "$(FCM_E_EXPIRED)"
+      ${ElseIf} $FcmF == "REVOKED"
+        ${NSD_SetText} $FcmKeyResult "$(FCM_E_REVOKED)"
+      ${ElseIf} $FcmF == "UNKNOWN_KEY"
+        ${NSD_SetText} $FcmKeyResult "$(FCM_E_UNKNOWN_KEY)"
       ${Else}
         ${NSD_SetText} $FcmKeyResult "$(FCM_E_SCRIPT)"
       ${EndIf}
@@ -324,6 +429,7 @@
       Abort
     ${EndIf}
     Call FcmExtract
+    StrCpy $FcmBusy 0
     !insertmacro MUI_HEADER_TEXT "$(FCM_KEY_TITLE)" "$(FCM_KEY_SUB)"
     nsDialogs::Create 1018
     Pop $FcmDlg
@@ -336,6 +442,9 @@
     ${NSD_CreateButton} 0 42u 90u 14u "$(FCM_KEY_CHECK)"
     Pop $FcmKeyBtn
     ${NSD_OnClick} $FcmKeyBtn FcmKeyCheck
+    nsDialogs::CreateControl msctls_progress32 ${WS_CHILD}|0x08 0 100u 46u 55% 7u ""
+    Pop $FcmBar
+    ShowWindow $FcmBar ${SW_HIDE}
     ${NSD_CreateLabel} 0 61u 100% 48u ""
     Pop $FcmKeyResult
     ${NSD_CreateLink} 0 112u 100% 10u "$(FCM_KEY_HELP)"
@@ -393,13 +502,17 @@
   FunctionEnd
 
   Function FcmDoFind
+    StrCpy $FcmWhat "find"
     StrCpy $FcmHostOk 0
     StrCpy $FcmB 0
     Call FcmNextEnable
     ${NSD_SetText} $FcmFindStatus "$(FCM_FIND_SEARCHING)"
     SendMessage $FcmList ${LB_RESETCONTENT} 0 0
     StrCpy $FcmText "-Action FindMain"
-    Call FcmRun
+    Call FcmStart
+  FunctionEnd
+
+  Function FcmFindDone
     StrCpy $FcmIdx 0
     Call FcmField
     ${If} $FcmF != "HOST"
@@ -407,7 +520,7 @@
       Return
     ${EndIf}
     ; every HOST line goes into the list (the first line is already in $FcmLine)
-    FileOpen $FcmFH "$PLUGINSDIR\out.txt" r
+    FileOpen $FcmFH "$FcmFile" r
     FileSeek $FcmFH 2 SET
     StrCpy $FcmCount 0
     ${Do}
@@ -480,7 +593,11 @@
       Return
     ${EndIf}
     StrCpy $FcmText '-Action CheckMain -HostName "$FcmType"'
-    Call FcmRun
+    StrCpy $FcmWhat "manual"
+    Call FcmStart
+  FunctionEnd
+
+  Function FcmManualDone
     StrCpy $FcmIdx 0
     Call FcmField
     ${If} $FcmF == "HOST"
@@ -514,6 +631,7 @@
       Abort
     ${EndIf}
     Call FcmExtract
+    StrCpy $FcmBusy 0
     !insertmacro MUI_HEADER_TEXT "$(FCM_FIND_TITLE)" "$(FCM_FIND_SUB)"
     nsDialogs::Create 1018
     Pop $FcmDlg
@@ -528,6 +646,9 @@
     ${NSD_CreateButton} 0 66u 90u 14u "$(FCM_FIND_RETRY)"
     Pop $FcmRetryBtn
     ${NSD_OnClick} $FcmRetryBtn FcmRetry
+    nsDialogs::CreateControl msctls_progress32 ${WS_CHILD}|0x08 0 100u 70u 55% 7u ""
+    Pop $FcmBar
+    ShowWindow $FcmBar ${SW_HIDE}
     ${NSD_CreateLabel} 0 90u 100% 12u "$(FCM_FIND_MANUAL)"
     Pop $FcmA
     ${NSD_CreateText} 0 104u 70% 12u ""
