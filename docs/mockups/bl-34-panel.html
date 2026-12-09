@@ -99,6 +99,7 @@
   <div class="brand">CortixSoft panel<small>panel.cortixsoft.com</small></div>
   <a data-p="overview" class="on">Overview <span class="n">2</span></a>
   <a data-p="clients">Clients <span class="n amber">1</span></a>
+  <a data-p="licensing">Licensing <span class="n amber">2</span></a>
   <a data-p="server">Server</a>
   <a data-p="backups">Backups</a>
   <a data-p="dns">DNS</a>
@@ -246,6 +247,72 @@
           <tr><td class="mono">panel.cortixsoft.com</td><td class="mono">08 Feb 2027</td><td class="r mono">61</td><td><span class="tag g">auto, ok</span></td></tr>
         </tbody>
       </table>
+    </div>
+  </section>
+
+  <!-- ================= LICENSING ================= -->
+  <section class="page" id="licensing">
+    <div class="box att" style="border-color:#5a4521">
+      <h2 style="color:var(--amber);background:var(--amber-bg)">Needs attention <span class="r">2 items</span></h2>
+      <div class="item"><span class="dot a"></span><b>Ararat Kids</b> — licence ends in 12 days (21 Dec 2026), payment for the next period not received<span class="go" data-go="licensing">renew →</span></div>
+      <div class="item"><span class="dot a"></span><b>Sevan Juniors</b> — trial ends in 5 days (14 Dec 2026), never connected to the server</div>
+    </div>
+
+    <div class="box">
+      <h2>Licences <span class="r">sample plans — packages are decided in BL-24</span></h2>
+      <div class="filters">
+        <input placeholder="Search club…">
+        <span class="chip on">All 11</span><span class="chip">Expiring 30 d</span><span class="chip">Trial</span><span class="chip">Expired</span><span class="chip">Revoked</span>
+        <select><option>Sort: expiring first</option><option>Club</option><option>Plan</option></select>
+      </div>
+      <table>
+        <thead><tr><th>Club</th><th>Plan</th><th>Status</th><th>Valid until</th><th class="r">PCs used / allowed</th><th>Last online check</th><th>Payment</th><th class="r"></th></tr></thead>
+        <tbody>
+          <tr class="warn"><td>Sevan Juniors</td><td>Trial</td><td><span class="tag a">trial, 5 d left</span></td><td class="mono">14 Dec 2026</td><td class="r mono">1 / 2</td><td class="mono muted">never</td><td class="muted">—</td><td class="r"><button class="btn">Extend</button> <button class="btn primary">Issue</button></td></tr>
+          <tr class="warn"><td>Ararat Kids</td><td>Standard</td><td><span class="tag a">ends in 12 d</span></td><td class="mono">21 Dec 2026</td><td class="r mono">2 / 3</td><td class="mono muted">06 Dec 18:44</td><td><span class="tag a">unpaid</span></td><td class="r"><button class="btn primary">Renew</button></td></tr>
+          <tr><td>Pyunik</td><td>Full</td><td><span class="tag g">active</span></td><td class="mono">31 Dec 2027</td><td class="r mono">4 / 5</td><td class="mono muted">09 Dec 10:00</td><td><span class="tag g">paid</span></td><td class="r"><button class="btn">Open</button></td></tr>
+          <tr><td>Client C (sample)</td><td>Standard</td><td><span class="tag g">active</span></td><td class="mono">30 Jun 2027</td><td class="r mono">2 / 3</td><td class="mono muted">09 Dec 10:01</td><td><span class="tag g">paid</span></td><td class="r"><button class="btn">Open</button></td></tr>
+          <tr><td>Client D (sample)</td><td>Basic</td><td><span class="tag g">active</span></td><td class="mono">31 Mar 2027</td><td class="r mono">1 / 1</td><td class="mono muted">09 Dec 10:03</td><td><span class="tag g">paid</span></td><td class="r"><button class="btn">Open</button></td></tr>
+        </tbody>
+      </table>
+      <div class="note">5 of 11 rows shown. Click Open → licence page: history, PCs bound to the licence, features, payments (BL-08), notes.</div>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>What each plan includes <span class="r">sample</span></h2>
+        <table>
+          <thead><tr><th>Feature</th><th class="r">Basic</th><th class="r">Standard</th><th class="r">Full</th></tr></thead>
+          <tbody>
+            <tr><td>Students, groups, payments</td><td class="r">✓</td><td class="r">✓</td><td class="r">✓</td></tr>
+            <tr><td>Server copies (encrypted)</td><td class="r muted">—</td><td class="r">✓</td><td class="r">✓</td></tr>
+            <tr><td>Accountant web access</td><td class="r muted">—</td><td class="r muted">—</td><td class="r">✓</td></tr>
+            <tr><td>Telegram parents' bot</td><td class="r muted">—</td><td class="r">✓</td><td class="r">✓</td></tr>
+            <tr><td>Extra PCs on the LAN</td><td class="r mono">1</td><td class="r mono">3</td><td class="r mono">5</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="box">
+        <h2>Licence security</h2>
+        <div class="kv">
+          <div>Signing key</div><div class="mono">lic-key-1 · private key only on our side</div>
+          <div>Licence file</div><div>Signed, checked inside the app; tampering = invalid</div>
+          <div>Online check</div><div>Every 7 days; grace period 14 days offline</div>
+          <div>Machine binding</div><div>Licence tied to the host PC + allowed LAN PCs</div>
+          <div>Club data key</div><div>Separate from the licence — expiry never locks the club out of its own data</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Licence log <span class="r">who · what · result</span></h2>
+      <table>
+        <tbody>
+          <tr><td class="mono muted">09 Dec 10:00</td><td>Online check</td><td>Pyunik</td><td><span class="tag g">valid</span></td></tr>
+          <tr><td class="mono muted">02 Dec 16:05</td><td>Trial issued (14 days)</td><td>Sevan Juniors</td><td><span class="tag g">done</span></td></tr>
+        </tbody>
+      </table>
+      <div class="note">Issue / Renew / Extend / Revoke change a club's access: each asks to confirm and is written to this log. Design: BL-33; payments: BL-08.</div>
     </div>
   </section>
 
@@ -457,7 +524,7 @@
 </main>
 
 <script>
-  const titles={overview:'Overview',clients:'Clients',server:'Server',backups:'Backups',dns:'DNS',cf:'Cloudflare',alerts:'Alerts',devops:'DevOps'};
+  const titles={overview:'Overview',clients:'Clients',server:'Server',backups:'Backups',dns:'DNS',cf:'Cloudflare',alerts:'Alerts',devops:'DevOps',licensing:'Licensing'};
   function show(p){
     document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id===p));
     document.querySelectorAll('nav a').forEach(e=>e.classList.toggle('on',e.dataset.p===p));
