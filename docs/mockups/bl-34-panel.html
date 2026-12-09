@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BL-34 · Panel mockup (dark) — SAMPLE DATA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#0d1117; --panel:#141a22; --panel2:#18202a; --line:#232c38; --text:#d6dde6; --muted:#7c8896;
+    --red:#f0524f; --amber:#e6a23c; --green:#3fb67a; --blue:#4c8dff;
+    --red-bg:rgba(240,82,79,.12); --amber-bg:rgba(230,162,60,.12); --green-bg:rgba(63,182,122,.12);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text);font:13px/1.4 system-ui,"Segoe UI",sans-serif;display:flex}
+  .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  /* sidebar */
+  nav{width:200px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100vh;position:sticky;top:0}
+  .brand{padding:14px 16px;font-weight:700;letter-spacing:.3px;border-bottom:1px solid var(--line)}
+  .brand small{display:block;color:var(--muted);font-weight:400;font-size:11px;margin-top:2px}
+  nav a{display:flex;align-items:center;gap:8px;padding:9px 16px;color:var(--muted);text-decoration:none;cursor:pointer;border-left:3px solid transparent}
+  nav a:hover{background:var(--panel2);color:var(--text)}
+  nav a.on{color:#fff;background:var(--panel2);border-left-color:var(--blue)}
+  nav a .n{margin-left:auto;font-size:11px;padding:1px 6px;border-radius:9px;background:var(--red);color:#fff}
+  nav a .n.amber{background:var(--amber);color:#1a1200}
+  nav .sp{flex:1}
+  nav .foot{padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+  /* main */
+  main{flex:1;min-width:0}
+  .top{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2}
+  .top h1{font-size:15px;margin:0}
+  .top .sample{margin-left:auto;font-size:11px;color:var(--amber);border:1px solid var(--amber);padding:2px 8px;border-radius:4px}
+  .top .upd{color:var(--muted);font-size:11px}
+  .page{display:none;padding:16px 20px 40px}
+  .page.on{display:block}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:14px}
+  .box > h2{margin:0;padding:8px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+  .box > h2 .r{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
+  /* attention */
+  .att{border-color:#4a2a2c}
+  .att > h2{color:var(--red);background:var(--red-bg)}
+  .item{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:0}
+  .item b{font-weight:600}
+  .item .go{margin-left:auto;color:var(--blue);cursor:pointer;white-space:nowrap}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .dot.r{background:var(--red)} .dot.a{background:var(--amber)} .dot.g{background:var(--green)}
+  /* tables */
+  table{width:100%;border-collapse:collapse}
+  th{font-weight:600;text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:6px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:var(--panel2)}
+  tr.bad td:first-child{box-shadow:inset 3px 0 var(--red)}
+  tr.warn td:first-child{box-shadow:inset 3px 0 var(--amber)}
+  td.r,th.r{text-align:right}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600}
+  .tag.r{background:var(--red-bg);color:var(--red)}
+  .tag.a{background:var(--amber-bg);color:var(--amber)}
+  .tag.g{background:var(--green-bg);color:var(--green)}
+  .tag.n{background:#222b36;color:var(--muted)}
+  .bar{display:inline-block;width:110px;height:6px;background:#222b36;border-radius:3px;vertical-align:middle;margin-right:8px;overflow:hidden}
+  .bar i{display:block;height:100%}
+  .bar i.g{background:var(--green)} .bar i.a{background:var(--amber)} .bar i.r{background:var(--red)}
+  /* filter bar */
+  .filters{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .filters input,.filters select{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:5px 9px;border-radius:5px;font:inherit}
+  .filters input{width:220px}
+  .chip{padding:4px 10px;border:1px solid var(--line);border-radius:14px;color:var(--muted);cursor:pointer}
+  .chip.on{border-color:var(--blue);color:#fff;background:rgba(76,141,255,.15)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .cols .box{margin-bottom:14px}
+  .kv{display:grid;grid-template-columns:150px 1fr;}
+  .kv div{padding:6px 12px;border-bottom:1px solid var(--line)}
+  .kv div:nth-last-child(-n+2){border-bottom:0}
+  .kv div:nth-child(odd){color:var(--muted)}
+  .btn{background:#222b36;color:var(--text);border:1px solid var(--line);padding:4px 12px;border-radius:5px;font:inherit;cursor:pointer}
+  .btn:hover{border-color:var(--blue)}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.red{color:var(--red);border-color:#5a2a2c}
+  .sel{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:4px 8px;border-radius:5px;font:inherit;width:100%}
+  .stub{padding:60px 20px;color:var(--muted);text-align:center}
+  .note{color:var(--muted);font-size:11px;padding:8px 12px}
+  @media (max-width:1100px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">CortixSoft panel<small>panel.cortixsoft.com</small></div>
+  <a data-p="overview" class="on">Overview <span class="n">2</span></a>
+  <a data-p="clients">Clients <span class="n amber">1</span></a>
+  <a data-p="server">Server</a>
+  <a data-p="backups">Backups</a>
+  <a data-p="dns">DNS</a>
+  <a data-p="cf">Cloudflare</a>
+  <a data-p="alerts">Alerts</a>
+  <a data-p="devops">DevOps <span class="n amber">1</span></a>
+  <div class="sp"></div>
+  <div class="foot">Signed in: owner<br>Read-only: DNS, Cloudflare</div>
+</nav>
+
+<main>
+  <div class="top">
+    <h1 id="title">Overview</h1>
+    <span class="upd">updated 09 Dec 2026 11:42 · auto every 60 s</span>
+    <span class="sample">MOCKUP · SAMPLE DATA</span>
+  </div>
+
+  <!-- ================= OVERVIEW ================= -->
+  <section class="page on" id="overview">
+    <div class="box att">
+      <h2>Needs attention now <span class="r">2 problems</span></h2>
+      <div class="item"><span class="dot r"></span><b>Client "Ararat Kids"</b> — no copy for 3 days (last 06 Dec 10:00)<span class="go" data-go="clients">open client →</span></div>
+      <div class="item"><span class="dot a"></span><b>Disk /var</b> — 82% used, grows ~1.1 GB / week (full in ~9 weeks)<span class="go" data-go="server">open server →</span></div>
+    </div>
+
+    <div class="box">
+      <h2>Status of each area</h2>
+      <table>
+        <thead><tr><th style="width:26px"></th><th>Area</th><th>Status</th><th>Details</th><th class="r">Checked</th></tr></thead>
+        <tbody>
+          <tr class="bad"><td><span class="dot r"></span></td><td>Clients</td><td><span class="tag r">1 problem</span></td><td>11 clients · 9 up to date · 1 late · 1 never sent</td><td class="r muted">11:42</td></tr>
+          <tr class="warn"><td><span class="dot a"></span></td><td>Server</td><td><span class="tag a">warning</span></td><td>Disk 82% · load 0.21 · memory 41% · up 34 d</td><td class="r muted">11:42</td></tr>
+          <tr><td><span class="dot g"></span></td><td>Backups</td><td><span class="tag g">ok</span></td><td>Last restore test 06 Dec · 211 copies · 1.4 GB</td><td class="r muted">11:40</td></tr>
+          <tr><td><span class="dot g"></span></td><td>DNS</td><td><span class="tag g">ok</span></td><td>14 records · wildcard certificate valid 61 more days</td><td class="r muted">11:30</td></tr>
+          <tr><td><span class="dot g"></span></td><td>Cloudflare</td><td><span class="tag g">ok</span></td><td>Zone active · SSL Full (strict) · 0 firewall blocks today</td><td class="r muted">11:30</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>Recent alerts <span class="r"><a style="color:var(--blue);cursor:pointer" data-go="alerts">all alerts →</a></span></h2>
+      <table>
+        <tbody>
+          <tr><td class="mono muted">09 Dec 11:10</td><td><span class="tag a">warning</span></td><td>Disk /var passed 80%</td></tr>
+          <tr><td class="mono muted">09 Dec 10:02</td><td><span class="tag g">ok</span></td><td>Pyunik: copy received (59.7 MB)</td></tr>
+          <tr><td class="mono muted">08 Dec 22:15</td><td><span class="tag g">ok</span></td><td>Accountant web login + 2FA</td></tr>
+          <tr><td class="mono muted">06 Dec 10:00</td><td><span class="tag r">problem</span></td><td>Ararat Kids: last copy received</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= CLIENTS ================= -->
+  <section class="page" id="clients">
+    <div class="box">
+      <div class="filters">
+        <input placeholder="Search client…">
+        <span class="chip on">All 11</span><span class="chip">Problems 2</span><span class="chip">Up to date 9</span>
+        <select><option>Sort: problems first</option><option>Name</option><option>Last copy</option><option>Size</option></select>
+      </div>
+      <table>
+        <thead><tr><th>Client</th><th>Status</th><th>Last copy</th><th class="r">Copies</th><th class="r">Size</th><th>Restore test</th><th>App</th><th>Licence</th></tr></thead>
+        <tbody>
+          <tr class="bad"><td>Ararat Kids</td><td><span class="tag r">3 days late</span></td><td class="mono">06 Dec 10:00</td><td class="r mono">9</td><td class="r mono">21.4 MB</td><td class="muted">06 Dec</td><td class="mono">1.11.7</td><td><span class="tag n">n/a yet</span></td></tr>
+          <tr class="warn"><td>Sevan Juniors</td><td><span class="tag a">never sent</span></td><td class="muted">—</td><td class="r mono">0</td><td class="r mono">—</td><td class="muted">—</td><td class="mono">1.11.5</td><td><span class="tag n">n/a yet</span></td></tr>
+          <tr><td>Pyunik</td><td><span class="tag g">up to date</span></td><td class="mono">09 Dec 10:00</td><td class="r mono">18</td><td class="r mono">59.7 MB</td><td class="muted">06 Dec</td><td class="mono">1.12.2</td><td><span class="tag n">n/a yet</span></td></tr>
+          <tr><td>Client C (sample)</td><td><span class="tag g">up to date</span></td><td class="mono">09 Dec 10:01</td><td class="r mono">22</td><td class="r mono">34.0 MB</td><td class="muted">06 Dec</td><td class="mono">1.12.1</td><td><span class="tag n">n/a yet</span></td></tr>
+          <tr><td>Client D (sample)</td><td><span class="tag g">up to date</span></td><td class="mono">09 Dec 10:03</td><td class="r mono">17</td><td class="r mono">12.8 MB</td><td class="muted">06 Dec</td><td class="mono">1.12.2</td><td><span class="tag n">n/a yet</span></td></tr>
+          <tr><td>Client E (sample)</td><td><span class="tag g">up to date</span></td><td class="mono">09 Dec 10:05</td><td class="r mono">20</td><td class="r mono">41.2 MB</td><td class="muted">06 Dec</td><td class="mono">1.12.2</td><td><span class="tag n">n/a yet</span></td></tr>
+        </tbody>
+      </table>
+      <div class="note">Click a row → client page: copy history, restore test, app version, contacts, notes. (6 of 11 rows shown in the mockup.)</div>
+    </div>
+  </section>
+
+  <!-- ================= SERVER ================= -->
+  <section class="page" id="server">
+    <div class="box att" style="border-color:#5a4521">
+      <h2 style="color:var(--amber);background:var(--amber-bg)">Needs attention <span class="r">1 warning</span></h2>
+      <div class="item"><span class="dot a"></span><b>Disk /var 82%</b> — passed the 80% warning line; growth ~1.1 GB / week. Oldest thinned copies are not removed yet.</div>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>Resources</h2>
+        <table>
+          <tbody>
+            <tr><td>Disk /var</td><td><span class="bar"><i class="a" style="width:82%"></i></span><span class="mono">82%</span></td><td class="muted mono">19.7 / 24 GB</td></tr>
+            <tr><td>Disk /</td><td><span class="bar"><i class="g" style="width:38%"></i></span><span class="mono">38%</span></td><td class="muted mono">3.8 / 10 GB</td></tr>
+            <tr><td>Memory</td><td><span class="bar"><i class="g" style="width:41%"></i></span><span class="mono">41%</span></td><td class="muted mono">0.8 / 2 GB</td></tr>
+            <tr><td>CPU load (1 / 5 / 15 min)</td><td><span class="bar"><i class="g" style="width:11%"></i></span><span class="mono">0.21</span></td><td class="muted mono">0.21 · 0.18 · 0.15</td></tr>
+            <tr><td>Uptime</td><td class="mono">34 d 6 h</td><td class="muted">last reboot 05 Nov</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="box">
+        <h2>Server</h2>
+        <div class="kv">
+          <div>Provider</div><div>AlphaVPS, Sofia</div>
+          <div>IP</div><div class="mono">2.58.32.119</div>
+          <div>OS</div><div class="mono">Ubuntu (sample)</div>
+          <div>Pending updates</div><div>0 security · 4 normal</div>
+          <div>SSH logins (24 h)</div><div>1 (you) · 0 failed from outside</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Services</h2>
+      <table>
+        <thead><tr><th style="width:26px"></th><th>Service</th><th>State</th><th>Since</th><th class="r">Memory</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dot g"></span></td><td>cortixsoft-server (copies upload)</td><td><span class="tag g">running</span></td><td class="mono muted">05 Dec 09:12</td><td class="r mono">78 MB</td></tr>
+          <tr><td><span class="dot g"></span></td><td>cortixsoft-panel (this panel)</td><td><span class="tag g">running</span></td><td class="mono muted">09 Dec 08:40</td><td class="r mono">64 MB</td></tr>
+          <tr><td><span class="dot g"></span></td><td>caddy (web + certificates)</td><td><span class="tag g">running</span></td><td class="mono muted">05 Nov 14:02</td><td class="r mono">41 MB</td></tr>
+          <tr><td><span class="dot g"></span></td><td>fail2ban / firewall</td><td><span class="tag g">running</span></td><td class="mono muted">05 Nov 14:02</td><td class="r mono">22 MB</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>Certificates</h2>
+      <table>
+        <thead><tr><th>Name</th><th>Expires</th><th class="r">Days left</th><th>Renewal</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">*.cortixsoft.com</td><td class="mono">08 Feb 2027</td><td class="r mono">61</td><td><span class="tag g">auto, ok</span></td></tr>
+          <tr><td class="mono">panel.cortixsoft.com</td><td class="mono">08 Feb 2027</td><td class="r mono">61</td><td><span class="tag g">auto, ok</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="page" id="backups"><div class="stub">Backups — mockup comes in the next round (after you approve the style).</div></section>
+  <section class="page" id="dns"><div class="stub">DNS — mockup comes in the next round.</div></section>
+  <section class="page" id="cf"><div class="stub">Cloudflare — mockup comes in the next round.</div></section>
+  <section class="page" id="alerts"><div class="stub">Alerts — mockup comes in the next round.</div></section>
+
+  <!-- ================= DEVOPS ================= -->
+  <section class="page" id="devops">
+    <div class="box att" style="border-color:#5a4521">
+      <h2 style="color:var(--amber);background:var(--amber-bg)">Needs attention <span class="r">1 item</span></h2>
+      <div class="item"><span class="dot a"></span><b>Sevan Juniors</b> — set up on 02 Dec but never sent a copy. Check the app key / network, or re-run "Set up client".<span class="go" data-go="clients">open client →</span></div>
+    </div>
+
+    <div class="box">
+      <h2>Jobs <span class="r">These change things on the server. Every run asks to confirm and is written to the log below.</span></h2>
+      <table>
+        <thead><tr><th>Job</th><th>What it does</th><th>Risk</th><th class="r"></th></tr></thead>
+        <tbody>
+          <tr><td><b>Set up new client</b></td><td class="muted">Create client, its folder, upload key, DNS name; show the code to type in the app</td><td><span class="tag g">safe</span></td><td class="r"><button class="btn">Start…</button></td></tr>
+          <tr><td><b>Restore client database</b></td><td class="muted">Pick client + copy, restore to a <i>test place</i> first, then optionally send back</td><td><span class="tag a">careful</span></td><td class="r"><button class="btn">Start…</button></td></tr>
+          <tr><td><b>Run restore test</b></td><td class="muted">Check that the latest copy of a client can really be opened</td><td><span class="tag g">safe</span></td><td class="r"><button class="btn">Run</button></td></tr>
+          <tr><td><b>Deploy server update</b></td><td class="muted">New server / panel version from GitHub, with automatic roll-back if it does not start</td><td><span class="tag a">careful</span></td><td class="r"><button class="btn">Start…</button></td></tr>
+          <tr><td><b>Thin old copies now</b></td><td class="muted">Free disk by removing copies older than the keep-rules</td><td><span class="tag a">careful</span></td><td class="r"><button class="btn">Preview…</button></td></tr>
+          <tr><td><b>Renew certificates / reload web</b></td><td class="muted">Force Caddy to renew and reload</td><td><span class="tag g">safe</span></td><td class="r"><button class="btn">Run</button></td></tr>
+          <tr><td><b>Restart a service</b></td><td class="muted">cortixsoft-server, cortixsoft-panel or caddy</td><td><span class="tag a">careful</span></td><td class="r"><button class="btn">Choose…</button></td></tr>
+          <tr><td><b>Remove client</b></td><td class="muted">Disable upload and archive its copies (never deletes at once)</td><td><span class="tag r">dangerous</span></td><td class="r"><button class="btn red">Start…</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>Example: Restore client database <span class="r">step 1 of 3</span></h2>
+        <div class="kv" style="grid-template-columns:130px 1fr">
+          <div>Client</div><div><select class="sel"><option>Ararat Kids</option><option>Pyunik</option></select></div>
+          <div>Copy</div><div><select class="sel"><option>06 Dec 10:00 · 21.4 MB (latest)</option><option>05 Dec 10:00 · 21.2 MB</option></select></div>
+          <div>Restore to</div><div><span class="chip on">Test place (safe)</span> <span class="chip">Send back to the club</span></div>
+          <div>Safety</div><div class="muted">A copy of the current data is kept first. For "send back" you must type the client name.</div>
+        </div>
+        <div class="note"><button class="btn primary">Restore to test place</button></div>
+      </div>
+
+      <div class="box">
+        <h2>Example: Set up new client <span class="r">step 1 of 3</span></h2>
+        <div class="kv" style="grid-template-columns:130px 1fr">
+          <div>Club name</div><div><input class="sel" placeholder="e.g. Noah Juniors"></div>
+          <div>Short name</div><div><input class="sel mono" placeholder="noah-juniors"></div>
+          <div>Copies kept</div><div>Default rules (daily 14 · weekly 8 · monthly 12)</div>
+          <div>Result</div><div class="muted">Setup code to type in the club's app, shown once.</div>
+        </div>
+        <div class="note"><button class="btn primary">Create client</button></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Job log <span class="r">who · what · result</span></h2>
+      <table>
+        <thead><tr><th>When</th><th>Job</th><th>Target</th><th>By</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td class="mono muted">09 Dec 08:40</td><td>Deploy server update</td><td>panel</td><td>owner</td><td><span class="tag g">done · 41 s</span></td></tr>
+          <tr><td class="mono muted">06 Dec 10:20</td><td>Run restore test</td><td>Pyunik</td><td>owner</td><td><span class="tag g">opened OK</span></td></tr>
+          <tr><td class="mono muted">02 Dec 16:05</td><td>Set up new client</td><td>Sevan Juniors</td><td>owner</td><td><span class="tag g">done</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const titles={overview:'Overview',clients:'Clients',server:'Server',backups:'Backups',dns:'DNS',cf:'Cloudflare',alerts:'Alerts',devops:'DevOps'};
+  function show(p){
+    document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id===p));
+    document.querySelectorAll('nav a').forEach(e=>e.classList.toggle('on',e.dataset.p===p));
+    document.getElementById('title').textContent=titles[p];
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>show(a.dataset.p));
+  document.querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>show(a.dataset.go));
+</script>
+</body>
+</html>

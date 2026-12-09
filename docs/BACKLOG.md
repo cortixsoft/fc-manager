@@ -71,6 +71,10 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
 - **Pages (draft order, owner may change):** Overview (problems now, one-line status per area) · Clients · Server
   (disk, memory, load, uptime, services) · Backups · DNS (records, wildcard certificate expiry) · Cloudflare
   (zone status, SSL, traffic) · Alerts (history, newest first).
+- **DevOps page (added by owner):** the one place with actions — set up a new client, restore a client DB (to a test place
+  first), run restore test, deploy server update, thin copies, renew certificates, restart a service, remove client.
+  Every run asks to confirm, dangerous ones need the client name typed, all runs go to a job log. Ties in with BL-14 / BL-28.
+  Mockup: `docs/mockups/bl-34-panel.html` (Overview, Clients, Server, DevOps done; rest next round).
 - **DNS and Cloudflare are READ-ONLY** for now (look only, no buttons). Needs a read-only Cloudflare API token made by the owner.
 - Server numbers: the panel runs on the VPS and reads them itself.
 - **Mockups first:** the owner wants to see and approve mockups BEFORE anything is deployed to the panel.
