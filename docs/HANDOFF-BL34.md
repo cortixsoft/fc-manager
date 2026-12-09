@@ -11,8 +11,7 @@ EXACTLY: `docs/mockups/bl-34-panel.html` on branch `backlog` of the FC Manager r
 - Server + panel repo: `C:\Temp\ArzakanyanProjects\fcmanager-server` (GitHub `cortixsoft/cortixsoft-server`). Panel = React/Vite in
   `panel/`, API = Fastify in `src/`. Tests `npm test` (about 700+), build `npm run build:panel`.
 - Plan of phase a: `docs/plan-bl34a.md` in that repo.
-- Everything below is committed AND pushed. Last commit on `bl-34b-panel`: `16b8245`. Working tree clean (a stale uncommitted
-  `src/db.js` that would have deleted the devops_jobs migration was reverted to HEAD).
+- Everything below is committed AND pushed. Last commit on `bl-34b-panel`: `6dc8fd2`. Working tree clean.
 
 ## State
 - **LIVE on the VPS (deployed 2026-12-09):** `main` at `9dcc8b0` = phase a (sidebar, dark theme, Overview, Clients with PCs,
@@ -23,38 +22,32 @@ EXACTLY: `docs/mockups/bl-34-panel.html` on branch `backlog` of the FC Manager r
   `registerExtraRoutes`), Overview dashboards (stat strip + 7 charts), DNS + Cloudflare (read-only; mock mode `CX_CLOUDFLARE_MOCK=1`),
   Releases + Security, Settings (users + roles, connections, alert rules). `docs/release-notes.json` entries older than 1.12.0 were
   written from commit titles: owner should skim them.
-  **UNFINISHED (backend committed as WIP, no page UI yet):**
-  1. Licensing + Payments (`284d5f4`): backend done (`src/admin/licensing.js`, `src/admin/invoices.js`, owner-only billing routes,
-     audit rows, migration licence_trial_until/licence_revoked_at, areas.licensing/payments). MISSING: `panel/src/pages/Licensing.jsx`
-     (still placeholder), `/licensing/:clubId` page, Payments re-layout to the mockup (+ licensing.css, payments.css), disabled
-     "Remind in Telegram" button, "Licence security" box rows tagged "planned (BL-33)". `test/licensing.test.js` has 3 failing
-     assertions: wrong test data (Ararat Kids is 12 days from period end but billing's due-soon window is 10 days): fix test data.
-  2. Support (`100757d`): backend done (`src/support/bot.js` separate bot with `CX_SUPPORT_BOT_TOKEN`, `src/admin/support.js`, tables
-     support_chats / support_messages incl. tg_file_id, alert kind SUPPORT_MESSAGE, areas.support, mock mode `CX_SUPPORT_MOCK=1`,
-     `src/main.js` starts/stops the bot). MISSING: `panel/src/pages/Support.jsx` (stub), `panel/src/support.css`, visual check.
-     `test/support.test.js` (17 tests) never ran green: helper `club()` does not set NOT NULL `clubs.host_id`.
-  3. DevOps (`16b8245`): backend done and tested (19 tests, `src/admin/devops.js`: GET /api/admin/devops, /jobs/:id,
-     /thin-preview, POST /run with confirm + typed club name for remove_client, one job at a time, audit `devops.<job>`,
-     `devops_jobs` table, stale 'running' cleanup at startup). Jobs built: setup_client (approves the registered club, no code shown),
-     restore_test (drill token), restore_download (existing audited bundle route), thin_copies (preview + run), deploy, restart
-     (existing maint helper verbs only), remove_client. Refused by the API on purpose: renew_certs, restart caddy, send-back (the
-     root helper has no such verbs; `deploy/cortixsoft-maint.sh` NOT edited). MISSING: `panel/src/pages/DevOps.jsx` (stub),
-     `panel/src/devops.css`, focus-trap dialogs, build, visual check.
-  Full `npm test` and `npm run build:panel` have NOT been run on the whole branch since wave 3.
+  **UPDATE 2026-12-09 (later the same day): the branch is COMPLETE and READY TO MERGE, waiting for the owner's OK.**
+  Last commit on `bl-34b-panel`: `6dc8fd2`. `npm test` 763 tests, 761 pass, 0 fail, 2 skipped; `npm run build:panel` OK.
+  Done in this session:
+  - `edffcc9` duplicate `devops_jobs` migration removed (every fresh DB failed to open); licensing + support test data fixed.
+  - `1be8192` Support + DevOps pages, `9675c13` Licensing (+ `/licensing/<club>`) + Payments re-layout. All four looked at in the
+    browser at 1400px on demo data: match the mockup; DevOps dialog focus trap / Esc / typed name checked; a double click on
+    Support Send stores one message.
+  - `2f72504` Security + `/api/admin/audit` owner-only on the server; `/api/admin/server` returns the stored thresholds and
+    Server.jsx uses them. `5920f7e` Releases sidebar badge (`areas.releases`).
+  - Opus review of `main...bl-34b-panel` done. Fixed: B1 `1f916bd` (owner decision "all risky ones"): support role gets 403 on club
+    remove/restore/purge, copies on/off + unprotect, backup bundle download, restore-test tokens, GET packages/payments; club data
+    without billing/payments for support; Overview without licensing/payments/devops areas for support; login history only their
+    own. Products stays open (no money in it). Panel hides those controls (`panel/src/role.js`).
+    `6dc8fd2`: S1 trial extend idempotent (STALE), S2 support requestId + "sending" claim (new migration at the end), S3 a bad
+    Telegram update is skipped, S4 DNS 10 s overall deadline, S5 a licensing error does not break the Overview, N4 role required on
+    new users, N5 2FA state reads totp_last_counter.
+  Review nits left as they are (by design or harmless): N1 devops job row / action / finish are separate commits (power cut can
+  mark a finished job "interrupted"), N2 dropStale message wording, N3 two restore-test tokens on a double click, N6 no warning if
+  the support bot token equals the maintenance bot token (both bots would fail with 409), N7 a PC reporting a bogus high version
+  marks every club behind, N8 audit row written after the action's commit.
+  Before deploying: if the VPS ever ran a WIP commit of this branch, check `PRAGMA user_version` (main = 18, branch = 26).
 
 ## Next steps (in order)
-1. Fix the 3 licensing tests and the support test helper; run `npm test` (a 429 in `copies-upload.test.js` is a known load flake:
-   rerun alone).
-2. Build the three missing pages to the mockup (Licensing + Payments, Support, DevOps) against the APIs above; look at each in the
-   browser pane at 1400px against `bl34-mockup.html` (demo server: see "How to run" below).
-3. Follow-ups: Server.jsx still hard-codes disk 80/92 and certificate 21/7 (should read `src/admin/rules.js`);
-   `requireRole('owner')` must be on the BACKEND of every owner-only page (Security, DevOps, Licensing, Payments done in wave 3?
-   verify), not only hidden in the nav; sidebar badge for releases is missing.
-4. Full test run, ONE Opus review of `git diff main...bl-34b-panel` (auth on every new route, no secrets in responses, CSP, soft-failing
-   probes, owner-only enforcement, the root-helper verbs used by DevOps, Telegram bot token handling), fix findings.
-5. ASK THE OWNER before merging to main and deploying (CLAUDE.md rule). Deploy restarts the service; then open /dns and /cloudflare
-   and confirm real data from Cloudflare.
-6. After deploy: update BL-34 phases b/c/d status in `docs/BACKLOG.md` (branch `backlog`), commit and push.
+1. ASK THE OWNER before merging `bl-34b-panel` to main and deploying (CLAUDE.md rule). Deploy restarts the service; then open /dns
+   and /cloudflare and confirm real data from Cloudflare; open /support (shows "not connected" until `CX_SUPPORT_BOT_TOKEN` is set).
+2. After deploy: update BL-34 phases b/c/d status in `docs/BACKLOG.md` (branch `backlog`), commit and push.
 
 ## Owner decisions already made
 - Dark theme, sidebar, worst problem on top, dense tables, DNS/Cloudflare read-only.
