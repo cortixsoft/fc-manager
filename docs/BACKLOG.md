@@ -64,6 +64,10 @@ The installer should be completely re-skinned: it should look like a modern Cort
 not like the default Windows setup wizard. This is the "modern look" part that BL-30 left open (BL-30 built the
 logic: roles, key check, Secondary PC search). Overlaps BL-12 point 4 (installer logo) and BL-30 point 1.
 
+**Owner, 2026-12-09: "I want something modern — the current one looks like Windows 98."** Re-colouring the stock
+NSIS wizard will not get there (its controls and window frame stay the old Windows style), so this leans towards a
+**fully custom installer window** (the second option below), unless a heavily skinned NSIS turns out good enough.
+
 ### What the code is today (checked 2026-12-09, branch `licensing-app`, last commit 74d8aa8)
 - Installer = electron-builder NSIS, **not one-click** (`package.json` → `build.nsis`: `oneClick: false`, `perMachine: true`,
   folder choice, desktop shortcut, `multiLanguageInstaller` with `en_US` + `hy_AM`).
