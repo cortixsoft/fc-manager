@@ -41,3 +41,11 @@ test('installer.nsh compiles with makensis', { skip: !findMakensis() && 'cached 
   assert.equal(r.status, 0, (r.stdout || '') + (r.stderr || ''));
   assert.ok(fs.existsSync(out));
 });
+
+test('manual host check disables Next before it checks and never overwrites the chosen address with a bad text', () => {
+  const src = fs.readFileSync(NSH, 'utf8');
+  const fn = src.slice(src.indexOf('Function FcmManualCheck'), src.indexOf('Function FcmFindPage'));
+  assert.ok(fn.includes('${NSD_GetText} $FcmHostBox $FcmType'), 'typed text goes to a temp variable');
+  assert.ok(!fn.includes('${NSD_GetText} $FcmHostBox $FcmHostAddr'));
+  assert.ok(fn.indexOf('StrCpy $FcmHostOk 0') < fn.indexOf('Call FcmRun'), 'Next is off before the check runs');
+});

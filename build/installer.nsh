@@ -456,11 +456,15 @@
   FunctionEnd
 
   Function FcmManualCheck
-    ${NSD_GetText} $FcmHostBox $FcmHostAddr
-    ; a quote would break the command line: such a text is no computer name
+    ${NSD_GetText} $FcmHostBox $FcmType
+    ; a new check starts: no host is chosen until it succeeds
+    StrCpy $FcmHostOk 0
+    StrCpy $FcmB 0
+    Call FcmNextEnable
+    ; a quote or a trailing backslash would break the command line: such a text is no computer name
     StrCpy $FcmA 0
     ${Do}
-      StrCpy $FcmB $FcmHostAddr 1 $FcmA
+      StrCpy $FcmB $FcmType 1 $FcmA
       ${If} $FcmB == ""
         ${Break}
       ${EndIf}
@@ -470,7 +474,12 @@
       ${EndIf}
       IntOp $FcmA $FcmA + 1
     ${Loop}
-    StrCpy $FcmText '-Action CheckMain -HostName "$FcmHostAddr"'
+    StrCpy $FcmB $FcmType 1 -1
+    ${If} $FcmB == "\"
+      ${NSD_SetText} $FcmFindStatus "$(FCM_FIND_NONE)"
+      Return
+    ${EndIf}
+    StrCpy $FcmText '-Action CheckMain -HostName "$FcmType"'
     Call FcmRun
     StrCpy $FcmIdx 0
     Call FcmField
