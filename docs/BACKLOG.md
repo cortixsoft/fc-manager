@@ -22,7 +22,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
-| BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI, 14 pages (mockup APPROVED 2026-12-09; to split into phases) | large |
+| BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI, 14 pages (mockup APPROVED 2026-12-09; split into phases BL-34a–d) | large |
 | BL-33 | P2 (proposed; with BL-08 / BL-24) | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
@@ -55,7 +55,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 ## BL-34 · Panel redesign: a real admin UI with server, DNS and Cloudflare info
 
-**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** MOCKUP APPROVED by the owner 2026-12-09 (`docs/mockups/bl-34-panel.html`, 14 pages, dark). Next step = split into build phases and estimate; nothing is deployed yet · **Size:** large now (14 pages; several need new server parts: support bot, licensing, payments, PC reporting) — to be split
+**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** MOCKUP APPROVED by the owner 2026-12-09 (`docs/mockups/bl-34-panel.html`, 14 pages, dark). Split into build phases BL-34a–d (see "Build phases"); nothing is deployed yet · **Size:** large now (14 pages; several need new server parts: support bot, licensing, payments, PC reporting) — split into 4 phases
 
 ### What the owner said (2026-12-09)
 The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
@@ -94,6 +94,20 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
 - **DNS and Cloudflare are READ-ONLY** for now (look only, no buttons). Needs a read-only Cloudflare API token made by the owner.
 - Server numbers: the panel runs on the VPS and reads them itself.
 - **Mockups first:** the owner wants to see and approve mockups BEFORE anything is deployed to the panel.
+
+### Build phases (split 2026-12-09, owner agreed)
+Each phase is its own deploy: QA first, then owner approves the deploy. The approved mockup is the design for all of them.
+
+| Phase | Pages | Needs | Size | Status |
+|---|---|---|---|---|
+| **BL-34a** | New look (dark theme, sidebar, tables) + Overview · Clients (with secondary PCs ▸) · Server · Backups · Alerts | Data we already have on the VPS. Clients ▸ PCs: host app reports its connected LAN PCs (small app + server change) | medium | not started |
+| **BL-34b** | DNS · Cloudflare (read-only) · Releases · Security · Settings | Read-only Cloudflare API token from the owner; GitHub releases repo (BL-03); fail2ban / login logs; panel users + roles | medium | not started |
+| **BL-34c** | DevOps jobs (new client, restore DB to test place, restore test, deploy update, thin copies, renew certs, restart service, remove client) + job log | Confirm + typed name for dangerous jobs; audit log; ties to BL-28 (deploy) and BL-14 | medium | not started |
+| **BL-34d** | Support (Telegram inbox + reply) · Licensing · Payments | Support Telegram bot on the server; BL-33 (licence design), BL-24 (packages and prices), BL-08 (payments). Pages can ship before those with "not available yet" until the parts exist | large | waits for BL-33 / BL-24 / BL-08 |
+
+Order: a → b → c → d. Phase a alone already fixes the owner's main complaint (server info, dense UI).
+Rules for every phase: read-only unless the page is DevOps / Licensing / Payments / Support; every write action asks to
+confirm and goes to the log; power-cut safe writes (`safeFile.js` style) on the server; new strings in hy and en where the panel has both languages.
 
 ### To settle in the discussion
 - Final page order; which page the owner opens first each day.
