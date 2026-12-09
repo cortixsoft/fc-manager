@@ -88,11 +88,85 @@ function Invoke-CheckKey {
     }
 }
 
+# ---------------------------------------------------------------- finding the Main PC (same ping as electron/network.js)
+
+# Where to send the ping: the given addresses (tests), or the limited broadcast plus each network's directed broadcast.
+function Get-BroadcastTargets {
+    if ($BroadcastTo -ne '') { return @($BroadcastTo.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    $set = New-Object System.Collections.Generic.List[string]
+    $set.Add('255.255.255.255')
+    foreach ($nic in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+        if ($nic.OperationalStatus -ne 'Up') { continue }
+        foreach ($ua in $nic.GetIPProperties().UnicastAddresses) {
+            if ($ua.Address.AddressFamily -ne 'InterNetwork' -or $null -eq $ua.IPv4Mask) { continue }
+            $ip = $ua.Address.GetAddressBytes(); $mask = $ua.IPv4Mask.GetAddressBytes()
+            $b = for ($i = 0; $i -lt 4; $i++) { ($ip[$i] -band $mask[$i]) -bor ((-bnot $mask[$i]) -band 255) }
+            $text = $b -join '.'
+            if (-not $set.Contains($text)) { $set.Add($text) }
+        }
+    }
+    return $set.ToArray()
+}
+
+function Invoke-FindMain {
+    $udp = New-Object System.Net.Sockets.UdpClient
+    $udp.EnableBroadcast = $true
+    $found = [ordered]@{}
+    try {
+        $ping = [System.Text.Encoding]::ASCII.GetBytes('FCMANAGER_DISCOVER')
+        foreach ($target in (Get-BroadcastTargets)) {
+            try { [void]$udp.Send($ping, $ping.Length, $target, $DiscoveryPort) } catch { }
+        }
+        $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
+        while ((Get-Date) -lt $deadline) {
+            $left = [int](($deadline - (Get-Date)).TotalMilliseconds * 1000)
+            if ($left -lt 1) { break }
+            if (-not $udp.Client.Poll($left, [System.Net.Sockets.SelectMode]::SelectRead)) { break }
+            $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+            try { $buf = $udp.Receive([ref]$ep) } catch { continue }
+            try {
+                $info = [System.Text.Encoding]::UTF8.GetString($buf) | ConvertFrom-Json
+                if ($info.app -ne 'FCManager' -or -not ($info.port -is [int] -or $info.port -is [long])) { continue }
+                $key = "$($ep.Address):$($info.port)"
+                if (-not $found.Contains($key)) {
+                    $found[$key] = [ordered]@{ address = $ep.Address.ToString(); port = [int]$info.port; host = [string]$info.host; hostId = [string]$info.hostId }
+                }
+            } catch { }
+        }
+    } finally { $udp.Close() }
+    return @{ hosts = @($found.Values) }
+}
+
+# One computer by name or IP: GET /ping must answer JSON with app = FCManager.
+function Invoke-CheckMain {
+    $h = $HostName.Trim()
+    if ($h -eq '' -or $h -match '[\s/\\@?#]' -or $Port -lt 1 -or $Port -gt 65535) { return @{ ok = $false; error = 'UNREACHABLE' } }
+    # A name becomes its IPv4 addresses (the app talks IPv4; trying ::1 first can hang); the address that answered is returned.
+    $ips = @()
+    $parsed = $null
+    if ([System.Net.IPAddress]::TryParse($h, [ref]$parsed)) { $ips = @($parsed.ToString()) }
+    else {
+        try { $ips = @([System.Net.Dns]::GetHostAddresses($h) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | ForEach-Object { $_.ToString() }) } catch { }
+    }
+    $notFc = $false
+    foreach ($ip in $ips) {
+        try {
+            $r = Invoke-RestMethod -Uri ('http://{0}:{1}/ping' -f $ip, $Port) -TimeoutSec 4 -UseBasicParsing
+        } catch { continue }
+        if ($null -eq $r -or $r -is [string] -or $r.app -ne 'FCManager') { $notFc = $true; continue }
+        return [ordered]@{ ok = $true; address = $ip; port = $Port; host = [string]$r.host; hostId = [string]$r.hostId }
+    }
+    if ($notFc) { return @{ ok = $false; error = 'NOT_FCMANAGER' } }
+    return @{ ok = $false; error = 'UNREACHABLE' }
+}
+
 # ---------------------------------------------------------------- dispatch
 
 try {
     switch ($Action) {
         'CheckKey' { Write-Result (Invoke-CheckKey) }
+        'FindMain' { Write-Result (Invoke-FindMain) }
+        'CheckMain' { Write-Result (Invoke-CheckMain) }
         default { Write-Result @{ ok = $false; error = 'NOT_IMPLEMENTED' } }
     }
 } catch {
