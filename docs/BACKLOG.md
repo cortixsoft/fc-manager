@@ -22,6 +22,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
+| BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI with server, DNS and Cloudflare info (not big "baby" tiles) | medium |
 | BL-33 | P2 (proposed; with BL-08 / BL-24) | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
@@ -49,6 +50,26 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-17 | Done (1.12.1, 2026-12-09) | New monthly fee from January 2027 (30 000 → 25 000, non-competition groups) | small–medium |
 | BL-32 | Done (1.12.1 + 1.12.2, 2026-12-09) | «Հետ» (Back) always returns to where you came from, on every screen (one app-wide history) | small–medium |
 | BL-01 | Done (1.11.0; copies running for Pyunik, seen in the panel 2026-12-09) | VPS: encrypted client copies (licences split out to BL-33) | large |
+
+---
+
+## BL-34 · Panel redesign: a real admin UI with server, DNS and Cloudflare info
+
+**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** idea — the owner will discuss it in a separate session; nothing decided yet · **Size:** medium (to be estimated after the discussion)
+
+### What the owner said (2026-12-09)
+The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
+- it shows **no information about the server** (the VPS: load, memory, disk, uptime, services, certificates, backups);
+- it shows **no DNS information** and **no Cloudflare information**;
+- it is mostly **big squares ("like for babies")** — too little information per screen; it should be a dense, professional
+  admin interface.
+
+### To settle in the discussion
+- What the owner wants to see first on a screen (server health, clients, DNS records, certificates, alerts…).
+- Where the server / DNS / Cloudflare data comes from (VPS itself; DNS and Cloudflare APIs — see BL-13 for the
+  Cloudflare plan and BL-29 for the wildcard DNS / certificate).
+- Layout: tables, filters, sorting and detail pages instead of tiles.
+- Ties in with BL-07 (what the panel shows per client), BL-14 (server control from Telegram), BL-28 (deploy buttons).
 
 ---
 
