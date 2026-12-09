@@ -25,6 +25,9 @@ function createPcRegistry({ load, save, now = Date.now }) {
   };
 
   function admit(pcId, { maxPcs = null } = {}) {
+    // No limit applies (release A, or an unlimited licence): remember nothing, so the list is not filled with every PC
+    // ever seen before the limit exists; the first PCs to connect once a limit applies take the places.
+    if (maxPcs == null) return { ok: true };
     const t = now();
     const today = new Date(t).toISOString().slice(0, 10);
     const known = map();

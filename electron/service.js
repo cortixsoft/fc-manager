@@ -2966,7 +2966,6 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     const rid = write && !method.startsWith('auth.') && typeof ctx.rid === 'string' && ctx.rid.length > 0 && ctx.rid.length <= 80 ? ctx.rid : null;
     try {
       const pc = ctx.pc || ctx.user || null;
-      if (write && licenceEnforce && licenceState()?.status === 'readonly' && !/^(auth|licence|locks)\./.test(method)) return { ok: false, error: 'LICENCE_READONLY' };
       const gate = auth.check(method, write, ctx, params || {});
       if (gate.error) return { ok: false, error: gate.error };
       ctx = gate.ctx;
@@ -2979,6 +2978,9 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
           return { ok: true, result: saved };
         }
       }
+      // Licence read-only (electron/licence): after the sign-in check and after a repeated request got its saved answer,
+      // so a write whose reply was lost is not reported as failed when the licence turns read-only meanwhile.
+      if (write && licenceEnforce && licenceState()?.status === 'readonly' && !/^(auth|licence|locks)\./.test(method)) return { ok: false, error: 'LICENCE_READONLY' };
       const limited = ctx.account && !ctx.account.is_admin && ctx.account.groups;
       scopeNow = limited ? new Set(ctx.account.groups.map(Number)) : null;
       if (!method.startsWith('locks.') && !inScope(method, params || {})) return { ok: false, error: 'OUT_OF_SCOPE' };

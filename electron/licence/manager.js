@@ -32,7 +32,22 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     const r = text ? readActivation(text, publicKeyPem) : null;
     return r && r.ok && r.payload.machineId ? r.payload : null;
   };
-  const markOnline = () => setMemo({ lastOnline: now().toISOString(), revoked: false });
+  // A save that really happened: false when the file could not be written (antivirus holding it, disk full).
+  const saved = (fn) => {
+    try {
+      fn();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // A good answer from our server: online now. Its time (only ever read together with a verified activation for this
+  // PC, over HTTPS) also repairs the latest-date-seen, so one start with a wrong clock does not lock the club until then.
+  const markOnline = (serverTime) => {
+    const patch = { lastOnline: now().toISOString(), revoked: false };
+    if (typeof serverTime === 'string' && !Number.isNaN(Date.parse(serverTime))) patch.lastSeen = dateOf(new Date(serverTime));
+    setMemo(patch);
+  };
 
   function state() {
     const day = today();
@@ -45,7 +60,7 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
       const k = readKey(pendingText, publicKeyPem);
       if (k.ok) s = { ...s, status: 'unactivated', club: k.payload.club ?? null, type: k.payload.type ?? null, validUntil: k.payload.validUntil ?? null };
     }
-    if (activation && m.revoked) s = { ...s, status: 'readonly', warnings: [...s.warnings, 'REVOKED'] };
+    if (activation && m.revoked && s.status !== 'unactivated') s = { ...s, status: 'readonly', warnings: [...s.warnings, 'REVOKED'] };
     s = { ...s, pending: !!pendingText, error };
     cache = { day, state: s };
     return s;
@@ -71,10 +86,11 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     const p = payloadOf(r.activation);
     if (!p) return { ok: false, error: 'BAD_SIGNATURE' };
     if (p.machineId !== machineId) return { ok: false, error: 'WRONG_MACHINE' };
-    safe(() => store.saveActivation(r.activation));
+    // The pending key (the installer's copy) goes only after the activation is safely on disk.
+    if (!saved(() => store.saveActivation(r.activation))) return { ok: false, error: 'SAVE_FAILED' };
     safe(() => store.clearPending());
     error = null;
-    markOnline();
+    markOnline(r.serverTime);
     return { ok: true };
   }
 
@@ -92,7 +108,7 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     if (r.ok) return;
     if (r.error === 'OFFLINE') return; // try again at the next check
     error = { code: r.error, ...(r.detail ? { detail: r.detail } : {}) };
-    if (r.error !== 'ALREADY_ACTIVATED') safe(() => store.clearPending());
+    if (r.error !== 'ALREADY_ACTIVATED' && r.error !== 'SAVE_FAILED') safe(() => store.clearPending());
     cache = null;
   }
 
@@ -100,7 +116,8 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     try {
       await activatePending();
       const text = activationText();
-      if (text && payloadOf(text)) {
+      // Only this PC's own activation is ever sent to the server (a reinstalled PC shows "not activated", never "cancelled").
+      if (text && payloadOf(text)?.machineId === machineId) {
         let r;
         try {
           r = await client.check(text);
@@ -109,7 +126,7 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
         }
         if (r.ok && payloadOf(r.activation)?.machineId === machineId) {
           if (r.activation !== text) safe(() => store.saveActivation(r.activation));
-          markOnline();
+          markOnline(r.serverTime);
         } else if (!r.ok && r.error === 'REVOKED') {
           setMemo({ lastOnline: now().toISOString(), revoked: true });
         }
@@ -132,7 +149,7 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     const r = await activate(String(text));
     if (r.ok) return { ok: true, state: tick() };
     if (r.error === 'OFFLINE') {
-      safe(() => store.savePending(String(text)));
+      if (!saved(() => store.savePending(String(text)))) return { ok: false, error: 'SAVE_FAILED' };
       cache = null;
       return { ok: false, error: 'OFFLINE', pending: true };
     }
@@ -144,7 +161,7 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     const r = readActivation(text, publicKeyPem);
     if (!r.ok) return { ok: false, error: r.error };
     if (r.payload.machineId !== machineId) return { ok: false, error: 'WRONG_MACHINE' };
-    safe(() => store.saveActivation(String(text).replace(/[\s​-‍﻿]/g, '')));
+    if (!saved(() => store.saveActivation(String(text).replace(/[\s​-‍﻿]/g, '')))) return { ok: false, error: 'SAVE_FAILED' };
     safe(() => store.clearPending());
     error = null;
     markOnline();

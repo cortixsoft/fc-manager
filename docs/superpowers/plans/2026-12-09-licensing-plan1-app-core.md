@@ -41,7 +41,7 @@ Plan 2 = server and panel (signs keys, activation endpoints), Plan 3 = installer
 - `electron/licence/store.js`: `createLicenceStore({ dir }) -> { readActivation(), saveActivation(text), readPending(), savePending(text), clearPending(), readMemo(), saveMemo({lastSeen, lastOnline}) }`.
 - `electron/licence/machineId.js`: `machineId({ exec }?) -> string` (64 hex chars, SHA-256 of Windows MachineGuid).
 - `electron/licence/client.js`: `createLicenceClient({ baseUrl, fetch, machineId, machineName }) -> { activate(keyText), check(activationText) }` resolving `{ ok:true, activation } | { ok:false, error:'ALREADY_ACTIVATED'|'REVOKED'|'UNKNOWN_KEY'|'OFFLINE', detail? }`.
-- Server contract Plan 2 must meet: `POST /api/licence/activate {key, machineId, machineName}` → 200 `{activation}` | 409 `{error:'ALREADY_ACTIVATED', machineName, activatedAt}` | 403 `{error:'REVOKED'}` | 404 `{error:'UNKNOWN_KEY'}`; `POST /api/licence/check {activation, machineId}` → 200 `{activation}` (re-signed if the licence changed) | 403 `{error:'REVOKED'}`.
+- Server contract Plan 2 must meet: `POST /api/licence/activate {key, machineId, machineName}` → 200 `{activation, serverTime}` (serverTime = ISO time of the server, repairs a wrong clock) | 409 `{error:'ALREADY_ACTIVATED', machineName, activatedAt}` | 403 `{error:'REVOKED'}` | 404 `{error:'UNKNOWN_KEY'}`; `POST /api/licence/check {activation, machineId}` → 200 `{activation}` (re-signed if the licence changed) | 403 `{error:'REVOKED'}`.
 
 ---
 
@@ -133,3 +133,7 @@ Tasks 1–8 done on branch `licensing-app` (suite green, `ENFORCE=false`). Task 
 `backlog` branch/worktree, which this run does not touch — update BL-33 / BL-30 there when the branch is reviewed.
 Before release B: replace the placeholder `electron/licence/publicKey.js` with the real key from Plan 2, and check the
 installer-written `licence.pending` hand-off (Plan 3).
+
+**Plan 2 server contract, added by the final review:** the server answers only with its own error codes (`ALREADY_ACTIVATED`, `REVOKED`,
+`UNKNOWN_KEY`) in the JSON body on 409 / 403 / 404 (the app treats any other 403/404/409 as "offline"), `activate` must be
+idempotent for the same `machineId`, and both `activate` and `check` return `serverTime` (ISO).

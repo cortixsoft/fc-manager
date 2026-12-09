@@ -23,15 +23,17 @@ function createLicenceClient({ baseUrl, fetch = globalThis.fetch, machineId, mac
     } catch {
       return { ok: false, error: 'OFFLINE' };
     }
-    if (res.status === 409) return { ok: false, error: 'ALREADY_ACTIVATED', detail: { machineName: json?.machineName ?? null, activatedAt: json?.activatedAt ?? null } };
-    if (res.status === 403) return { ok: false, error: 'REVOKED' };
-    if (res.status === 404) return { ok: false, error: 'UNKNOWN_KEY' };
+    // An answer counts only with our server's own error code: a proxy or firewall page with the same status is just "offline".
+    const code = json && typeof json === 'object' ? json.error : null;
+    if (res.status === 409) return code === 'ALREADY_ACTIVATED' ? { ok: false, error: 'ALREADY_ACTIVATED', detail: { machineName: json.machineName ?? null, activatedAt: json.activatedAt ?? null } } : { ok: false, error: 'OFFLINE' };
+    if (res.status === 403) return { ok: false, error: code === 'REVOKED' ? 'REVOKED' : 'OFFLINE' };
+    if (res.status === 404) return { ok: false, error: code === 'UNKNOWN_KEY' ? 'UNKNOWN_KEY' : 'OFFLINE' };
     if (!res.ok) return { ok: false, error: 'OFFLINE' };
     const text = json?.activation;
     const r = readActivation(text, publicKeyPem);
     if (!r.ok) return { ok: false, error: r.error === 'BAD_SIGNATURE' ? 'BAD_SIGNATURE' : 'BAD_RESPONSE' };
     if (r.payload.machineId !== machineId) return { ok: false, error: 'WRONG_MACHINE' };
-    return { ok: true, activation: text, payload: r.payload };
+    return { ok: true, activation: text, payload: r.payload, serverTime: typeof json.serverTime === 'string' ? json.serverTime : null };
   }
 
   return {

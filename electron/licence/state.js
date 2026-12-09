@@ -28,7 +28,8 @@ function evaluate({ activation, machineId, now, lastSeen = null, lastOnline = nu
   let readonly = false;
   let warn = false;
 
-  if (lastSeen && today < dayNumber(lastSeen)) {
+  // The latest date seen, and the server-signed activation date as a floor (a day of slack: time zones, a slow clock).
+  if ((lastSeen && today < dayNumber(lastSeen)) || (activation.activatedAt && today < dayNumber(activation.activatedAt) - 1)) {
     readonly = true;
     warnings.push('CLOCK_BACK');
   }
