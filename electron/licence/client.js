@@ -37,8 +37,8 @@ function createLicenceClient({ baseUrl, fetch = globalThis.fetch, machineId, mac
   }
 
   return {
-    activate: (keyText) => post('/api/licence/activate', { key: keyText, machineId, machineName }),
-    check: (activationText) => post('/api/licence/check', { activation: activationText, machineId }),
+    activate: (keyText) => post('/v1/licence/activate', { key: keyText, machineId, machineName }),
+    check: (activationText) => post('/v1/licence/check', { activation: activationText, machineId }),
   };
 }
 

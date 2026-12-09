@@ -35,7 +35,7 @@ test('activate sends key + machineId + machineName and returns the verified acti
   assert.equal(r.ok, true);
   assert.equal(r.activation, act);
   assert.equal(r.payload.machineId, MID);
-  assert.equal(seen.url, 'https://panel.example/api/licence/activate');
+  assert.equal(seen.url, 'https://panel.example/v1/licence/activate');
   assert.deepEqual(JSON.parse(seen.init.body), { key: KEY, machineId: MID, machineName: 'OFFICE-PC' });
   assert.equal(seen.init.method, 'POST');
 });
