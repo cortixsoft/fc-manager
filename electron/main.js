@@ -32,6 +32,7 @@ const { fetchJoinSecret } = require('./telemetry/hostSecret');
 const { createLicenceManager } = require('./licence/manager');
 const { createLicenceStore } = require('./licence/store');
 const { createLicenceClient } = require('./licence/client');
+const { readHint, clearHint } = require('./installHint');
 const { createPcRegistry } = require('./licence/pcs');
 const { machineId: licenceMachineId } = require('./licence/machineId');
 const { PUBLIC_KEY_PEM } = require('./licence/publicKey');
@@ -811,6 +812,7 @@ function appState() {
     version: app.getVersion(),
     online: remote ? remote.isOnline() : true,
     lastStop,
+    installHint: config.mode ? null : readHint(userDir()), // the installer's answer, only until this PC is set up
     configRecovered,
     host:
       config.mode === 'host'
@@ -1183,6 +1185,7 @@ function registerIpc() {
     if (opts.operator !== undefined) config.operator = opts.operator;
     if (opts.language) config.language = opts.language;
     saveConfig();
+    clearHint(userDir());
     await startBackend();
     return { ok: true, result: appState() };
   });

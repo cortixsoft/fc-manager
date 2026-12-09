@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { Server, MonitorSmartphone, Shield, Radar, Check } from 'lucide-react';
 import { useT } from '../i18n';
 import { Button, Field, useToast } from '../components/ui';
+import { setupDefaultsFromHint } from '../setupDefaults.mjs';
 
 export default function Setup({ appState, onDone }) {
   const t = useT();
   const toast = useToast();
-  const [mode, setMode] = useState('host');
+  // The installer already asked "Main PC or Secondary PC" and, for a Secondary PC, found the Main PC: start from that.
+  const [defaults] = useState(() => setupDefaultsFromHint(appState.installHint, appState.config));
+  const [mode, setMode] = useState(defaults.mode);
   const [operator, setOperator] = useState(appState.config.operator || '');
   const [language, setLanguage] = useState(appState.config.language || 'en');
-  const [conn, setConn] = useState({ hostAddress: appState.config.hostAddress || '', hostPort: 47800, accessKey: '' });
+  const [conn, setConn] = useState({ hostAddress: defaults.hostAddress, hostPort: defaults.hostPort, accessKey: '' });
   const [hosts, setHosts] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -99,6 +102,9 @@ export default function Setup({ appState, onDone }) {
                     {conn.hostAddress === h.address && <Check size={18} />}
                   </div>
                 ))}
+              {defaults.fromInstaller && defaults.mode === 'client' && conn.hostAddress === defaults.hostAddress && (
+                <div className="small muted">{t('setup.fromInstaller')}</div>
+              )}
               <div className="grid-3">
                 <Field label={t('setup.hostAddress')} className="span-2">
                   <input
