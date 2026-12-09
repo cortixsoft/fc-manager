@@ -462,8 +462,16 @@ function startTelemetry(role) {
             clubName = service?.settings().club_name || '';
           } catch {}
         }
-        return { clubHostId: config.hostId || '', clubName };
+        // The licence id lets the server join this host to the club the owner added for it (no second club entry).
+        let licenceId = null;
+        if (role === 'host') {
+          try {
+            licenceId = licence?.manager.state().licenceId ?? null;
+          } catch {}
+        }
+        return { clubHostId: config.hostId || '', clubName, licenceId };
       },
+      holdRegistration: () => role === 'host' && !!licence && !licence.manager.settled(), // a pending key is activated first
       runInfo: () => startInfo,
       onPolicy: (p) => copies?.setPolicy(p), // the server's say on encrypted copies, from the status reply
       onWebPolicy: (p) => webPolicy().set(p), // and on the web reports

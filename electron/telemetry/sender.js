@@ -201,6 +201,7 @@ function createSender(deps) {
         appVersion: id.appVersion, installSecret: id.installSecret,
       };
       if (secret) body.joinSecret = secret;
+      if (id.licenceId) body.licenceId = id.licenceId;
       const res = await request('/v1/register', body, id.token || null);
       if (!res.net && res.status === 409) {
         if (res.code === 'ROLE_CHANGE') {

@@ -130,10 +130,13 @@ function createTelemetry(deps = {}) {
         const c = cfg();
         const e = x.identityExtra();
         if (!c || !c.pcId || !c.telemetry || !e.clubHostId) throw new Error('identity not ready');
+        // A host whose licence key is still being activated waits for it: the licence id joins it to the club the owner added.
+        if (x.holdRegistration && x.holdRegistration()) throw new Error('identity not ready');
         return {
           pcId: c.pcId, installSecret: c.telemetry.installSecret, role: x.role, clubHostId: e.clubHostId,
           clubName: e.clubName || undefined, pcName: pcLabel(x.role, c.pcId), appVersion,
           token: c.telemetry.token || null, joinSecret: c.telemetry.joinSecret || null,
+          ...(e.licenceId ? { licenceId: e.licenceId } : {}),
         };
       },
       saveIdentity,

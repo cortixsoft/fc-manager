@@ -21,6 +21,7 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
   let error = null; // { code, detail } of the last activation attempt that went wrong
   let memo = null;
   let cache = null;
+  let settled = false; // the first start() has tried the pending key (or gave up): the licence id is as good as it will get
 
   const loadMemo = () => {
     if (!memo) memo = safe(() => store.readMemo(), null) || { lastSeen: null, lastOnline: null, revoked: false };
@@ -145,7 +146,11 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
 
   async function start() {
     tick();
-    return refresh();
+    try {
+      return await refresh();
+    } finally {
+      settled = true;
+    }
   }
 
   async function importKey(text) {
@@ -180,7 +185,7 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     return { ok: true, state: tick() };
   }
 
-  return { start, refresh, tick, state, importKey, importActivationFile, machineCode: () => machineId };
+  return { start, refresh, tick, state, settled: () => settled, importKey, importActivationFile, machineCode: () => machineId };
 }
 
 module.exports = { createLicenceManager };

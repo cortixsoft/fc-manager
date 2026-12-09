@@ -9,7 +9,7 @@ const dayNumber = (ymd) => {
 
 // activation: the verified activation payload or null; now / lastSeen: 'YYYY-MM-DD'; lastOnline: ISO or null.
 function evaluate({ activation, machineId, now, lastSeen = null, lastOnline = null }) {
-  const base = { features: [], maxPcs: null, maxStudents: null, validUntil: null, club: null, type: null, warnings: [] };
+  const base = { features: [], maxPcs: null, maxStudents: null, validUntil: null, club: null, type: null, licenceId: null, warnings: [] };
   if (!activation) return { ...base, status: 'none' };
   const lic = activation.licence;
   const s = {
@@ -22,6 +22,7 @@ function evaluate({ activation, machineId, now, lastSeen = null, lastOnline = nu
     features: lic.features === '*' ? '*' : (Array.isArray(lic.features) ? lic.features.filter((f) => typeof f === 'string') : []),
   };
   if (activation.machineId !== machineId) return { ...s, status: 'unactivated', features: [] };
+  s.licenceId = typeof lic.id === 'string' ? lic.id : null; // only this PC's own licence: the server joins the club by it
 
   const today = dayNumber(now);
   const warnings = [];
