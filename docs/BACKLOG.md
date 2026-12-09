@@ -23,6 +23,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
 | BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI, 14 pages (mockup APPROVED 2026-12-09; split into phases BL-34a–d) | large |
+| BL-36 | P2 (proposed, owner to set; follows BL-30) | Installer total reskin: a fully CortixSoft-branded, modern installer (every page, not just a logo) | medium |
 | BL-35 | Server part DEPLOYED 2026-12-09 (1de0515); app QR on branch `bl-35-support-qr`, ships with the next app version | Support tickets: CortixSoft Support bot + QR in the app, tickets, client tree, potential customers (spec: `docs/superpowers/specs/2026-12-09-support-tickets-design.md`) | medium–large |
 | BL-33 | BUILT 2026-12-09 (branches `licensing-app` app, server on `main` and deployed `6e6d1f7`); ENFORCE still false; open: panel "Add club" for a club with no app yet (a new club cannot get a key before it installs), owner decision on unlicensed clubs (F3), turn ENFORCE on and activate Pyunik | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
@@ -51,6 +52,36 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-17 | Done (1.12.1, 2026-12-09) | New monthly fee from January 2027 (30 000 → 25 000, non-competition groups) | small–medium |
 | BL-32 | Done (1.12.1 + 1.12.2, 2026-12-09) | «Հետ» (Back) always returns to where you came from, on every screen (one app-wide history) | small–medium |
 | BL-01 | Done (1.11.0; copies running for Pyunik, seen in the panel 2026-12-09) | VPS: encrypted client copies (licences split out to BL-33) | large |
+
+---
+
+## BL-36 · Installer total reskin
+
+**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** idea — owner asked for a **total reskin of the installer**; to be discussed · **Size:** medium (to be estimated after the discussion)
+
+### What the owner wants
+The installer should be completely re-skinned: it should look like a modern CortixSoft product on every page,
+not like the default Windows setup wizard. This is the "modern look" part that BL-30 left open (BL-30 built the
+logic: roles, key check, Secondary PC search). Overlaps BL-12 point 4 (installer logo) and BL-30 point 1.
+
+### What the code is today (checked 2026-12-09, branch `licensing-app`, last commit 74d8aa8)
+- Installer = electron-builder NSIS, **not one-click** (`package.json` → `build.nsis`: `oneClick: false`, `perMachine: true`,
+  folder choice, desktop shortcut, `multiLanguageInstaller` with `en_US` + `hy_AM`).
+- All custom installer logic is in `build/installer.nsh` (~705 lines, only on `licensing-app` — not on main yet):
+  welcome page text, then three custom pages built with `nsDialogs`: **role** (Main / Secondary PC), **licence key**
+  (with online check) and **find the host** (background search with a progress bar).
+- The look is the stock NSIS / MUI2 one: **no sidebar or header images, no brand colours, no custom fonts**; only the
+  app icon (`build/icon.ico`). Main (`main`) still has the plain default installer (no `installer.nsh`).
+
+### To settle in the discussion
+- **How far "total":** brand the existing NSIS wizard (sidebar + header images, colours, texts on every page — cheap,
+  limited by what NSIS can draw) vs. a **fully custom installer window** (own UI, e.g. a small web-UI / Electron
+  bootstrapper that then runs the real install) — more work, full design freedom, more to test (power cut mid-install,
+  upgrade over an existing install, silent auto-update must stay silent).
+- Design: logo, colours, fonts, illustrations, hy + en texts, publisher / website / support on the finish page,
+  uninstaller look too.
+- Keep: licence check, role choice, host search, per-machine install, saved key skips the question on reinstall.
+- Ships with the first release that contains BL-30 (`licensing-app` must be merged first).
 
 ---
 
