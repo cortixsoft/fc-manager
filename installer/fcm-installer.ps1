@@ -8,6 +8,9 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('CheckKey', 'FindMain', 'CheckMain', 'WriteHandoff')][string]$Action,
     [string]$Key = '',
+    [string]$KeyFile = '',
+    [string]$OutFile = '',
+    [switch]$Lines,
     [string]$PublicKeyFile = '',
     [string]$Today = '',
     [int]$DiscoveryPort = 47801,
@@ -24,8 +27,37 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
+# The installer pages read the answer from a UTF-16 file (-OutFile; console text would lose Armenian letters) and, with
+# -Lines, as one line per result with fields split by "|" (easy to read from NSIS):
+#   CheckKey OK|club|type|validUntil|features   ERROR|code        FindMain HOST|address|port|host (none = no lines)
+#   CheckMain HOST|address|port|host or ERROR|code               WriteHandoff OK | SKIPPED | ERROR|code
+function Convert-ToLines($obj) {
+    $r = New-Object System.Collections.Generic.List[string]
+    $clean = { param($s) ([string]$s).Replace('|', ' ').Replace("`r", ' ').Replace("`n", ' ') }
+    switch ($Action) {
+        'CheckKey' {
+            if ($obj.ok) { $f = if ($obj.features -is [string]) { $obj.features } else { @($obj.features) -join ',' }; $r.Add(('OK|{0}|{1}|{2}|{3}' -f (& $clean $obj.club), $obj.type, $obj.validUntil, $f)) }
+            else { $r.Add('ERROR|' + $obj.error) }
+        }
+        'FindMain' { foreach ($h in @($obj.hosts)) { $r.Add(('HOST|{0}|{1}|{2}' -f $h.address, $h.port, (& $clean $h.host))) } }
+        'CheckMain' { if ($obj.ok) { $r.Add(('HOST|{0}|{1}|{2}' -f $obj.address, $obj.port, (& $clean $obj.host))) } else { $r.Add('ERROR|' + $obj.error) } }
+        default { if ($obj.ok) { $r.Add($(if ($obj.skipped) { 'SKIPPED' } else { 'OK' })) } else { $r.Add('ERROR|' + $obj.error) } }
+    }
+    return ($r -join "`r`n")
+}
+
 function Write-Result($obj) {
-    Write-Output (ConvertTo-Json -InputObject $obj -Compress -Depth 5)
+    $text = if ($Lines) { Convert-ToLines $obj } else { ConvertTo-Json -InputObject $obj -Compress -Depth 5 }
+    if ($OutFile -ne '') {
+        $tmp = $OutFile + '.tmp'
+        [System.IO.File]::WriteAllText($tmp, $text, [System.Text.Encoding]::Unicode) # UTF-16LE with a byte order mark
+        Move-Item -LiteralPath $tmp -Destination $OutFile -Force
+    } else { Write-Output $text }
+}
+
+# The key may come from a UTF-16 file written by the installer page (a pasted key can hold anything).
+if ($KeyFile -ne '') {
+    try { $Key = [System.IO.File]::ReadAllText($KeyFile, [System.Text.Encoding]::Unicode) } catch { $Key = '' }
 }
 
 # ---------------------------------------------------------------- key check (same rules as electron/licence/format.js)
@@ -151,7 +183,17 @@ function Invoke-CheckMain {
     $notFc = $false
     foreach ($ip in $ips) {
         try {
-            $r = Invoke-RestMethod -Uri ('http://{0}:{1}/ping' -f $ip, $Port) -TimeoutSec 4 -UseBasicParsing
+            # Read the body as UTF-8 ourselves: Invoke-RestMethod decodes a reply without a charset as Latin-1 and garbles Armenian text.
+            $req = [System.Net.HttpWebRequest]::Create(('http://{0}:{1}/ping' -f $ip, $Port))
+            $req.Timeout = 4000
+            $req.ReadWriteTimeout = 4000
+            $resp = $req.GetResponse()
+            try {
+                $reader = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
+                $body = $reader.ReadToEnd()
+            } finally { $resp.Close() }
+            $r = $null
+            try { $r = $body | ConvertFrom-Json } catch { $r = $body }
         } catch { continue }
         if ($null -eq $r -or $r -is [string] -or $r.app -ne 'FCManager') { $notFc = $true; continue }
         return [ordered]@{ ok = $true; address = $ip; port = $Port; host = [string]$r.host; hostId = [string]$r.hostId }
