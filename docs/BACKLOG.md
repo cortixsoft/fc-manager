@@ -22,7 +22,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
-| BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI with server, DNS and Cloudflare info (not big "baby" tiles) | medium |
+| BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI, 14 pages (mockup APPROVED 2026-12-09; to split into phases) | large |
 | BL-33 | P2 (proposed; with BL-08 / BL-24) | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
@@ -55,7 +55,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 ## BL-34 · Panel redesign: a real admin UI with server, DNS and Cloudflare info
 
-**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** direction agreed 2026-12-09 (see "Decided"); next step = mockups for owner approval, no deploy before that · **Size:** medium (to be estimated after the mockups)
+**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** MOCKUP APPROVED by the owner 2026-12-09 (`docs/mockups/bl-34-panel.html`, 14 pages, dark). Next step = split into build phases and estimate; nothing is deployed yet · **Size:** large now (14 pages; several need new server parts: support bot, licensing, payments, PC reporting) — to be split
 
 ### What the owner said (2026-12-09)
 The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
