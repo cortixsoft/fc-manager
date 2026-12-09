@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Users, Paperclip, Camera, Trash2, UserRound, FileText, Wallet, StickyNote, FilterX, FileSignature, FileSpreadsheet } from 'lucide-react';
+import { ArrowLeft, Plus, Users, Paperclip, Camera, Trash2, UserRound, FileText, Wallet, StickyNote, FilterX, FileSignature, FileSpreadsheet } from 'lucide-react';
 import { useT, monthName } from '../i18n';
 import { useAuth, useCan } from '../components/Auth';
 import { useColumns } from '../components/Columns';
@@ -53,7 +53,7 @@ export default function Students({ nav, route }) {
   const [category, setCategory] = useKept('students.category', ''); // '' all · 'none' without a category · a category key
   // New / edited students open in the app-wide form (it can be minimized to look at another page).
   const studentForm = useStudentForm();
-  const { arrivedByBack } = useNav();
+  const { arrivedByBack, canBack, back } = useNav();
   const addStudent = () => studentForm.open({}, { onSaved: (id) => nav('students', { id }) });
   useEffect(() => {
     if (route.create && !arrivedByBack) addStudent(); // Back restores the view, not actions
@@ -349,6 +349,12 @@ export default function Students({ nav, route }) {
     // The page fills the window: title, filters and column headers stay; only the rows scroll.
     <div className="fill-page">
       <div className="page-head">
+        {/* Opened from another page (a group card, Reports' debtors…): back to it, at the same place. */}
+        {canBack && (
+          <Button variant="ghost" icon={ArrowLeft} onClick={back}>
+            {t('common.back')}
+          </Button>
+        )}
         <div>
           <h1>{t('nav.students')}</h1>
           <div className="sub">{data ? shownText : ' '}</div>
