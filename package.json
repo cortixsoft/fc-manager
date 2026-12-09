@@ -66,6 +66,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "FC Manager",
+      "multiLanguageInstaller": true,
+      "installerLanguages": ["en_US", "hy_AM"],
       "artifactName": "FC-Manager-Setup-${version}.${ext}"
     },
     "publish": [
