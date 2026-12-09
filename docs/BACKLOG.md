@@ -55,7 +55,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 ## BL-34 · Panel redesign: a real admin UI with server, DNS and Cloudflare info
 
-**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** MOCKUP APPROVED by the owner 2026-12-09 (`docs/mockups/bl-34-panel.html`, 14 pages, dark). Split into build phases BL-34a–d (see "Build phases"); nothing is deployed yet · **Size:** large now (14 pages; several need new server parts: support bot, licensing, payments, PC reporting) — split into 4 phases
+**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** MOCKUP APPROVED by the owner 2026-12-09 (`docs/mockups/bl-34-panel.html`, 14 pages, dark). Split into build phases BL-34a–d (see "Build phases"). ALL PHASES DEPLOYED 2026-12-09 (server repo `main` at `e384b6a`); left: BL-33 licence file / PC binding, Support bot token, items marked "planned" · **Size:** large now (14 pages; several need new server parts: support bot, licensing, payments, PC reporting) — split into 4 phases
 
 ### What the owner said (2026-12-09)
 The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
@@ -100,10 +100,10 @@ Each phase is its own deploy: QA first, then owner approves the deploy. The appr
 
 | Phase | Pages | Needs | Size | Status |
 |---|---|---|---|---|
-| **BL-34a** | New look (dark theme, sidebar, tables) + Overview · Clients (with secondary PCs ▸) · Server · Backups · Alerts | Data we already have on the VPS. Clients ▸ PCs: host app reports its connected LAN PCs (small app + server change) | medium | BUILT 2026-12-09 on branch `bl-34a-panel` of the server repo (cortixsoft-server): tested (654 tests), Opus-reviewed, review findings fixed; NOT merged, NOT deployed - waiting for the owner OK. Deploy notes: set `CX_PUBLIC_DOMAIN` in /etc/cortixsoft-server/env (certificates), disk growth needs ~3 days of history  |
-| **BL-34b** | DNS · Cloudflare (read-only) · Releases · Security · Settings | Read-only Cloudflare API token from the owner; GitHub releases repo (BL-03); fail2ban / login logs; panel users + roles | medium | not started |
-| **BL-34c** | DevOps jobs (new client, restore DB to test place, restore test, deploy update, thin copies, renew certs, restart service, remove client) + job log | Confirm + typed name for dangerous jobs; audit log; ties to BL-28 (deploy) and BL-14 | medium | not started |
-| **BL-34d** | Support (Telegram inbox + reply) · Licensing · Payments | Support Telegram bot on the server; BL-33 (licence design), BL-24 (packages and prices), BL-08 (payments). Pages can ship before those with "not available yet" until the parts exist | large | waits for BL-33 / BL-24 / BL-08 |
+| **BL-34a** | New look (dark theme, sidebar, tables) + Overview · Clients (with secondary PCs ▸) · Server · Backups · Alerts | Data we already have on the VPS. Clients ▸ PCs: host app reports its connected LAN PCs (small app + server change) | medium | DEPLOYED 2026-12-09 (merge `9dcc8b0`) |
+| **BL-34b** | DNS · Cloudflare (read-only) · Releases · Security · Settings | Read-only Cloudflare API token from the owner; GitHub releases repo (BL-03); fail2ban / login logs; panel users + roles | medium | DEPLOYED 2026-12-09 (merge `e384b6a`, 763 tests, Opus-reviewed). Cloudflare reads the token from the env file |
+| **BL-34c** | DevOps jobs (new client, restore DB to test place, restore test, deploy update, thin copies, renew certs, restart service, remove client) + job log | Confirm + typed name for dangerous jobs; audit log; ties to BL-28 (deploy) and BL-14 | medium | DEPLOYED 2026-12-09 (merge `e384b6a`). Renew certs / restart caddy / send back to club shown disabled: the root helper has no such verbs (owner has not approved widening it) |
+| **BL-34d** | Support (Telegram inbox + reply) · Licensing · Payments | Support Telegram bot on the server; BL-33 (licence design), BL-24 (packages and prices), BL-08 (payments). Pages can ship before those with "not available yet" until the parts exist | large | DEPLOYED 2026-12-09 (merge `e384b6a`). Support shows "not connected" until the owner sets `CX_SUPPORT_BOT_TOKEN`; licence file / PC binding shown "planned (BL-33)"; Remind in Telegram disabled (planned) |
 
 Order: a → b → c → d. Phase a alone already fixes the owner's main complaint (server info, dense UI).
 Rules for every phase: read-only unless the page is DevOps / Licensing / Payments / Support; every write action asks to

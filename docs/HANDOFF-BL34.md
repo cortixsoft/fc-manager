@@ -22,7 +22,7 @@ EXACTLY: `docs/mockups/bl-34-panel.html` on branch `backlog` of the FC Manager r
   `registerExtraRoutes`), Overview dashboards (stat strip + 7 charts), DNS + Cloudflare (read-only; mock mode `CX_CLOUDFLARE_MOCK=1`),
   Releases + Security, Settings (users + roles, connections, alert rules). `docs/release-notes.json` entries older than 1.12.0 were
   written from commit titles: owner should skim them.
-  **UPDATE 2026-12-09 (later the same day): the branch is COMPLETE and READY TO MERGE, waiting for the owner's OK.**
+  **UPDATE 2026-12-09: MERGED to main (`e384b6a`) and DEPLOYED on the owner's OK. Healthy, 763/763 tests on the VPS.**
   Last commit on `bl-34b-panel`: `6dc8fd2`. `npm test` 763 tests, 761 pass, 0 fail, 2 skipped; `npm run build:panel` OK.
   Done in this session:
   - `edffcc9` duplicate `devops_jobs` migration removed (every fresh DB failed to open); licensing + support test data fixed.
