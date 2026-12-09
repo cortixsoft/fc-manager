@@ -55,7 +55,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 ## BL-34 · Panel redesign: a real admin UI with server, DNS and Cloudflare info
 
-**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** idea — the owner will discuss it in a separate session; nothing decided yet · **Size:** medium (to be estimated after the discussion)
+**Priority:** P2 (proposed, owner to set) · **Added:** 2026-12-09 · **Status:** direction agreed 2026-12-09 (see "Decided"); next step = mockups for owner approval, no deploy before that · **Size:** medium (to be estimated after the mockups)
 
 ### What the owner said (2026-12-09)
 The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
@@ -64,8 +64,20 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
 - it is mostly **big squares ("like for babies")** — too little information per screen; it should be a dense, professional
   admin interface.
 
+### Decided (2026-12-09 discussion)
+- **Layout:** sidebar, one page per topic; each topic has its own place for its information.
+- **Most important first:** on every page the problem / most important item is on top (broken things first, healthy things small).
+- **Style:** dense tables, filters, sorting, detail pages; no big tiles.
+- **Pages (draft order, owner may change):** Overview (problems now, one-line status per area) · Clients · Server
+  (disk, memory, load, uptime, services) · Backups · DNS (records, wildcard certificate expiry) · Cloudflare
+  (zone status, SSL, traffic) · Alerts (history, newest first).
+- **DNS and Cloudflare are READ-ONLY** for now (look only, no buttons). Needs a read-only Cloudflare API token made by the owner.
+- Server numbers: the panel runs on the VPS and reads them itself.
+- **Mockups first:** the owner wants to see and approve mockups BEFORE anything is deployed to the panel.
+
 ### To settle in the discussion
-- What the owner wants to see first on a screen (server health, clients, DNS records, certificates, alerts…).
+- Final page order; which page the owner opens first each day.
+- (Settled above: what is on top of each page.)
 - Where the server / DNS / Cloudflare data comes from (VPS itself; DNS and Cloudflare APIs — see BL-13 for the
   Cloudflare plan and BL-29 for the wildcard DNS / certificate).
 - Layout: tables, filters, sorting and detail pages instead of tiles.
