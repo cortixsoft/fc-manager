@@ -18,7 +18,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 |---|---|---|---|
 | BL-11 | P1 | Report the database size without the WAL file | small |
 | BL-12 | P1 | CortixSoft credit inside the app | small |
-| BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
+| BL-03 | P2 | Code repo private; updates from a new public releases-only GitHub repo | small |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
@@ -1475,11 +1475,28 @@ big. Our server holds each client's code, builds its installer, and serves its u
 
 ---
 
-## BL-03 · Updates from our own server, then make the GitHub repo private
+## BL-03 · Code repo private; updates from a new public releases-only GitHub repo
 
-**Priority:** P2 · **Added:** 2026-12-01 · **Status:** idea · **Size:** small–medium
+**Priority:** P2 · **Added:** 2026-12-01 · **Status:** direction changed by the owner 2026-12-09 — NOT our own update server; spec to write · **Size:** small
 
-### What we want
+### Decided (owner, 2026-12-09)
+Instead of serving updates from our VPS: make the code repository **private** and create a **new public GitHub
+repo only for releases** (installer, `latest.yml`, blockmap). The app keeps using electron-updater's GitHub provider,
+now pointed at the releases repo. Open points for the spec:
+- **Installed apps look at `cortixsoft/fc-manager`** (old addresses redirect to it). That address must keep serving
+  releases until every client PC has moved to the new address — so make the code private by moving it to a *new*
+  private repo, or keep `fc-manager` public as the releases repo; do not just flip `fc-manager` to private first
+  (old apps could never update again). Release the version pointing at the new repo, wait until all clients show it,
+  then switch.
+- **Per-client versions (BL-28) are lost with this:** a public releases repo gives every client "latest". Channels or
+  "client X → version Y" would need another way (e.g. a small per-client check on our server) — decide in BL-28.
+- The history already pushed to the public repo stays readable to anyone who cloned it; making it private only
+  protects from now on.
+- Release step changes: build in the private repo, then `gh release create` in the releases repo.
+
+*(Original plan below — own update server — superseded.)*
+
+### What we wanted (original, superseded)
 The app downloads updates from our VPS instead of GitHub Releases, so the GitHub repository can
 be made private.
 
