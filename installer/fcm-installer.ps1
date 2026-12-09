@@ -160,10 +160,41 @@ function Invoke-CheckMain {
     return @{ ok = $false; error = 'UNREACHABLE' }
 }
 
+# ---------------------------------------------------------------- hand-off to the app (power-cut safe: tmp + flush + rename)
+
+function Write-FileSafe([string]$path, [string]$text) {
+    $tmp = $path + '.tmp'
+    $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($text) # UTF-8, no byte order mark
+    $fs = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write)
+    try { $fs.Write($bytes, 0, $bytes.Length); $fs.Flush($true) } finally { $fs.Close() }
+    Move-Item -LiteralPath $tmp -Destination $path -Force
+}
+
+# licence.pending = the key the owner pasted (electron/licence/store.js reads and later deletes it);
+# install-hint.json = what the first-run screen pre-fills (electron/installHint.js). Nothing is touched over an existing install.
+function Invoke-WriteHandoff {
+    if ($UserData -eq '') { return @{ ok = $false; error = 'NO_FOLDER' } }
+    if ($Role -ne 'main' -and $Role -ne 'secondary') { return @{ ok = $false; error = 'BAD_ROLE' } }
+    if ($HostPort -lt 1 -or $HostPort -gt 65535) { return @{ ok = $false; error = 'BAD_PORT' } }
+    $addr = $HostAddress.Trim()
+    if ($Role -eq 'secondary' -and ($addr -eq '' -or $addr -notmatch '^[A-Za-z0-9._-]+$')) { return @{ ok = $false; error = 'BAD_ADDRESS' } }
+    if ($Role -eq 'main') { $addr = '' }
+    if ((Test-Path -LiteralPath (Join-Path $UserData 'config.json')) -or (Test-Path -LiteralPath (Join-Path $UserData 'licence.activation.json'))) {
+        return @{ ok = $true; skipped = 'EXISTING_INSTALL' }
+    }
+    [void](New-Item -ItemType Directory -Force -Path $UserData)
+    $key = Clean-Text $Key
+    if ($key -ne '') { Write-FileSafe (Join-Path $UserData 'licence.pending') $key }
+    $hint = [ordered]@{ v = 1; role = $Role; hostAddress = $addr; hostPort = $HostPort }
+    Write-FileSafe (Join-Path $UserData 'install-hint.json') (ConvertTo-Json -InputObject $hint -Compress)
+    return @{ ok = $true }
+}
+
 # ---------------------------------------------------------------- dispatch
 
 try {
     switch ($Action) {
+        'WriteHandoff' { Write-Result (Invoke-WriteHandoff) }
         'CheckKey' { Write-Result (Invoke-CheckKey) }
         'FindMain' { Write-Result (Invoke-FindMain) }
         'CheckMain' { Write-Result (Invoke-CheckMain) }
