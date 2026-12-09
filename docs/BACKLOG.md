@@ -16,7 +16,6 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 | ID | Priority | Item | Size |
 |---|---|---|---|
-| BL-17 | **P1 — deadline: released before 15 Dec 2026** | New monthly fee from January 2027 (30 000 → 25 000, non-competition groups) | small–medium |
 | BL-01 | P1 | VPS: encrypted client backups, tied to licences | large |
 | BL-11 | P1 | Report the database size without the WAL file | small |
 | BL-12 | P1 | CortixSoft credit inside the app | small |
@@ -29,8 +28,6 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
 | BL-21 | P2 | Student without a group missing from the Students list | small |
 | BL-24 | P2 | FC Manager packages (what each plan includes, prices) | small (decision) + medium (locks in the app) |
-| BL-29 | P2 | Accountant's web access: read-only Reports from the server copy (login + 2FA, export) | medium–large |
-| BL-32 | P2 | «Հետ» (Back) always returns to where you came from, on every screen (one app-wide history) | small–medium |
 | BL-31 | P2 | Terminated student: termination details at the top of the page + «Վերականգնել» (reactivate) | small–medium |
 | BL-28 | P2 (ready before the 2nd client) | Deploy from the panel: new client setup + new version for a chosen client (GitHub Actions builds) | medium |
 | BL-04 | P3 | A separate codebase per client (tenant) on our server | medium |
@@ -48,12 +45,15 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-23 | Done (live 2026-12-06) | cortixsoft.com — a sales-ready company website | medium |
 | BL-26 | Done (2026-12-06, 1.11.7) | Move the product repos to `cortixsoft` (`fc-manager`, `cortixsoft-server`) | small |
 | BL-27 | Done (2026-12-07) | Rename the server side from "fcm" to "cortixsoft" (service, folders, data, user, host, keys) | small–medium |
+| BL-29 | Done (1.12.0, web live 2026-12-08) | Accountant's web access: read-only Reports from the server copy (login + 2FA, export) | medium–large |
+| BL-17 | Done (1.12.1, 2026-12-09) | New monthly fee from January 2027 (30 000 → 25 000, non-competition groups) | small–medium |
+| BL-32 | Done (1.12.1 + 1.12.2, 2026-12-09) | «Հետ» (Back) always returns to where you came from, on every screen (one app-wide history) | small–medium |
 
 ---
 
 ## BL-32 · «Հետ» (Back) always returns to where you came from — everywhere
 
-**Priority:** P2 · **Added:** 2026-12-08 · **Status:** idea, proposal below · **Size:** small–medium
+**Priority:** Done · **Added:** 2026-12-08 · **Status:** DONE — released in FC Manager 1.12.1 (2026-12-09); Back button on Students opened from a group added in 1.12.2 · **Size:** small–medium
 
 ### What the owner wants
 The Back button must always return to the page or card you opened it from — on every screen, not only in the
@@ -414,7 +414,7 @@ a "download the 7-day demo" button (BL-05), news / changelog, a login link to th
 
 ## BL-29 · Accountant's web access: read-only Reports from the server copy
 
-**Priority:** P2 · **Added:** 2026-12-07 · **Status:** idea (owner's design) · **Size:** medium–large (~3–4 weeks; needs BL-01 copies switched on for the client)
+**Priority:** Done · **Added:** 2026-12-07 · **Status:** DONE — released in FC Manager 1.12.0 (2026-12-08), web live 2026-12-08 (fcpyunik.cortixsoft.com); left: owner's end-to-end test (invite, 2FA, export, idle logout, untick) · **Size:** medium–large (~3–4 weeks; needs BL-01 copies switched on for the client)
 
 ### What the owner wants
 The client's **accountant** (often working elsewhere) sees the club's reports without being at the club:
@@ -909,7 +909,7 @@ plan above:
 
 ## BL-17 · New monthly fee from January 2027 (30 000 → 25 000, non-competition groups)
 
-**Priority:** P1 (deadline) · **Added:** 2026-12-05 · **Status:** on hold (owner, 2026-12-08: waiting a bit longer for the client's answers; if too late for the 15 Dec release, use the by-hand fallback in January) · plan proposed · **Size:** small–medium (~3–5 days incl. QA)
+**Priority:** Done · **Added:** 2026-12-05 · **Status:** DONE — released in FC Manager 1.12.1 (2026-12-09): Settings → Գնացուցակ changes a price from a chosen month, with a preview; 1.12.2 fixed the tab's endless reload. Still to do at the club: the saved price showed 26 000 — set it to 30 000 (from December 2026), then 30 000 → 25 000 from January 2027 · **Size:** small–medium (~3–5 days incl. QA)
 
 ### What the client wants
 From **January 2027** every student of a **non-competition** group pays **25 000** a month instead of
