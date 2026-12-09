@@ -74,7 +74,7 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
 - **DevOps page (added by owner):** the one place with actions — set up a new client, restore a client DB (to a test place
   first), run restore test, deploy server update, thin copies, renew certificates, restart a service, remove client.
   Every run asks to confirm, dangerous ones need the client name typed, all runs go to a job log. Ties in with BL-14 / BL-28.
-  Mockup: `docs/mockups/bl-34-panel.html` (Overview, Clients, Server, DevOps done; rest next round).
+  Mockup: `docs/mockups/bl-34-panel.html` (all 8 pages drawn: Overview, Clients, Server, Backups, DNS, Cloudflare, Alerts, DevOps; waiting for owner approval).
 - **Clients page:** each club row has an arrow ▸ that opens its secondary PCs (name, status, last seen, address, app
   version). NOTE for build: the VPS only talks to the host PC today, so the host app must also report its connected
   LAN client PCs (small change in the app + server).

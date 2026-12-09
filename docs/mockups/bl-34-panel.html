@@ -249,10 +249,150 @@
     </div>
   </section>
 
-  <section class="page" id="backups"><div class="stub">Backups — mockup comes in the next round (after you approve the style).</div></section>
-  <section class="page" id="dns"><div class="stub">DNS — mockup comes in the next round.</div></section>
-  <section class="page" id="cf"><div class="stub">Cloudflare — mockup comes in the next round.</div></section>
-  <section class="page" id="alerts"><div class="stub">Alerts — mockup comes in the next round.</div></section>
+  <!-- ================= BACKUPS ================= -->
+  <section class="page" id="backups">
+    <div class="box att">
+      <h2>Needs attention <span class="r">2 problems</span></h2>
+      <div class="item"><span class="dot r"></span><b>Ararat Kids</b> — no copy for 3 days (last 06 Dec 10:00)<span class="go" data-go="clients">open client →</span></div>
+      <div class="item"><span class="dot a"></span><b>Sevan Juniors</b> — never sent a copy since set up on 02 Dec<span class="go" data-go="devops">DevOps →</span></div>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>Storage</h2>
+        <table><tbody>
+          <tr><td>Copies stored</td><td class="mono r">211</td></tr>
+          <tr><td>Total size</td><td class="mono r">1.4 GB</td></tr>
+          <tr><td>Disk /var used by copies</td><td class="r"><span class="bar"><i class="a" style="width:82%"></i></span><span class="mono">82% of disk</span></td></tr>
+          <tr><td>Growth</td><td class="mono r">~1.1 GB / week</td></tr>
+        </tbody></table>
+      </div>
+      <div class="box">
+        <h2>Keep rules (thinning)</h2>
+        <div class="kv">
+          <div>Daily</div><div>last 14 days</div>
+          <div>Weekly</div><div>last 8 weeks</div>
+          <div>Monthly</div><div>last 12 months</div>
+          <div>Last thinning run</div><div class="mono">09 Dec 03:00 · removed 6 copies</div>
+          <div>Encryption</div><div>On the club's PC · master key id <span class="mono">k1</span> · server cannot read data</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Copies per client</h2>
+      <table>
+        <thead><tr><th>Client</th><th>Status</th><th>Last copy</th><th class="r">Copies</th><th class="r">Size</th><th>Last restore test</th><th>Result</th><th class="r"></th></tr></thead>
+        <tbody>
+          <tr class="bad"><td>Ararat Kids</td><td><span class="tag r">3 days late</span></td><td class="mono">06 Dec 10:00</td><td class="r mono">9</td><td class="r mono">21.4 MB</td><td class="mono muted">06 Dec</td><td><span class="tag g">opened OK</span></td><td class="r"><button class="btn">Test now</button></td></tr>
+          <tr class="warn"><td>Sevan Juniors</td><td><span class="tag a">never sent</span></td><td class="muted">—</td><td class="r mono">0</td><td class="r mono">—</td><td class="muted">—</td><td class="muted">—</td><td class="r"><button class="btn" disabled>Test now</button></td></tr>
+          <tr><td>Pyunik</td><td><span class="tag g">up to date</span></td><td class="mono">09 Dec 10:00</td><td class="r mono">18</td><td class="r mono">59.7 MB</td><td class="mono muted">06 Dec</td><td><span class="tag g">opened OK</span></td><td class="r"><button class="btn">Test now</button></td></tr>
+          <tr><td>Client C (sample)</td><td><span class="tag g">up to date</span></td><td class="mono">09 Dec 10:01</td><td class="r mono">22</td><td class="r mono">34.0 MB</td><td class="mono muted">06 Dec</td><td><span class="tag g">opened OK</span></td><td class="r"><button class="btn">Test now</button></td></tr>
+          <tr><td>Client D (sample)</td><td><span class="tag g">up to date</span></td><td class="mono">09 Dec 10:03</td><td class="r mono">17</td><td class="r mono">12.8 MB</td><td class="mono muted">06 Dec</td><td><span class="tag g">opened OK</span></td><td class="r"><button class="btn">Test now</button></td></tr>
+        </tbody>
+      </table>
+      <div class="note">"Test now" = safe: opens the latest copy on the server and checks it. Restoring data to a club is on the DevOps page.</div>
+    </div>
+  </section>
+
+  <!-- ================= DNS ================= -->
+  <section class="page" id="dns">
+    <div class="box">
+      <h2>Summary <span class="r">read-only · data from Cloudflare DNS, checked every 30 min</span></h2>
+      <table><tbody>
+        <tr><td><span class="dot g"></span></td><td>14 records · all resolve to the expected value</td><td class="r muted">11:30</td></tr>
+        <tr><td><span class="dot g"></span></td><td>Wildcard certificate <span class="mono">*.cortixsoft.com</span> valid 61 more days · auto renewal ok</td><td class="r muted">11:30</td></tr>
+        <tr><td><span class="dot g"></span></td><td>Nameservers: Cloudflare (2 of 2 answer)</td><td class="r muted">11:30</td></tr>
+      </tbody></table>
+    </div>
+
+    <div class="box">
+      <h2>Records</h2>
+      <div class="filters"><input placeholder="Search name or value…"><span class="chip on">All 14</span><span class="chip">A</span><span class="chip">CNAME</span><span class="chip">MX / TXT</span></div>
+      <table>
+        <thead><tr><th>Type</th><th>Name</th><th>Value</th><th>Cloudflare proxy</th><th class="r">TTL</th><th>Check</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">A</td><td class="mono">panel.cortixsoft.com</td><td class="mono">2.58.32.119</td><td><span class="tag g">proxied</span></td><td class="r mono">auto</td><td><span class="tag g">ok</span></td></tr>
+          <tr><td class="mono">A</td><td class="mono">api.cortixsoft.com</td><td class="mono">2.58.32.119</td><td><span class="tag g">proxied</span></td><td class="r mono">auto</td><td><span class="tag g">ok</span></td></tr>
+          <tr><td class="mono">A</td><td class="mono">*.cortixsoft.com</td><td class="mono">2.58.32.119</td><td><span class="tag n">DNS only</span></td><td class="r mono">300</td><td><span class="tag g">ok</span></td></tr>
+          <tr><td class="mono">CNAME</td><td class="mono">cortixsoft.com</td><td class="mono">cname.vercel-dns.com</td><td><span class="tag n">DNS only</span></td><td class="r mono">auto</td><td><span class="tag g">ok</span></td></tr>
+          <tr><td class="mono">CNAME</td><td class="mono">www.cortixsoft.com</td><td class="mono">cortixsoft.com</td><td><span class="tag n">DNS only</span></td><td class="r mono">auto</td><td><span class="tag g">ok</span></td></tr>
+          <tr><td class="mono">MX</td><td class="mono">cortixsoft.com</td><td class="mono">mail (sample)</td><td class="muted">—</td><td class="r mono">auto</td><td><span class="tag g">ok</span></td></tr>
+          <tr><td class="mono">TXT</td><td class="mono">cortixsoft.com</td><td class="mono">v=spf1 … (sample)</td><td class="muted">—</td><td class="r mono">auto</td><td><span class="tag g">ok</span></td></tr>
+        </tbody>
+      </table>
+      <div class="note">7 of 14 records shown. Read-only: to change a record use Cloudflare. Check = what the world sees vs what Cloudflare says.</div>
+    </div>
+  </section>
+
+  <!-- ================= CLOUDFLARE ================= -->
+  <section class="page" id="cf">
+    <div class="box">
+      <h2>Summary <span class="r">read-only · Cloudflare API token (read), checked every 30 min</span></h2>
+      <table><tbody>
+        <tr><td><span class="dot g"></span></td><td>Zone <span class="mono">cortixsoft.com</span> is active</td><td class="r muted">11:30</td></tr>
+        <tr><td><span class="dot g"></span></td><td>SSL mode <b>Full (strict)</b> · Always HTTPS on · min TLS 1.2</td><td class="r muted">11:30</td></tr>
+        <tr><td><span class="dot g"></span></td><td>0 firewall blocks and 0 challenges in the last 24 h</td><td class="r muted">11:30</td></tr>
+      </tbody></table>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>Zone</h2>
+        <div class="kv">
+          <div>Plan</div><div>Free</div>
+          <div>Status</div><div><span class="tag g">active</span></div>
+          <div>Nameservers</div><div class="mono">xxx.ns.cloudflare.com · yyy.ns.cloudflare.com</div>
+          <div>Domain registered</div><div>(sample) renews 2027</div>
+          <div>Bot / DDoS protection</div><div>On (default)</div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Traffic, last 24 h</h2>
+        <table><tbody>
+          <tr><td>Requests</td><td class="mono r">1 284</td></tr>
+          <tr><td>Cached</td><td class="mono r">12%</td></tr>
+          <tr><td>Data served</td><td class="mono r">86 MB</td></tr>
+          <tr><td>Threats blocked</td><td class="mono r">0</td></tr>
+          <tr><td>Top path</td><td class="mono r">/api/upload (71%)</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Recent Cloudflare events</h2>
+      <table>
+        <tbody>
+          <tr><td class="mono muted">08 Dec 21:40</td><td><span class="tag n">info</span></td><td>DNS record added: <span class="mono">*.cortixsoft.com</span></td></tr>
+          <tr><td class="mono muted">06 Dec 12:10</td><td><span class="tag n">info</span></td><td>SSL mode changed to Full (strict)</td></tr>
+          <tr><td class="mono muted">05 Dec 09:00</td><td><span class="tag n">info</span></td><td>Zone activated</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= ALERTS ================= -->
+  <section class="page" id="alerts">
+    <div class="box">
+      <div class="filters">
+        <input placeholder="Search alerts…">
+        <span class="chip on">Open 2</span><span class="chip">All</span><span class="chip">Problems</span><span class="chip">Warnings</span>
+        <select><option>All sources</option><option>Clients</option><option>Server</option><option>Backups</option><option>DNS</option><option>Cloudflare</option></select>
+      </div>
+      <table>
+        <thead><tr><th>When</th><th>Level</th><th>Source</th><th>Message</th><th>State</th><th class="r"></th></tr></thead>
+        <tbody>
+          <tr class="bad"><td class="mono muted">09 Dec 11:42</td><td><span class="tag r">problem</span></td><td>Backups</td><td>Ararat Kids: no copy for 3 days</td><td><span class="tag r">open</span></td><td class="r"><button class="btn">Mute 24 h</button></td></tr>
+          <tr class="warn"><td class="mono muted">09 Dec 11:10</td><td><span class="tag a">warning</span></td><td>Server</td><td>Disk /var passed 80% (82%)</td><td><span class="tag a">open</span></td><td class="r"><button class="btn">Mute 24 h</button></td></tr>
+          <tr><td class="mono muted">09 Dec 10:02</td><td><span class="tag g">ok</span></td><td>Backups</td><td>Pyunik: copy received (59.7 MB)</td><td class="muted">closed</td><td></td></tr>
+          <tr><td class="mono muted">08 Dec 22:15</td><td><span class="tag g">ok</span></td><td>Clients</td><td>Accountant web login + 2FA</td><td class="muted">closed</td><td></td></tr>
+          <tr><td class="mono muted">08 Dec 21:40</td><td><span class="tag n">info</span></td><td>DNS</td><td>Record added: *.cortixsoft.com</td><td class="muted">closed</td><td></td></tr>
+          <tr><td class="mono muted">06 Dec 10:00</td><td><span class="tag g">ok</span></td><td>Backups</td><td>Restore test passed: Pyunik, Ararat Kids</td><td class="muted">closed</td><td></td></tr>
+        </tbody>
+      </table>
+      <div class="note">Newest first. Open problems always stay on top. Same alerts also go to Telegram (BL-14).</div>
+    </div>
+  </section>
 
   <!-- ================= DEVOPS ================= -->
   <section class="page" id="devops">
