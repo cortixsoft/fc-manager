@@ -8,6 +8,8 @@ const { createReportQueries, individualRowsOf, ReportError, FEATURES } = require
 const { WHOLE_CLUB_METHODS } = require('./reportAccess.mjs');
 const word = require('./word');
 const { createAuth } = require('./auth');
+const { isLocked } = require('./licence/state');
+const licenceConfig = require('./licence/config');
 
 class AppError extends Error {
   constructor(code, detail) {
@@ -43,7 +45,7 @@ const int = (v, def = 0) => {
 };
 const formatDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
-function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, crypt, clock = () => new Date() } = {}) {
+function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, crypt, clock = () => new Date(), licence = null, licenceEnforce = licenceConfig.ENFORCE } = {}) {
   // "Now" comes from the injected clock so reports can run at an extract's moment (shadows the module helpers).
   const today = () => dateOf(clock());
   const currentPeriod = () => today().slice(0, 7);
@@ -78,6 +80,14 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
   // methods, but keeps its data: turning it back on shows everything as it was.
   const featureOn = (id) => one('SELECT value FROM settings WHERE key = :key', { key: `feature_${id}` })?.value !== '0';
   const featureOffFor = (method) => Object.entries(FEATURES).some(([id, f]) => f.methods.test(method) && !featureOn(id));
+  // Licence (electron/licence): licence() gives the evaluated state. Only FEATURES marked licensed can be locked; the core
+  // is never locked. Nothing is refused unless licenceEnforce is on (off in release A).
+  const licenceState = () => (licence ? licence() : null);
+  const lockedIds = () => {
+    const st = licenceState();
+    return st ? Object.entries(FEATURES).filter(([id, f]) => f.licensed && isLocked(st, id, { enforce: licenceEnforce })).map(([id]) => id) : [];
+  };
+  const featureLockedFor = (method) => lockedIds().some((id) => FEATURES[id].methods.test(method));
   // SQL conditions that leave a switched-off feature's actions out of the activity log (col: the action column).
   const hiddenActions = (col) => Object.keys(FEATURES).filter((id) => !featureOn(id)).map((id) => `${col} NOT LIKE '${id}.%'`);
 
@@ -949,7 +959,8 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
   };
 
   const methods = {
-    'settings.get': () => settings(),
+    'settings.get': () => (licence ? { ...settings(), licenceLocked: lockedIds() } : settings()),
+    'licence.status': () => ({ ...(licenceState() || { status: 'none', features: [], maxPcs: null, maxStudents: null, warnings: [] }), enforce: !!licenceEnforce }),
 
     // «Գնացուցակ» price change (BL-17): what would change, then schedule / list / cancel it.
     'prices.preview': (p) => {
@@ -1164,6 +1175,9 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     },
 
     'students.save': (p, ctx) => {
+      const lic = licenceState();
+      if (licenceEnforce && lic && lic.maxStudents != null && !p.id && p.status !== 'inactive'
+        && one("SELECT COUNT(*) AS n FROM students WHERE status = 'active'").n >= lic.maxStudents) throw new AppError('LICENCE_LIMIT_STUDENTS');
       // An «Անհատական» student is edited only with its own form (individual.save): this one would overwrite the service.
       if (p.id && one('SELECT individual FROM students WHERE id = :id', { id: p.id })?.individual) throw new AppError('FORBIDDEN');
       if (blank(p.first_name) || blank(p.last_name)) throw new AppError('NAME_REQUIRED');
@@ -2952,6 +2966,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     const rid = write && !method.startsWith('auth.') && typeof ctx.rid === 'string' && ctx.rid.length > 0 && ctx.rid.length <= 80 ? ctx.rid : null;
     try {
       const pc = ctx.pc || ctx.user || null;
+      if (write && licenceEnforce && licenceState()?.status === 'readonly' && !/^(auth|licence|locks)\./.test(method)) return { ok: false, error: 'LICENCE_READONLY' };
       const gate = auth.check(method, write, ctx, params || {});
       if (gate.error) return { ok: false, error: gate.error };
       ctx = gate.ctx;
@@ -2968,6 +2983,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       scopeNow = limited ? new Set(ctx.account.groups.map(Number)) : null;
       if (!method.startsWith('locks.') && !inScope(method, params || {})) return { ok: false, error: 'OUT_OF_SCOPE' };
       if (featureOffFor(method)) return { ok: false, error: 'FEATURE_OFF' };
+      if (licenceEnforce && licence && featureLockedFor(method)) return { ok: false, error: 'FEATURE_LOCKED' };
       // Edit locks: kept in memory only (no transaction, other computers don't need a data refresh).
       if (method.startsWith('locks.')) {
         const owner = ctx.owner || pc || 'local';

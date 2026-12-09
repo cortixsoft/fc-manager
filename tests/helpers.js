@@ -5,10 +5,10 @@ const path = require('path');
 const { openDatabase } = require('../electron/db');
 const { createService } = require('../electron/service');
 
-function makeService(notifyCfg = {}, clock) {
+function makeService(notifyCfg = {}, clock, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-test-'));
   const db = openDatabase(path.join(dir, 'test.db'));
-  const service = createService(db, { getNotify: () => notifyCfg, ...(clock ? { clock } : {}) });
+  const service = createService(db, { getNotify: () => notifyCfg, ...(clock ? { clock } : {}), ...extra });
   return { service, db, dir };
 }
 

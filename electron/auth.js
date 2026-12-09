@@ -94,7 +94,7 @@ const localToday = () => {
 // Open to anyone (the sign-in screen needs them).
 const PUBLIC = new Set(['auth.status', 'auth.login', 'settings.get']);
 // Open to anyone signed in.
-const SELF = new Set(['auth.logout', 'auth.changePassword', 'locks.acquire', 'locks.heartbeat', 'locks.release', 'locks.list']);
+const SELF = new Set(['licence.status', 'auth.logout', 'auth.changePassword', 'locks.acquire', 'locks.heartbeat', 'locks.release', 'locks.list']);
 // Admins only.
 const ADMIN = /^(users|roles|features|webUsers)\./;
 

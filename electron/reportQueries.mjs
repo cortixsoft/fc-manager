@@ -18,7 +18,7 @@ export const REPORT_METHODS = [
 export class ReportError extends Error {}
 
 // Settings → Features: parts of the app the club can switch off (settings key feature_<id> = '0').
-export const FEATURES = { schedule: { methods: /^schedule\./, name: 'Դասացուցակ' } };
+export const FEATURES = { schedule: { methods: /^schedule\./, licensed: true /* a licence can lock it (electron/licence) */, name: 'Դասացուցակ' } };
 const featureOn = (settings, id) => settings[`feature_${id}`] !== '0';
 
 // A charges row's student is in scope (for queries on charges without the students table).
