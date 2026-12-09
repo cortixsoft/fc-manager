@@ -88,6 +88,30 @@
   .subrow > td{padding:0 0 0 30px;background:#10151c;box-shadow:inset 3px 0 var(--blue)}
   .subt th{background:#10151c}
   .subt td{padding:5px 12px}
+  .sup{display:grid;grid-template-columns:340px 1fr;min-height:560px}
+  .sup .list{border-right:1px solid var(--line)}
+  .conv{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;border-left:3px solid transparent}
+  .conv:hover{background:var(--panel2)}
+  .conv.on{background:var(--panel2);border-left-color:var(--blue)}
+  .conv .h{display:flex;gap:8px;align-items:center}
+  .conv .h b{font-weight:600}
+  .conv .h .t{margin-left:auto;color:var(--muted);font-size:11px}
+  .conv .p{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .conv.unread .p{color:var(--text)}
+  .conv .u{background:var(--red);color:#fff;border-radius:9px;font-size:11px;padding:0 6px}
+  .thread{display:flex;flex-direction:column}
+  .thead{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .thead .r{margin-left:auto;display:flex;gap:8px}
+  .msgs{flex:1;padding:14px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+  .m{max-width:70%;padding:7px 11px;border-radius:8px;background:#1d2631}
+  .m.me{align-self:flex-end;background:rgba(76,141,255,.2)}
+  .m small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+  .day{align-self:center;color:var(--muted);font-size:11px}
+  .reply{border-top:1px solid var(--line);padding:10px 14px}
+  .reply textarea{width:100%;height:56px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:7px 9px;font:inherit;resize:none}
+  .reply .row{display:flex;gap:8px;margin-top:8px;align-items:center}
+  .reply .row .muted{margin-left:auto;font-size:11px}
+  @media (max-width:1100px){.sup{grid-template-columns:1fr}}
   .stub{padding:60px 20px;color:var(--muted);text-align:center}
   .note{color:var(--muted);font-size:11px;padding:8px 12px}
   @media (max-width:1100px){.cols{grid-template-columns:1fr}}
@@ -99,6 +123,7 @@
   <div class="brand">CortixSoft panel<small>panel.cortixsoft.com</small></div>
   <a data-p="overview" class="on">Overview <span class="n">2</span></a>
   <a data-p="clients">Clients <span class="n amber">1</span></a>
+  <a data-p="support">Support <span class="n">3</span></a>
   <a data-p="licensing">Licensing <span class="n amber">2</span></a>
   <a data-p="server">Server</a>
   <a data-p="backups">Backups</a>
@@ -247,6 +272,50 @@
           <tr><td class="mono">panel.cortixsoft.com</td><td class="mono">08 Feb 2027</td><td class="r mono">61</td><td><span class="tag g">auto, ok</span></td></tr>
         </tbody>
       </table>
+    </div>
+  </section>
+
+  <!-- ================= SUPPORT ================= -->
+  <section class="page" id="support">
+    <div class="box">
+      <div class="filters">
+        <input placeholder="Search messages or club…">
+        <span class="chip on">Unanswered 3</span><span class="chip">All</span><span class="chip">Answered</span><span class="chip">Closed</span>
+        <span class="muted" style="margin-left:auto;align-self:center">Telegram bot <span class="mono">@CortixSoftSupport</span> (sample) · <span class="tag g">connected</span></span>
+      </div>
+      <div class="sup">
+        <div class="list">
+          <div class="conv on unread"><div class="h"><span class="dot r"></span><b>Ararat Kids</b> <span class="muted">· Hasmik (admin)</span><span class="t">11:20</span></div><div class="p">The app does not open after the power cut, what do we do?</div></div>
+          <div class="conv unread"><div class="h"><span class="dot r"></span><b>Pyunik</b> <span class="muted">· Davit (accountant)</span><span class="t">10:48</span> <span class="u">2</span></div><div class="p">Can we get the March report in Excel?</div></div>
+          <div class="conv unread"><div class="h"><span class="dot a"></span><b>Sevan Juniors</b> <span class="muted">· Aram</span><span class="t">09:15</span></div><div class="p">How do we enter the code on the second computer?</div></div>
+          <div class="conv"><div class="h"><span class="dot g"></span><b>Client C (sample)</b><span class="t">08 Dec</span></div><div class="p">You: Done, the new version is installed. Thank you!</div></div>
+          <div class="conv"><div class="h"><span class="dot g"></span><b>Client D (sample)</b><span class="t">05 Dec</span></div><div class="p">You: Please send us the club name for the licence.</div></div>
+        </div>
+
+        <div class="thread">
+          <div class="thead">
+            <div><b>Ararat Kids</b> <span class="muted">· Hasmik (admin) · Telegram @hasmik_ak (sample)</span></div>
+            <div class="r"><button class="btn" data-go="clients">Open client</button><button class="btn">Mark closed</button></div>
+          </div>
+          <div class="msgs">
+            <span class="day">Yesterday</span>
+            <div class="m me">Hello! We saw your copy is late. Is the PC on?<small>You · 08 Dec 17:02 · delivered</small></div>
+            <span class="day">Today</span>
+            <div class="m">The app does not open after the power cut, what do we do?<small>Hasmik · 09 Dec 11:20</small></div>
+            <div class="m">I see a white screen.<small>Hasmik · 09 Dec 11:20</small></div>
+          </div>
+          <div class="reply">
+            <textarea placeholder="Write a reply… (sent to the client in Telegram)"></textarea>
+            <div class="row">
+              <button class="btn primary">Send</button>
+              <button class="btn">Quick reply ▾</button>
+              <button class="btn">Attach file</button>
+              <span class="muted">Context: last copy 06 Dec · app 1.11.7 · 2 PCs (1 offline) · licence ends 21 Dec</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">Messages from clients come into the bot, show here (unanswered on top, Telegram alert to you too). Your reply here goes back to the client in Telegram. The club's name and data are shown next to the chat.</div>
     </div>
   </section>
 
@@ -524,7 +593,7 @@
 </main>
 
 <script>
-  const titles={overview:'Overview',clients:'Clients',server:'Server',backups:'Backups',dns:'DNS',cf:'Cloudflare',alerts:'Alerts',devops:'DevOps',licensing:'Licensing'};
+  const titles={overview:'Overview',clients:'Clients',server:'Server',backups:'Backups',dns:'DNS',cf:'Cloudflare',alerts:'Alerts',devops:'DevOps',licensing:'Licensing',support:'Support'};
   function show(p){
     document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id===p));
     document.querySelectorAll('nav a').forEach(e=>e.classList.toggle('on',e.dataset.p===p));

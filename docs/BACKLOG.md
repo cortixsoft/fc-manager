@@ -74,7 +74,7 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
 - **DevOps page (added by owner):** the one place with actions — set up a new client, restore a client DB (to a test place
   first), run restore test, deploy server update, thin copies, renew certificates, restart a service, remove client.
   Every run asks to confirm, dangerous ones need the client name typed, all runs go to a job log. Ties in with BL-14 / BL-28.
-  Mockup: `docs/mockups/bl-34-panel.html` (all 9 pages drawn: Overview, Clients, Licensing, Server, Backups, DNS, Cloudflare, Alerts, DevOps; waiting for owner approval).
+  Mockup: `docs/mockups/bl-34-panel.html` (all 10 pages drawn: Overview, Clients, Support, Licensing, Server, Backups, DNS, Cloudflare, Alerts, DevOps; waiting for owner approval).
 - **Clients page:** each club row has an arrow ▸ that opens its secondary PCs (name, status, last seen, address, app
   version). NOTE for build: the VPS only talks to the host PC today, so the host app must also report its connected
   LAN client PCs (small change in the app + server).
@@ -82,6 +82,11 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
   payment; actions Issue / Renew / Extend / Revoke (confirm + log); plan feature table; licence security facts.
   Plans and prices are only samples until BL-24; the licence design is BL-33; payments BL-08. Expiry never locks a
   club out of its own data.
+- **Support page (added by owner):** inbox of the clients' Telegram messages (unanswered on top), a chat thread per
+  club, reply from the panel (goes back to the client in Telegram), quick replies, attach file, "open client" and
+  a context line (last copy, app version, PCs, licence). Needs a support Telegram bot on the server that relays both ways
+  and links each Telegram chat to a club (BL-14 = server control from Telegram; BL-19 parents' bot is a different bot).
+  Messages are stored on our server — decide retention and tell clients (privacy).
 - **DNS and Cloudflare are READ-ONLY** for now (look only, no buttons). Needs a read-only Cloudflare API token made by the owner.
 - Server numbers: the panel runs on the VPS and reads them itself.
 - **Mockups first:** the owner wants to see and approve mockups BEFORE anything is deployed to the panel.
