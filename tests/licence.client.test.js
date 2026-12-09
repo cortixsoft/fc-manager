@@ -70,7 +70,7 @@ test('a network failure, a timeout and a 5xx all give OFFLINE', async () => {
 test('check sends the activation and returns the (re-signed) activation', async () => {
   let body;
   const fresh = goodActivation({ activatedAt: '2026-12-09' });
-  const c = make(async (url, init) => { body = JSON.parse(init.body); assert.match(url, /\/api\/licence\/check$/); return reply(200, { activation: fresh })(); });
+  const c = make(async (url, init) => { body = JSON.parse(init.body); assert.match(url, /\/v1\/licence\/check$/); return reply(200, { activation: fresh })(); });
   const r = await c.check(goodActivation());
   assert.equal(r.ok, true);
   assert.equal(r.activation, fresh);
