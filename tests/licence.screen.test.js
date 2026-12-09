@@ -47,3 +47,12 @@ test('the status shown to every user never contains the key or the activation te
   assert.ok(!text.includes(key.slice(8, 40)), 'key text leaked');
   assert.ok(!text.includes(act.slice(8, 40)), 'activation text leaked');
 });
+
+test('the Licence tab no longer shows this computer\'s code (owner decision: not shown to the club)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'Licence.jsx'), 'utf8');
+  assert.ok(!/machineCode|licence\.copy|clipboard/.test(src));
+  const locales = fs.readFileSync(path.join(__dirname, '..', 'electron', 'locales.mjs'), 'utf8');
+  assert.ok(!/'licence\.machineCode/.test(locales));
+});

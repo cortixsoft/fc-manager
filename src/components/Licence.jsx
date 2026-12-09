@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { Copy, FileUp } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { FileUp } from 'lucide-react';
 import { useT } from '../i18n';
 import { useRpc } from '../lib';
 import { Button, useToast } from './ui';
 
 // Settings → Licence: what the club's licence allows, and where an admin pastes a new key (an upgrade, a renewal) or
-// imports a licence file made for this computer's code (no internet). Only the main computer can change it; the other
+// imports a licence file made for this computer (no internet). Only the main computer can change it; the other
 // computers show what the main one reports (rpc licence.status).
 export function LicenceSettings({ appState }) {
   const t = useT();
@@ -15,12 +15,7 @@ export function LicenceSettings({ appState }) {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [code, setCode] = useState('');
   const file = useRef(null);
-
-  useEffect(() => {
-    if (isHost) window.fc.licence.machineCode().then((r) => r?.ok && setCode(r.result.code), () => {});
-  }, [isHost]);
 
   const errorText = (e, detail) => t(`licence.err.${e}`, { name: detail?.machineName || '' });
   const run = async (fn) => {
@@ -92,17 +87,6 @@ export function LicenceSettings({ appState }) {
               <Button variant="ghost" icon={FileUp} onClick={() => file.current?.click()} disabled={busy}>{t('licence.importFile')}</Button>
               <input ref={file} type="file" hidden onChange={importFile} />
             </div>
-            {code && (
-              <div style={{ marginTop: 8 }}>
-                <div className="strong">{t('licence.machineCode')}</div>
-                <div className="muted small">{t('licence.machineCodeHint')}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                  <code style={{ wordBreak: 'break-all' }}>{code}</code>
-                  <Button variant="ghost" size="sm" icon={Copy} aria-label={t('licence.copy')} title={t('licence.copy')}
-                    onClick={() => navigator.clipboard?.writeText(code).then(() => toast.success(t('licence.copied')), () => {})} />
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
