@@ -330,15 +330,15 @@
     ${If} $FcmDlg == error
       Abort
     ${EndIf}
-    nsDialogs::CreateControl EDIT ${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_WANTRETURN}|${ES_AUTOVSCROLL} ${__NSD_Text_EXSTYLE} 0 4u 100% 48u ""
+    nsDialogs::CreateControl EDIT ${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_WANTRETURN}|${ES_AUTOVSCROLL} ${__NSD_Text_EXSTYLE} 0 0u 100% 38u ""
     Pop $FcmKeyBox
     ${NSD_OnChange} $FcmKeyBox FcmKeyChanged
-    ${NSD_CreateButton} 0 58u 90u 14u "$(FCM_KEY_CHECK)"
+    ${NSD_CreateButton} 0 42u 90u 14u "$(FCM_KEY_CHECK)"
     Pop $FcmKeyBtn
     ${NSD_OnClick} $FcmKeyBtn FcmKeyCheck
-    ${NSD_CreateLabel} 0 78u 100% 52u ""
+    ${NSD_CreateLabel} 0 61u 100% 48u ""
     Pop $FcmKeyResult
-    ${NSD_CreateLink} 0 134u 100% 12u "$(FCM_KEY_HELP)"
+    ${NSD_CreateLink} 0 112u 100% 10u "$(FCM_KEY_HELP)"
     Pop $FcmLink
     ${NSD_OnClick} $FcmLink FcmOpenSite
     StrCpy $FcmB 0
