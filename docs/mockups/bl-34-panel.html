@@ -15,7 +15,7 @@
   body{background:var(--bg);color:var(--text);font:13px/1.4 system-ui,"Segoe UI",sans-serif;display:flex}
   .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
   /* sidebar */
-  nav{width:200px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100vh;position:sticky;top:0}
+  nav{width:200px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100vh;position:sticky;top:0;overflow-y:auto}
   .brand{padding:14px 16px;font-weight:700;letter-spacing:.3px;border-bottom:1px solid var(--line)}
   .brand small{display:block;color:var(--muted);font-weight:400;font-size:11px;margin-top:2px}
   nav a{display:flex;align-items:center;gap:8px;padding:9px 16px;color:var(--muted);text-decoration:none;cursor:pointer;border-left:3px solid transparent}
@@ -125,12 +125,16 @@
   <a data-p="clients">Clients <span class="n amber">1</span></a>
   <a data-p="support">Support <span class="n">3</span></a>
   <a data-p="licensing">Licensing <span class="n amber">2</span></a>
+  <a data-p="payments">Payments <span class="n amber">1</span></a>
   <a data-p="server">Server</a>
   <a data-p="backups">Backups</a>
   <a data-p="dns">DNS</a>
   <a data-p="cf">Cloudflare</a>
+  <a data-p="releases">Releases <span class="n amber">3</span></a>
   <a data-p="alerts">Alerts</a>
+  <a data-p="security">Security</a>
   <a data-p="devops">DevOps <span class="n amber">1</span></a>
+  <a data-p="settings">Settings</a>
   <div class="sp"></div>
   <div class="foot">Signed in: owner<br>Read-only: DNS, Cloudflare</div>
 </nav>
@@ -316,6 +320,217 @@
         </div>
       </div>
       <div class="note">Messages from clients come into the bot, show here (unanswered on top, Telegram alert to you too). Your reply here goes back to the client in Telegram. The club's name and data are shown next to the chat.</div>
+    </div>
+  </section>
+
+  <!-- ================= PAYMENTS ================= -->
+  <section class="page" id="payments">
+    <div class="box att" style="border-color:#5a4521">
+      <h2 style="color:var(--amber);background:var(--amber-bg)">Needs attention <span class="r">1 item</span></h2>
+      <div class="item"><span class="dot a"></span><b>Ararat Kids</b> — invoice INV-2026-014 (Standard, 12 months) 180 000 ֏ not paid, due 21 Dec 2026<span class="go" data-go="licensing">licence →</span></div>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>This month <span class="r">sample numbers</span></h2>
+        <table><tbody>
+          <tr><td>Received</td><td class="mono r">420 000 ֏</td></tr>
+          <tr><td>Waiting (not yet due)</td><td class="mono r">0 ֏</td></tr>
+          <tr><td>Overdue</td><td class="mono r">0 ֏</td></tr>
+          <tr><td>Due in next 30 days</td><td class="mono r">180 000 ֏</td></tr>
+        </tbody></table>
+      </div>
+      <div class="box">
+        <h2>Income by month</h2>
+        <table>
+          <thead><tr><th>Month</th><th>Received</th><th class="r"></th></tr></thead>
+          <tbody>
+            <tr><td class="mono">Dec 2026</td><td><span class="bar" style="width:200px"><i class="g" style="width:84%"></i></span></td><td class="r mono">420 000 ֏</td></tr>
+            <tr><td class="mono">Nov 2026</td><td><span class="bar" style="width:200px"><i class="g" style="width:40%"></i></span></td><td class="r mono">200 000 ֏</td></tr>
+            <tr><td class="mono">Oct 2026</td><td><span class="bar" style="width:200px"><i class="g" style="width:0%"></i></span></td><td class="r mono">0 ֏</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Invoices</h2>
+      <div class="filters"><input placeholder="Search club or invoice…"><span class="chip on">All</span><span class="chip">Unpaid 1</span><span class="chip">Paid</span><span class="chip">Overdue 0</span></div>
+      <table>
+        <thead><tr><th>Invoice</th><th>Club</th><th>Plan / period</th><th class="r">Amount</th><th>Due</th><th>Status</th><th>Paid on</th><th class="r"></th></tr></thead>
+        <tbody>
+          <tr class="warn"><td class="mono">INV-2026-014</td><td>Ararat Kids</td><td>Standard · 12 months</td><td class="r mono">180 000 ֏</td><td class="mono">21 Dec 2026</td><td><span class="tag a">unpaid</span></td><td class="muted">—</td><td class="r"><button class="btn">Remind in Telegram</button> <button class="btn">Mark paid</button></td></tr>
+          <tr><td class="mono">INV-2026-013</td><td>Pyunik</td><td>Full · 12 months</td><td class="r mono">360 000 ֏</td><td class="mono">01 Dec 2026</td><td><span class="tag g">paid</span></td><td class="mono">03 Dec 2026</td><td class="r"><button class="btn">Open</button></td></tr>
+          <tr><td class="mono">INV-2026-012</td><td>Client C (sample)</td><td>Standard · 6 months</td><td class="r mono">90 000 ֏</td><td class="mono">01 Nov 2026</td><td><span class="tag g">paid</span></td><td class="mono">02 Nov 2026</td><td class="r"><button class="btn">Open</button></td></tr>
+          <tr><td class="mono">INV-2026-011</td><td>Client D (sample)</td><td>Basic · 3 months</td><td class="r mono">30 000 ֏</td><td class="mono">01 Oct 2026</td><td><span class="tag g">paid</span></td><td class="mono">01 Oct 2026</td><td class="r"><button class="btn">Open</button></td></tr>
+        </tbody>
+      </table>
+      <div class="note">Paying and invoicing method (bank transfer, Idram, card…) is decided in BL-08. "Mark paid" renews the licence after confirm. All amounts here are samples.</div>
+    </div>
+  </section>
+
+  <!-- ================= RELEASES ================= -->
+  <section class="page" id="releases">
+    <div class="box att" style="border-color:#5a4521">
+      <h2 style="color:var(--amber);background:var(--amber-bg)">Needs attention <span class="r">3 clubs on an old version</span></h2>
+      <div class="item"><span class="dot a"></span><b>Sevan Juniors</b> — 1.11.5, five releases behind the latest (1.12.2)</div>
+      <div class="item"><span class="dot a"></span><b>Ararat Kids</b> — 1.11.7, three releases behind</div>
+      <div class="item"><span class="dot a"></span><b>Pyunik · Accountant-PC</b> — 1.12.0 while the host is on 1.12.2</div>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>Latest release</h2>
+        <div class="kv">
+          <div>Version</div><div class="mono">1.12.2 · 09 Dec 2026</div>
+          <div>Published to</div><div>GitHub releases repo (BL-03) · installer 142 MB (sample)</div>
+          <div>Clubs on latest</div><div>8 of 11 (73%)</div>
+          <div>Server / panel</div><div class="mono">cortixsoft-server 1.4.0 · panel 1.4.0 (sample)</div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Clubs by version</h2>
+        <table><tbody>
+          <tr><td class="mono">1.12.2</td><td><span class="bar" style="width:180px"><i class="g" style="width:73%"></i></span></td><td class="r mono">8</td></tr>
+          <tr><td class="mono">1.12.1</td><td><span class="bar" style="width:180px"><i class="a" style="width:9%"></i></span></td><td class="r mono">1</td></tr>
+          <tr><td class="mono">1.11.7</td><td><span class="bar" style="width:180px"><i class="a" style="width:9%"></i></span></td><td class="r mono">1</td></tr>
+          <tr><td class="mono">1.11.5</td><td><span class="bar" style="width:180px"><i class="r" style="width:9%"></i></span></td><td class="r mono">1</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Per club</h2>
+      <table>
+        <thead><tr><th>Club</th><th>Version</th><th>Behind</th><th>Last seen on this version</th><th>Update</th></tr></thead>
+        <tbody>
+          <tr class="warn"><td>Sevan Juniors</td><td class="mono">1.11.5</td><td><span class="tag r">5 releases</span></td><td class="mono muted">02 Dec</td><td class="muted">Manual: send the installer</td></tr>
+          <tr class="warn"><td>Ararat Kids</td><td class="mono">1.11.7</td><td><span class="tag a">3 releases</span></td><td class="mono muted">06 Dec</td><td class="muted">Offline — waits</td></tr>
+          <tr><td>Pyunik</td><td class="mono">1.12.2</td><td><span class="tag g">latest</span></td><td class="mono muted">09 Dec</td><td class="muted">Updated 09 Dec 09:10</td></tr>
+          <tr><td>Client C (sample)</td><td class="mono">1.12.2</td><td><span class="tag g">latest</span></td><td class="mono muted">09 Dec</td><td class="muted">Updated 09 Dec 09:40</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>Release notes</h2>
+      <table>
+        <tbody>
+          <tr><td class="mono" style="width:90px">1.12.2</td><td class="mono muted" style="width:110px">09 Dec 2026</td><td>Fix: endless reload on the price list tab · Back from Students returns to Groups</td></tr>
+          <tr><td class="mono">1.12.1</td><td class="mono muted">09 Dec 2026</td><td>New monthly fee from January 2027 · «Հետ» (Back) works the same on every screen</td></tr>
+          <tr><td class="mono">1.12.0</td><td class="mono muted">08 Dec 2026</td><td>Accountant's web access: read-only Reports from the server copy</td></tr>
+        </tbody>
+      </table>
+      <div class="note">Releasing and building the installer stays a decision of the owner; this page only shows the state.</div>
+    </div>
+  </section>
+
+  <!-- ================= SECURITY ================= -->
+  <section class="page" id="security">
+    <div class="box att" style="border-color:#5a4521">
+      <h2 style="color:var(--amber);background:var(--amber-bg)">Needs attention <span class="r">1 item</span></h2>
+      <div class="item"><span class="dot a"></span><b>Accountant web login</b> — 4 failed attempts from <span class="mono">91.x.x.x</span> (sample) in 24 h, IP banned for 24 h</div>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>Last 24 hours</h2>
+        <table><tbody>
+          <tr><td>Panel logins (you)</td><td class="mono r">2 · both with 2FA</td></tr>
+          <tr><td>Accountant web logins</td><td class="mono r">1 ok · 4 failed</td></tr>
+          <tr><td>SSH logins</td><td class="mono r">1 (you) · 0 failed</td></tr>
+          <tr><td>Banned IPs now</td><td class="mono r">1</td></tr>
+          <tr><td>Cloudflare blocks</td><td class="mono r">0</td></tr>
+        </tbody></table>
+      </div>
+      <div class="box">
+        <h2>Protection</h2>
+        <table><tbody>
+          <tr><td><span class="dot g"></span></td><td>2FA on the panel</td><td class="r"><span class="tag g">on</span></td></tr>
+          <tr><td><span class="dot g"></span></td><td>SSH: key only, password off</td><td class="r"><span class="tag g">on</span></td></tr>
+          <tr><td><span class="dot g"></span></td><td>Firewall + fail2ban</td><td class="r"><span class="tag g">on</span></td></tr>
+          <tr><td><span class="dot g"></span></td><td>Client copies encrypted on the club's PC</td><td class="r"><span class="tag g">on</span></td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Banned IPs</h2>
+      <table>
+        <thead><tr><th>IP</th><th>Reason</th><th>Since</th><th>Until</th><th class="r"></th></tr></thead>
+        <tbody><tr><td class="mono">91.x.x.x (sample)</td><td>4 failed accountant logins</td><td class="mono muted">09 Dec 07:12</td><td class="mono muted">10 Dec 07:12</td><td class="r"><button class="btn">Unban</button></td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="box">
+      <h2>Audit log <span class="r">who did what in the panel</span></h2>
+      <table>
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>From</th></tr></thead>
+        <tbody>
+          <tr><td class="mono muted">09 Dec 08:40</td><td>owner</td><td>Deploy server update</td><td>panel</td><td class="mono muted">office PC</td></tr>
+          <tr><td class="mono muted">09 Dec 08:38</td><td>owner</td><td>Logged in (password + 2FA)</td><td>—</td><td class="mono muted">office PC</td></tr>
+          <tr><td class="mono muted">06 Dec 10:20</td><td>owner</td><td>Run restore test</td><td>Pyunik</td><td class="mono muted">office PC</td></tr>
+          <tr><td class="mono muted">02 Dec 16:05</td><td>owner</td><td>Issue trial licence</td><td>Sevan Juniors</td><td class="mono muted">office PC</td></tr>
+        </tbody>
+      </table>
+      <div class="note">The audit log cannot be edited or switched off from the panel.</div>
+    </div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section class="page" id="settings">
+    <div class="cols">
+      <div class="box">
+        <h2>Panel users</h2>
+        <table>
+          <thead><tr><th>User</th><th>Role</th><th>2FA</th><th class="r"></th></tr></thead>
+          <tbody>
+            <tr><td>owner</td><td>Full access</td><td><span class="tag g">on</span></td><td class="r"><button class="btn">Edit</button></td></tr>
+            <tr><td>support (sample)</td><td>Support + Clients only</td><td><span class="tag a">not set</span></td><td class="r"><button class="btn">Edit</button></td></tr>
+          </tbody>
+        </table>
+        <div class="note"><button class="btn primary">Add user</button> Roles limit pages: DevOps, Licensing, Payments and Settings stay owner-only.</div>
+      </div>
+
+      <div class="box">
+        <h2>Connections</h2>
+        <table>
+          <tbody>
+            <tr><td><span class="dot g"></span> Cloudflare API</td><td class="muted">read-only token</td><td class="r"><button class="btn">Change token</button></td></tr>
+            <tr><td><span class="dot g"></span> Telegram alerts bot</td><td class="muted">to your chat</td><td class="r"><button class="btn">Test</button></td></tr>
+            <tr><td><span class="dot g"></span> Telegram support bot</td><td class="muted">clients' messages</td><td class="r"><button class="btn">Test</button></td></tr>
+            <tr><td><span class="dot g"></span> GitHub releases repo</td><td class="muted">reads latest version</td><td class="r"><button class="btn">Test</button></td></tr>
+          </tbody>
+        </table>
+        <div class="note">Tokens are stored on the server and never shown again after saving.</div>
+      </div>
+    </div>
+
+    <div class="cols">
+      <div class="box">
+        <h2>Alert rules</h2>
+        <div class="kv" style="grid-template-columns:230px 1fr">
+          <div>Disk warning at</div><div><input class="sel" style="width:90px" value="80 %"></div>
+          <div>Disk problem at</div><div><input class="sel" style="width:90px" value="92 %"></div>
+          <div>Client copy late after</div><div><input class="sel" style="width:90px" value="2 days"></div>
+          <div>Certificate warning before</div><div><input class="sel" style="width:90px" value="21 days"></div>
+          <div>Licence warning before</div><div><input class="sel" style="width:90px" value="30 days"></div>
+          <div>Send to Telegram</div><div><span class="chip on">Problems</span> <span class="chip on">Warnings</span> <span class="chip">Info</span></div>
+        </div>
+        <div class="note"><button class="btn primary">Save</button></div>
+      </div>
+
+      <div class="box">
+        <h2>Data &amp; general</h2>
+        <div class="kv" style="grid-template-columns:230px 1fr">
+          <div>Support messages kept</div><div><input class="sel" style="width:110px" value="12 months"></div>
+          <div>Job log and audit log kept</div><div><input class="sel" style="width:110px" value="24 months"></div>
+          <div>Panel language</div><div><span class="chip on">English</span> <span class="chip">Հայերեն</span></div>
+          <div>Time zone</div><div class="mono">Asia/Yerevan</div>
+          <div>Theme</div><div><span class="chip on">Dark</span> <span class="chip">Light</span></div>
+        </div>
+        <div class="note"><button class="btn primary">Save</button></div>
+      </div>
     </div>
   </section>
 
@@ -593,7 +808,7 @@
 </main>
 
 <script>
-  const titles={overview:'Overview',clients:'Clients',server:'Server',backups:'Backups',dns:'DNS',cf:'Cloudflare',alerts:'Alerts',devops:'DevOps',licensing:'Licensing',support:'Support'};
+  const titles={overview:'Overview',clients:'Clients',server:'Server',backups:'Backups',dns:'DNS',cf:'Cloudflare',alerts:'Alerts',devops:'DevOps',licensing:'Licensing',support:'Support',payments:'Payments',releases:'Releases',security:'Security',settings:'Settings'};
   function show(p){
     document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id===p));
     document.querySelectorAll('nav a').forEach(e=>e.classList.toggle('on',e.dataset.p===p));
