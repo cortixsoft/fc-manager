@@ -1,0 +1,18 @@
+{
+  "note": "TEST vector only; the private key is not stored. Plan 2 server tests must reproduce key/activation formats and verify these.",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExdpx9cX7oxCpr0EPN0tTuYQ+YUXu\nxsSxHeSSL9NCCtGiH4bi6ruzxmtTJ+VlXwx3FdYCKuYZ7jSQHb06IJ12Pw==\n-----END PUBLIC KEY-----\n",
+  "payload": {
+    "v": 1,
+    "id": "lic-1",
+    "clubId": "club-1",
+    "club": "Pyunik",
+    "type": "lifetime",
+    "validUntil": null,
+    "maxPcs": null,
+    "maxStudents": null,
+    "features": "*",
+    "issuedAt": "2026-12-09"
+  },
+  "key": "FCL1.eyJ2IjoxLCJpZCI6ImxpYy0xIiwiY2x1YklkIjoiY2x1Yi0xIiwiY2x1YiI6IlB5dW5payIsInR5cGUiOiJsaWZldGltZSIsInZhbGlkVW50aWwiOm51bGwsIm1heFBjcyI6bnVsbCwibWF4U3R1ZGVudHMiOm51bGwsImZlYXR1cmVzIjoiKiIsImlzc3VlZEF0IjoiMjAyNi0xMi0wOSJ9.q0dbeRNi_w4TTdTWZwhfs2PzkwdRVzgrtPc670lyaxZa4UnsuHe8-Al_Ml_1PA-2g-6sU0nfp6JonTGIeRvlSg",
+  "activation": "FCA1.eyJ2IjoxLCJsaWNlbmNlIjp7InYiOjEsImlkIjoibGljLTEiLCJjbHViSWQiOiJjbHViLTEiLCJjbHViIjoiUHl1bmlrIiwidHlwZSI6ImxpZmV0aW1lIiwidmFsaWRVbnRpbCI6bnVsbCwibWF4UGNzIjpudWxsLCJtYXhTdHVkZW50cyI6bnVsbCwiZmVhdHVyZXMiOiIqIiwiaXNzdWVkQXQiOiIyMDI2LTEyLTA5In0sIm1hY2hpbmVJZCI6ImFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJhY3RpdmF0ZWRBdCI6IjIwMjYtMTItMDkifQ.6LOXF2kaPUsHSFuLyX402alQbd2vHdg7BoGSoqyjCzpPiJBRxdBl5ryDJckAqqaOyCqL4_dRNAqFhxn5PS79kg"
+}
