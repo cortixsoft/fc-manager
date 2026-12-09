@@ -29,6 +29,13 @@ const { createConfigStore } = require('./configStore');
 const { createTelemetry } = require('./telemetry/runtime');
 const { createDbQueue, createFileQueue } = require('./telemetry/queue');
 const { fetchJoinSecret } = require('./telemetry/hostSecret');
+const { createLicenceManager } = require('./licence/manager');
+const { createLicenceStore } = require('./licence/store');
+const { createLicenceClient } = require('./licence/client');
+const { createPcRegistry } = require('./licence/pcs');
+const { machineId: licenceMachineId } = require('./licence/machineId');
+const { PUBLIC_KEY_PEM } = require('./licence/publicKey');
+const licenceConfig = require('./licence/config');
 const { createWebPolicy } = require('./web/policy');
 const { createWebWiring } = require('./web/wiring');
 const { createWebExtracts } = require('./web/extracts');
@@ -86,6 +93,8 @@ let priceRunning = false; // no re-entry: the timer, start-up and the schedule h
 let cloudTimer = null;
 let cloudFirstTimer = null;
 let backups = null; // power-safe backups (host only)
+let licence = null; // { manager, pcs }: the club's licence and the PCs admitted under it (main computer only)
+let licenceTimer = null;
 let notifier = null;
 let parentBotPoller = null;
 let parentBotOnWrite = null;
@@ -208,6 +217,8 @@ function stopBackend() {
   copies = null;
   clearInterval(backupTimer);
   clearInterval(priceTimer);
+  clearInterval(licenceTimer);
+  licence = null;
   priceBackedUp = '';
   clearInterval(cloudTimer);
   clearTimeout(cloudFirstTimer);
@@ -244,6 +255,22 @@ function restartParentBot() {
   });
 }
 
+// The licence pieces of the main computer. A PC whose machine id cannot be read just stays unactivated.
+function createLicenceForHost() {
+  let mid = null;
+  try {
+    mid = licenceMachineId();
+  } catch (err) {
+    logger.error('licence', 'machine id unavailable', err);
+  }
+  const store = createLicenceStore({ dir: userDir() });
+  const client = createLicenceClient({ baseUrl: telemetryUrl, machineId: mid, machineName: require('os').hostname() });
+  return {
+    manager: createLicenceManager({ store, client, machineId: mid, publicKeyPem: PUBLIC_KEY_PEM }),
+    pcs: createPcRegistry({ load: store.readPcs, save: store.savePcs }),
+  };
+}
+
 async function startBackend() {
   stopBackend();
   if (config.mode === 'host') {
@@ -272,7 +299,9 @@ async function startBackend() {
       notifyChanged();
       notifier?.sendNow(); // receipts / alerts go out right away
     };
-    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox, onWebChange: () => { webWiring?.kick(); webWiring?.extractsSoon(); } });
+    licence = createLicenceForHost();
+    const lic = licence;
+    service = createService(db, { onWrite, getNotify: notifyCfg, getWebPolicy: webPolicy, crypt: secretBox, onWebChange: () => { webWiring?.kick(); webWiring?.extractsSoon(); }, licence: () => lic.manager.state() });
     {
       // The restored copy may be older than what the web server holds (see webUsers.afterRestore).
       try {
@@ -345,6 +374,12 @@ async function startBackend() {
         getInfo: () => ({ club: service.settings().club_name, host: require('os').hostname(), hostId: config.hostId }),
         onClientSeen: (c) => telemetry.clientSeen(c), // monitoring only
         getJoinSecret: () => telemetry.joinSecret(),
+        // The licence's PC limit (the Main PC counts itself); only enforced from release B (licence/config.js).
+        admitClient: (c) => {
+          const st = lic.manager.state();
+          const limited = licenceConfig.ENFORCE && (st.status === 'licensed' || st.status === 'warning');
+          return lic.pcs.admit(c.pcId, { maxPcs: limited ? st.maxPcs : null });
+        },
       });
     } catch (err) {
       logger.error('host', 'could not start LAN server', err);
@@ -353,6 +388,9 @@ async function startBackend() {
     startTelemetry('host');
     startCopies();
     startWebSync();
+    // Activates a pending key and checks with our server (never awaited: an offline PC starts at once); repeated every 6 hours.
+    lic.manager.start().catch(() => {});
+    licenceTimer = setInterval(() => lic.manager.refresh().catch(() => {}), 6 * 60 * 60 * 1000);
   } else if (config.mode === 'client') {
     remote = network.createRemote({
       pcId: () => config.pcId,

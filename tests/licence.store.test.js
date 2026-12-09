@@ -53,13 +53,13 @@ test('pending key: save, read, clear; clearing twice is fine; a trailing newline
 test('memo with garbage content reads as empty; a good memo round-trips', () => {
   const dir = tmpDir();
   const s = createLicenceStore({ dir });
-  assert.deepEqual(s.readMemo(), { lastSeen: null, lastOnline: null });
+  assert.deepEqual(s.readMemo(), { lastSeen: null, lastOnline: null, revoked: false });
   fs.writeFileSync(path.join(dir, 'licence.memo.json'), '{{{ not json');
-  assert.deepEqual(s.readMemo(), { lastSeen: null, lastOnline: null });
-  s.saveMemo({ lastSeen: '2026-12-09', lastOnline: '2026-12-09T10:00:00.000Z' });
-  assert.deepEqual(s.readMemo(), { lastSeen: '2026-12-09', lastOnline: '2026-12-09T10:00:00.000Z' });
+  assert.deepEqual(s.readMemo(), { lastSeen: null, lastOnline: null, revoked: false });
+  s.saveMemo({ lastSeen: '2026-12-09', lastOnline: '2026-12-09T10:00:00.000Z', revoked: false });
+  assert.deepEqual(s.readMemo(), { lastSeen: '2026-12-09', lastOnline: '2026-12-09T10:00:00.000Z', revoked: false });
   fs.writeFileSync(path.join(dir, 'licence.memo.json'), JSON.stringify({ lastSeen: 5, lastOnline: {} }));
-  assert.deepEqual(s.readMemo(), { lastSeen: null, lastOnline: null });
+  assert.deepEqual(s.readMemo(), { lastSeen: null, lastOnline: null, revoked: false });
 });
 
 test('files are written inside dir only', () => {

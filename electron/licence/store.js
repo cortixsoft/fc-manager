@@ -47,9 +47,10 @@ function createLicenceStore({ dir }) {
     return {
       lastSeen: typeof d.lastSeen === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.lastSeen) ? d.lastSeen : null,
       lastOnline: typeof d.lastOnline === 'string' && !Number.isNaN(Date.parse(d.lastOnline)) ? d.lastOnline : null,
+      revoked: d.revoked === true, // our server said this licence is cancelled; cleared by the next good check
     };
   };
-  const saveMemo = ({ lastSeen = null, lastOnline = null } = {}) => writeJsonSafe(memoFile, { lastSeen, lastOnline });
+  const saveMemo = ({ lastSeen = null, lastOnline = null, revoked = false } = {}) => writeJsonSafe(memoFile, { lastSeen, lastOnline, revoked });
 
   // The client PCs the Main PC has admitted (electron/licence/pcs.js).
   const pcsFile = path.join(dir, 'licence.pcs.json');
