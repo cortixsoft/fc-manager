@@ -51,7 +51,12 @@ function createLicenceStore({ dir }) {
   };
   const saveMemo = ({ lastSeen = null, lastOnline = null } = {}) => writeJsonSafe(memoFile, { lastSeen, lastOnline });
 
-  return { readActivation, saveActivation, readPending, savePending, clearPending, readMemo, saveMemo };
+  // The client PCs the Main PC has admitted (electron/licence/pcs.js).
+  const pcsFile = path.join(dir, 'licence.pcs.json');
+  const readPcs = () => readJsonSafe(pcsFile).data;
+  const savePcs = (data) => writeJsonSafe(pcsFile, data, 0);
+
+  return { readActivation, saveActivation, readPending, savePending, clearPending, readMemo, saveMemo, readPcs, savePcs };
 }
 
 module.exports = { createLicenceStore };

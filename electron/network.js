@@ -43,7 +43,9 @@ function clientFrom(headers, at = Date.now()) {
 
 // onClientSeen({ pcId, appVersion, at }): every authorised call of a client PC (monitoring only).
 // getJoinSecret(): the club's join secret, or null while there is none → GET /club-join answers 404.
-function startHost({ service, port, getKey, getVersion, getInfo, onClientSeen, getJoinSecret }) {
+// admitClient({ pcId, appVersion, at }) → { ok } | { ok: false, error }: the licence's PC limit (electron/licence/pcs.js).
+// A refusal is answered on /rpc like any other error; /ping, /version and a call without a PC id (an old build) are not blocked.
+function startHost({ service, port, getKey, getVersion, getInfo, onClientSeen, getJoinSecret, admitClient }) {
   const server = http.createServer((req, res) => {
     const send = (code, body) => {
       res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -68,6 +70,15 @@ function startHost({ service, port, getKey, getVersion, getInfo, onClientSeen, g
     }
     if (req.method === 'GET' && req.url === '/version') return send(200, { ok: true, version: getVersion() });
     if (req.method !== 'POST' || req.url !== '/rpc') return send(404, { ok: false, error: 'NOT_FOUND' });
+    if (admitClient) {
+      try {
+        const c = clientFrom(req.headers);
+        const a = c && admitClient(c);
+        if (a && !a.ok) return send(200, { ok: false, error: a.error || 'LICENCE_LIMIT_PCS' });
+      } catch {
+        /* a broken limit check never stops a club working */
+      }
+    }
 
     const chunks = [];
     let size = 0;
