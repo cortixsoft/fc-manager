@@ -13,7 +13,7 @@ const CONTACT = {
   phoneTel: '+37444809888',
   website: 'https://www.cortixsoft.com/',
 };
-const SUPPORT_BOT = { username: '' }; // set when the owner creates the bot in @BotFather (BL-35)
+const SUPPORT_BOT = { username: 'CortixSoftSupport_bot' }; // the CortixSoft Support bot in Telegram (BL-35)
 const BRAND_RED = '#DF2733'; // the CortixSoft logo colour
 
 // Telegram support: QR for the phone plus a link. Renders nothing until a valid bot username is set.
