@@ -75,6 +75,9 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
   first), run restore test, deploy server update, thin copies, renew certificates, restart a service, remove client.
   Every run asks to confirm, dangerous ones need the client name typed, all runs go to a job log. Ties in with BL-14 / BL-28.
   Mockup: `docs/mockups/bl-34-panel.html` (Overview, Clients, Server, DevOps done; rest next round).
+- **Clients page:** each club row has an arrow ▸ that opens its secondary PCs (name, status, last seen, address, app
+  version). NOTE for build: the VPS only talks to the host PC today, so the host app must also report its connected
+  LAN client PCs (small change in the app + server).
 - **DNS and Cloudflare are READ-ONLY** for now (look only, no buttons). Needs a read-only Cloudflare API token made by the owner.
 - Server numbers: the panel runs on the VPS and reads them itself.
 - **Mockups first:** the owner wants to see and approve mockups BEFORE anything is deployed to the panel.
