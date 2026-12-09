@@ -24,7 +24,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
 | BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI, 14 pages (mockup APPROVED 2026-12-09; split into phases BL-34a–d) | large |
 | BL-35 | Server part DEPLOYED 2026-12-09 (1de0515); app QR on branch `bl-35-support-qr`, ships with the next app version | Support tickets: CortixSoft Support bot + QR in the app, tickets, client tree, potential customers (spec: `docs/superpowers/specs/2026-12-09-support-tickets-design.md`) | medium–large |
-| BL-33 | P2 (proposed; with BL-08 / BL-24) | Licences: signed licence file, copy protection, licence ↔ client data key | large |
+| BL-33 | BUILT 2026-12-09 (branches `licensing-app` app, server on `main` and deployed `6e6d1f7`); ENFORCE still false; open: panel "Add club" for a club with no app yet (a new club cannot get a key before it installs), owner decision on unlicensed clubs (F3), turn ENFORCE on and activate Pyunik | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
@@ -40,7 +40,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-14 | P3 | Server control from the CortixSoft Telegram bot (maintenance buttons) | medium |
 | BL-22 | P3 | More in the parents' bot: announcements, attendance, timetable, Telegram reminders for overdue | medium |
 | BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
-| BL-30 | P3 (with BL-05 / BL-08) | New installer: CortixSoft look + choose Demo or Licensed (key checked before install) | medium |
+| BL-30 | BUILT 2026-12-09 on `licensing-app` (roles, key check incl. online revoked check, Secondary PC search with progress); owner is testing it; open: modern look (sidebar/header images, colours), "Try free" is not wired in the app | New installer: CortixSoft look + choose Demo or Licensed (key checked before install) | medium |
 | BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
