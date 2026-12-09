@@ -1,6 +1,7 @@
 # BL-35 · Support tickets: CortixSoft Support bot, tickets, client tree, potential customers
 
-Status: design agreed with the owner 2026-12-09, not started.
+Status: server + panel DEPLOYED 2026-12-09 (cortixsoft-server 1de0515, migration 27). Bot @CortixSoftSupport_bot,
+token set on the VPS. App QR: FC Manager branch `bl-35-support-qr` (not merged; next app version, after QA).
 Repos: `cortixsoft-server` (panel + API, most of the work) and `fc-manager` (QR in the app, next app version).
 
 ## Goal
