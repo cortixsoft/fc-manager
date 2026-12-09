@@ -16,13 +16,13 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 | ID | Priority | Item | Size |
 |---|---|---|---|
-| BL-01 | P1 | VPS: encrypted client backups, tied to licences | large |
 | BL-11 | P1 | Report the database size without the WAL file | small |
 | BL-12 | P1 | CortixSoft credit inside the app | small |
 | BL-03 | P2 | Updates from our own server, then make the GitHub repo private | small–medium |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
+| BL-33 | P2 (proposed; with BL-08 / BL-24) | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
@@ -48,6 +48,20 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-29 | Done (1.12.0, web live 2026-12-08) | Accountant's web access: read-only Reports from the server copy (login + 2FA, export) | medium–large |
 | BL-17 | Done (1.12.1, 2026-12-09) | New monthly fee from January 2027 (30 000 → 25 000, non-competition groups) | small–medium |
 | BL-32 | Done (1.12.1 + 1.12.2, 2026-12-09) | «Հետ» (Back) always returns to where you came from, on every screen (one app-wide history) | small–medium |
+| BL-01 | Done (1.11.0; copies running for Pyunik, seen in the panel 2026-12-09) | VPS: encrypted client copies (licences split out to BL-33) | large |
+
+---
+
+## BL-33 · Licences: signed licence file, copy protection, licence ↔ client data key
+
+**Priority:** P2 (proposed by Claude, owner to confirm; goes together with BL-08 payments and BL-24 packages) ·
+**Added:** 2026-12-09 · **Status:** idea, not started — split out of BL-01 (its former "part 2") · **Size:** large
+
+Design notes are kept in **BL-01 → "What we want" point 2 and "Design notes"** (licence file signed with our
+private key, per-client data key wrapped by a per-client secret, recovery path, online check frequency, machine
+binding vs client + number of PCs) and in **BL-30** (how the installer / app checks a signed key offline).
+To be turned into a spec when work starts. Open questions are listed there; BL-24 decides what each package
+contains.
 
 ---
 
@@ -1530,14 +1544,15 @@ There is no log file and no `uncaughtException` / `unhandledRejection` handler.
 
 ---
 
-## BL-01 · VPS: encrypted client backups, tied to licences
+## BL-01 · VPS: encrypted client copies
 
-**Priority:** P1 · **Added:** 2026-12-01 · **Status:** half done (checked 2026-12-06). **Part 1 encrypted copies: BUILT and RELEASED** — server C1–C9
-deployed 2026-12-04 (upload, storage, thinning, alerts, panel section, one-click restore test, Caddy route,
-master key id set); app K1–K3 in FC Manager **1.11.0** (encryption, uploader, wiring, real master key pinned),
-K4 QA 46 PASS + Opus review. **Switched off per client** until turned on in the panel: next = a test client,
-then Pyunik only after the agreement is signed. Open minor: Diagnostics text does not mention copies.
-**Part 2 licences: not started** (→ BL-08 / BL-24) · **Size:** large (licence + crypto + server)
+**Priority:** Done · **Added:** 2026-12-01 · **Status:** DONE — server C1–C9 deployed 2026-12-04 (upload, storage,
+thinning, alerts, panel section, one-click restore test, Caddy route, master key id set); app K1–K3 in FC Manager
+**1.11.0** (encryption, uploader, wiring, real master key pinned), K4 QA 46 PASS + Opus review. **Running for
+Pyunik** (panel 2026-12-09: switch on, "Up to date", last copy 10:00, 18 copies · 59.7 MB, restore test 6 Dec).
+Open minor: Diagnostics text does not mention copies. **The licence part was split out into BL-33 (owner,
+2026-12-09)** — the "What we want" point 2 and the licence design notes below now belong to BL-33.
+**Size:** large (crypto + server)
 
 ### What we want
 1. Each client's app sends its database to our VPS (public IP), **encrypted on the client PC before
