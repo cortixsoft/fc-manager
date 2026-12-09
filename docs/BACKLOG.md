@@ -25,7 +25,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI, 14 pages (mockup APPROVED 2026-12-09; split into phases BL-34a–d) | large |
 | BL-36 | P2 (proposed, owner to set; follows BL-30) | Installer total reskin: a fully CortixSoft-branded, modern installer (every page, not just a logo) | medium |
 | BL-35 | Server part DEPLOYED 2026-12-09 (1de0515); app QR on branch `bl-35-support-qr`, ships with the next app version | Support tickets: CortixSoft Support bot + QR in the app, tickets, client tree, potential customers (spec: `docs/superpowers/specs/2026-12-09-support-tickets-design.md`) | medium–large |
-| BL-33 | BUILT 2026-12-09 (branches `licensing-app` app, server on `main` and deployed `6e6d1f7`); ENFORCE still false; open: panel "Add club" for a club with no app yet (a new club cannot get a key before it installs), owner decision on unlicensed clubs (F3), turn ENFORCE on and activate Pyunik | Licences: signed licence file, copy protection, licence ↔ client data key | large |
+| BL-33 | BUILT and MERGED 2026-12-09 (app `main` at `821a5e2`; server `main` deployed `224f944`); ENFORCE still false; open: owner decision on clubs with no licence (F3), merge/link already-registered duplicates, offline activation without the machine code shown in the app, turn ENFORCE on + activate Pyunik, version bump + release | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
@@ -41,7 +41,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-14 | P3 | Server control from the CortixSoft Telegram bot (maintenance buttons) | medium |
 | BL-22 | P3 | More in the parents' bot: announcements, attendance, timetable, Telegram reminders for overdue | medium |
 | BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
-| BL-30 | BUILT 2026-12-09 on `licensing-app` (roles, key check incl. online revoked check, Secondary PC search with progress); owner is testing it; open: modern look (sidebar/header images, colours), "Try free" is not wired in the app | New installer: CortixSoft look + choose Demo or Licensed (key checked before install) | medium |
+| BL-30 | BUILT and MERGED 2026-12-09 (app `main`; installer rebuilt 22:45, owner testing); open: modern look → BL-36, "Try free" is not wired in the app | New installer: CortixSoft look + choose Demo or Licensed (key checked before install) | medium |
 | BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
@@ -158,7 +158,14 @@ confirm and goes to the log; power-cut safe writes (`safeFile.js` style) on the 
 ## BL-33 · Licences: signed licence file, copy protection, licence ↔ client data key
 
 **Priority:** P2 (proposed by Claude, owner to confirm; goes together with BL-08 payments and BL-24 packages) ·
-**Added:** 2026-12-09 · **Status:** idea, not started — split out of BL-01 (its former "part 2") · **Size:** large
+**Added:** 2026-12-09 · **Status:** BUILT and MERGED 2026-12-09 (see "Built" below) — split out of BL-01 (its former "part 2") · **Size:** large
+
+### Built (2026-12-09)
+- Signed keys `FCL1…` (ECDSA P-256) made in the panel (Licensing → club → Licence key: Issue / Edit / Revoke / Restore / Free the activation / Offline file / Delete); activation `FCA1…` bound to the Main PC's machine id; the app checks it at every start; 30 days offline → read-only; clock set back → read-only. Private key only on the VPS (`/etc/cortixsoft-licence/licence-signing.pem`) + owner's backup.
+- Server (`fcmanager-server`): `/v1/licence/activate`, `/check`, `/status` (installer asks if a key is still good). **Add club** in the panel (a club with no app yet gets a key; `host_id` `manual:…`); a Main PC that registers with that club's licence id joins the club (no duplicate). Licensing status follows the signed key when the club has no plan.
+- App: Settings → Licence (read-only view, paste a new key, import a licence file); host sends its licence id when it registers; student limit also covers reactivated and individual students; a call without a PC id cannot skip the PC limit; an old activation file does not restart the offline timer (F2, F6, F7 fixed).
+- **Not switched on:** `ENFORCE` is false in `electron/licence/config.js` (nothing is locked yet).
+- **Open:** F3 owner decision — a club with no licence keeps core modules writable (only sellable features lock); Trial ("Try free for 7 days") is not wired in the app; clubs that registered before a key was made stay two rows (no merge button); the app no longer shows the machine code, so an offline activation file cannot be made from the app (show it in the installer or restore it); deferred minors F5 (installing as another Windows account) and F8 (Արտոնագիր vs Լիցենզիա wording); turn ENFORCE on, activate Pyunik's lifetime licence, version bump and release (owner's call); move the private-key backup from `D:` to USB + password manager.
 
 Design notes are kept in **BL-01 → "What we want" point 2 and "Design notes"** (licence file signed with our
 private key, per-client data key wrapped by a per-client secret, recovery path, online check frequency, machine
@@ -271,7 +278,7 @@ Not good enough.
 
 ## BL-30 · New installer: CortixSoft look + choose Demo or Licensed
 
-**Priority:** P3 (comes with BL-05 demo and BL-08 licences) · **Added:** 2026-12-07 · **Status:** idea ·
+**Priority:** P3 (comes with BL-05 demo and BL-08 licences) · **Added:** 2026-12-07 · **Status:** BUILT and MERGED 2026-12-09 (NSIS: Main/Secondary PC choice, key paste with online revoked check, Secondary PC search with progress bar, `perMachine`, hy/en) — look still classic, see BL-36 ·
 **Size:** medium (custom installer pages + licence check; small for the look alone)
 
 ### What we want
