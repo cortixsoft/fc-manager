@@ -74,7 +74,7 @@ const rpc = (port, pc) => fetch(`http://127.0.0.1:${port}/rpc`, {
   method: 'POST', headers: { 'x-fc-key': 'k', 'x-fc-pc': pc, 'content-type': 'application/json' }, body: JSON.stringify({ method: 'students.list' }),
 }).then((r) => r.json());
 
-test('startHost: admitClient refuses an extra PC on /rpc, lets a known one through, never blocks /ping or unknown headers', async () => {
+test('startHost: admitClient refuses an extra PC on /rpc, lets a known one through, never blocks /ping, refuses a call with no PC id while a limit applies', async () => {
   const reg = createPcRegistry({ ...memory(), now: () => T0 });
   const port = 41000 + Math.floor(Math.random() * 20000);
   const host = await network.startHost({
@@ -87,7 +87,7 @@ test('startHost: admitClient refuses an extra PC on /rpc, lets a known one throu
     assert.deepEqual(await rpc(port, 'pc-a'), { ok: true, result: 1 });
     assert.equal((await fetch(`http://127.0.0.1:${port}/ping`)).status, 200);
     const noHeader = await fetch(`http://127.0.0.1:${port}/rpc`, { method: 'POST', headers: { 'x-fc-key': 'k' }, body: JSON.stringify({ method: 'x' }) });
-    assert.deepEqual(await noHeader.json(), { ok: true, result: 1 }); // an old build without a PC id is not counted
+    assert.deepEqual(await noHeader.json(), { ok: false, error: 'LICENCE_LIMIT_PCS' }); // no PC id cannot skip a limit (F6)
   } finally {
     host.close();
   }

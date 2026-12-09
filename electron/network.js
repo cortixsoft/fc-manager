@@ -44,7 +44,8 @@ function clientFrom(headers, at = Date.now()) {
 // onClientSeen({ pcId, appVersion, at }): every authorised call of a client PC (monitoring only).
 // getJoinSecret(): the club's join secret, or null while there is none → GET /club-join answers 404.
 // admitClient({ pcId, appVersion, at }) → { ok } | { ok: false, error }: the licence's PC limit (electron/licence/pcs.js).
-// A refusal is answered on /rpc like any other error; /ping, /version and a call without a PC id (an old build) are not blocked.
+// A refusal is answered on /rpc like any other error; /ping and /version are not blocked. A call without a PC id reaches
+// admitClient with pcId null (the licence refuses it only when a PC limit applies).
 function startHost({ service, port, getKey, getVersion, getInfo, onClientSeen, getJoinSecret, admitClient }) {
   const server = http.createServer((req, res) => {
     const send = (code, body) => {
@@ -72,8 +73,8 @@ function startHost({ service, port, getKey, getVersion, getInfo, onClientSeen, g
     if (req.method !== 'POST' || req.url !== '/rpc') return send(404, { ok: false, error: 'NOT_FOUND' });
     if (admitClient) {
       try {
-        const c = clientFrom(req.headers);
-        const a = c && admitClient(c);
+        // A call without a PC id is admitted as pcId null: the host decides (a limit must not be skipped by leaving the header out).
+        const a = admitClient(clientFrom(req.headers) || { pcId: null, appVersion: null, at: Date.now() });
         if (a && !a.ok) return send(200, { ok: false, error: a.error || 'LICENCE_LIMIT_PCS' });
       } catch {
         /* a broken limit check never stops a club working */

@@ -88,6 +88,13 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     return st ? Object.entries(FEATURES).filter(([id, f]) => f.licensed && isLocked(st, id, { enforce: licenceEnforce })).map(([id]) => id) : [];
   };
   const featureLockedFor = (method) => lockedIds().some((id) => FEATURES[id].methods.test(method));
+  // The licence's student limit: a student who becomes active (new, or back after a break) needs a free place.
+  const checkStudentPlace = () => {
+    const lic = licenceState();
+    if (licenceEnforce && lic && lic.maxStudents != null && one("SELECT COUNT(*) AS n FROM students WHERE status = 'active'").n >= lic.maxStudents) {
+      throw new AppError('LICENCE_LIMIT_STUDENTS');
+    }
+  };
   // SQL conditions that leave a switched-off feature's actions out of the activity log (col: the action column).
   const hiddenActions = (col) => Object.keys(FEATURES).filter((id) => !featureOn(id)).map((id) => `${col} NOT LIKE '${id}.%'`);
 
@@ -1175,9 +1182,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     },
 
     'students.save': (p, ctx) => {
-      const lic = licenceState();
-      if (licenceEnforce && lic && lic.maxStudents != null && !p.id && p.status !== 'inactive'
-        && one("SELECT COUNT(*) AS n FROM students WHERE status = 'active'").n >= lic.maxStudents) throw new AppError('LICENCE_LIMIT_STUDENTS');
+      if (!p.id && p.status !== 'inactive') checkStudentPlace();
       // An «Անհատական» student is edited only with its own form (individual.save): this one would overwrite the service.
       if (p.id && one('SELECT individual FROM students WHERE id = :id', { id: p.id })?.individual) throw new AppError('FORBIDDEN');
       if (blank(p.first_name) || blank(p.last_name)) throw new AppError('NAME_REQUIRED');
@@ -1232,6 +1237,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
         if (prev.status === 'active' && row.status === 'inactive') row.leave_date = today();
         // Coming back after a break: start billing again from this month, not from the gap.
         if (prev.status === 'inactive' && row.status === 'active') {
+          checkStudentPlace();
           row.leave_date = null;
           row.billing_from = currentPeriod();
         }
@@ -1892,6 +1898,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       const service = normService(p.service);
       const prices = individualPrices();
       if (prices[service] == null) throw new AppError('SERVICE_REQUIRED');
+      if (!p.id && p.status !== 'inactive') checkStudentPlace();
       const year = blank(p.birth_year) ? null : int(p.birth_year);
       const row = {
         id: p.id,
@@ -1911,6 +1918,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
         const before = one('SELECT * FROM students WHERE id = :id AND individual = 1', { id: p.id });
         if (!before) throw new AppError('NOT_FOUND');
         checkVersion('students', p.id, p.version, p.id);
+        if (before.status === 'inactive' && row.status === 'active') checkStudentPlace();
         row.leave_date = before.status === 'active' && row.status === 'inactive' ? today() : row.status === 'inactive' ? before.leave_date : null;
         // Coming back after a break: packages again from this month, not for the gap.
         row.billing_from = before.status === 'inactive' && row.status === 'active' ? currentPeriod() : before.billing_from;
@@ -1953,6 +1961,7 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       const prices = individualPrices();
       const service = blank(wanted) ? before.service : normService(wanted);
       if (prices[service] == null) throw new AppError('SERVICE_REQUIRED');
+      if (before.status !== 'active') checkStudentPlace();
       run(
         `UPDATE students SET service = :service, monthly_fee = :fee, status = 'active', leave_date = NULL, unilateral = 0,
            updated_at = datetime('now', 'localtime')

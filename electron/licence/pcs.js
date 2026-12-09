@@ -28,6 +28,8 @@ function createPcRegistry({ load, save, now = Date.now }) {
     // No limit applies (release A, or an unlimited licence): remember nothing, so the list is not filled with every PC
     // ever seen before the limit exists; the first PCs to connect once a limit applies take the places.
     if (maxPcs == null) return { ok: true };
+    // A call that names no PC cannot be counted, so it cannot take a place: refused while a limit applies.
+    if (!pcId) return { ok: false, error: 'LICENCE_LIMIT_PCS' };
     const t = now();
     const today = new Date(t).toISOString().slice(0, 10);
     const known = map();

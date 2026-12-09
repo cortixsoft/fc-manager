@@ -5,6 +5,11 @@ const { readKey, readActivation } = require('./format');
 const { evaluate } = require('./state');
 const { dateOf } = require('../dates.mjs');
 
+const dayNumber = (ymd) => {
+  const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86400000;
+};
+
 function createLicenceManager({ store, client, machineId, publicKeyPem, now = () => new Date() }) {
   const safe = (fn, fallback = null) => {
     try {
@@ -164,7 +169,14 @@ function createLicenceManager({ store, client, machineId, publicKeyPem, now = ()
     if (!saved(() => store.saveActivation(String(text).replace(/[\s​-‍﻿]/g, '')))) return { ok: false, error: 'SAVE_FAILED' };
     safe(() => store.clearPending());
     error = null;
-    markOnline();
+    // Only a file made in the last day or so counts as proof of being online: an old file imported again must not
+    // restart the offline timer (and no file clears a "cancelled" mark; the next online check does).
+    const issued = r.payload.activatedAt;
+    if (issued && dayNumber(issued) >= dayNumber(today()) - 1) {
+      setMemo({ lastOnline: now().toISOString() });
+    } else if (issued && !Number.isNaN(Date.parse(issued)) && (!loadMemo().lastOnline || Date.parse(issued) > Date.parse(loadMemo().lastOnline))) {
+      setMemo({ lastOnline: new Date(Date.parse(issued)).toISOString() });
+    }
     return { ok: true, state: tick() };
   }
 
