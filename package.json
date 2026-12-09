@@ -10,7 +10,8 @@
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder --win --publish never",
     "release": "vite build && electron-builder --win --publish always",
-    "test": "node --expose-gc --test \"tests/**/*.test.js\""
+    "test": "node --expose-gc --test \"tests/**/*.test.js\"",
+    "installer:key": "node tools/installer-key.js"
   },
   "author": "FC Manager",
   "license": "UNLICENSED",
