@@ -76,7 +76,7 @@ The admin panel (https://panel.cortixsoft.com, BL-07) has a **horrible UI**:
   Every run asks to confirm, dangerous ones need the client name typed, all runs go to a job log. Ties in with BL-14 / BL-28.
   Mockup: `docs/mockups/bl-34-panel.html` (all 14 pages drawn: Overview, Clients, Support, Licensing, Payments, Server, Backups, DNS, Cloudflare, Releases, Alerts, Security, DevOps, Settings; waiting for owner approval).
 - **Clients page:** each club row has an arrow ▸ that opens its secondary PCs (name, status, last seen, address, app
-  version). NOTE for build: the VPS only talks to the host PC today, so the host app must also report its connected
+  version). UPDATE 2026-12-09: the server already knows the secondary PCs (pcs table, role client), so no app change is needed. Old note: the VPS only talked to the host PC, so the host app must also report its connected
   LAN client PCs (small change in the app + server).
 - **Licensing page (added by owner):** per club — plan, status, valid until, PCs used/allowed, last online check,
   payment; actions Issue / Renew / Extend / Revoke (confirm + log); plan feature table; licence security facts.
@@ -100,7 +100,7 @@ Each phase is its own deploy: QA first, then owner approves the deploy. The appr
 
 | Phase | Pages | Needs | Size | Status |
 |---|---|---|---|---|
-| **BL-34a** | New look (dark theme, sidebar, tables) + Overview · Clients (with secondary PCs ▸) · Server · Backups · Alerts | Data we already have on the VPS. Clients ▸ PCs: host app reports its connected LAN PCs (small app + server change) | medium | not started |
+| **BL-34a** | New look (dark theme, sidebar, tables) + Overview · Clients (with secondary PCs ▸) · Server · Backups · Alerts | Data we already have on the VPS. Clients ▸ PCs: host app reports its connected LAN PCs (small app + server change) | medium | BUILT 2026-12-09 on branch `bl-34a-panel` of the server repo (cortixsoft-server): tested (654 tests), Opus-reviewed, review findings fixed; NOT merged, NOT deployed - waiting for the owner OK. Deploy notes: set `CX_PUBLIC_DOMAIN` in /etc/cortixsoft-server/env (certificates), disk growth needs ~3 days of history  |
 | **BL-34b** | DNS · Cloudflare (read-only) · Releases · Security · Settings | Read-only Cloudflare API token from the owner; GitHub releases repo (BL-03); fail2ban / login logs; panel users + roles | medium | not started |
 | **BL-34c** | DevOps jobs (new client, restore DB to test place, restore test, deploy update, thin copies, renew certs, restart service, remove client) + job log | Confirm + typed name for dangerous jobs; audit log; ties to BL-28 (deploy) and BL-14 | medium | not started |
 | **BL-34d** | Support (Telegram inbox + reply) · Licensing · Payments | Support Telegram bot on the server; BL-33 (licence design), BL-24 (packages and prices), BL-08 (payments). Pages can ship before those with "not available yet" until the parts exist | large | waits for BL-33 / BL-24 / BL-08 |
