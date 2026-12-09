@@ -1,6 +1,6 @@
 import { useT } from '../i18n';
 import { rpc } from '../lib';
-import { FEATURES, useFeatures } from '../features';
+import { FEATURES, useFeatures, useFeatureLocked } from '../features';
 import { useAction, useConfirm } from './ui';
 
 // Settings → Features (admins only): switch parts of the app on or off for the whole club.
@@ -9,6 +9,7 @@ export function FeaturesSettings() {
   const act = useAction();
   const confirm = useConfirm();
   const on = useFeatures();
+  const locked = useFeatureLocked();
 
   const set = async (f, next) => {
     const name = t(f.label);
@@ -27,17 +28,18 @@ export function FeaturesSettings() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
           {FEATURES.map((f) => {
             const enabled = on(f.id);
+            const notLicensed = locked(f.id);
             return (
-              <label key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--surface-2)' }}>
+              <label key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: notLicensed ? 'not-allowed' : 'pointer', opacity: notLicensed ? 0.6 : 1, padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 'var(--radius)', background: 'var(--surface-2)' }}>
                 <f.icon size={18} style={{ flex: 'none' }} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
                   <span className="strong">
-                    {t(f.label)} <span className="muted small">· {t(enabled ? 'features.on' : 'features.off')}</span>
+                    {t(f.label)} <span className="muted small">· {notLicensed ? t('licence.locked') : t(enabled ? 'features.on' : 'features.off')}</span>
                   </span>
                   <span className="muted small">{t(f.hint)}</span>
                 </span>
                 <span className="switch">
-                  <input type="checkbox" role="switch" aria-label={t(f.label)} checked={enabled} onChange={(e) => set(f, e.target.checked)} />
+                  <input type="checkbox" role="switch" aria-label={t(f.label)} checked={enabled} disabled={notLicensed} onChange={(e) => set(f, e.target.checked)} />
                   <span />
                 </span>
               </label>

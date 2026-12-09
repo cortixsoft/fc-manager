@@ -947,6 +947,10 @@ function registerIpc() {
     // A client must be able to diagnose a main computer that is off (permissions can't be read then).
     'net:firewallCheck': () => allowed('settings.network', { offline: config.mode === 'client' }),
     'net:firewallFix': () => allowed('settings.network'),
+    // Licence: administrators only (allowed with no permission ticks is true for an admin, or while sign-in is off).
+    'licence:importKey': () => allowed([]),
+    'licence:importFile': () => allowed([]),
+    'licence:machineCode': () => allowed([]),
     'hdm:print': (r) => allowed(r?.practice ? ['settings.hdm'] : ['payments.take', 'payments.hdm']),
     'hdm:test': () => allowed('settings.hdm'),
     'hdm:action': (req) =>
@@ -1243,6 +1247,16 @@ function registerIpc() {
     await remote?.retryNow();
     return { ok: true, result: netStatus() };
   });
+  // Settings → Licence (main computer only). A change refreshes every screen: locks come and go at once.
+  const licenceAnswer = (r) => {
+    if (!r.ok) return r;
+    dataVersion++;
+    notifyChanged();
+    return { ok: true, result: r.state };
+  };
+  handle('licence:importKey', async (_e, text) => (licence ? licenceAnswer(await licence.manager.importKey(String(text || ''))) : { ok: false, error: 'HOST_ONLY' }));
+  handle('licence:importFile', async (_e, text) => (licence ? licenceAnswer(await licence.manager.importActivationFile(String(text || ''))) : { ok: false, error: 'HOST_ONLY' }));
+  handle('licence:machineCode', async () => (licence ? { ok: true, result: { code: licence.manager.machineCode() } } : { ok: false, error: 'HOST_ONLY' }));
   // Settings → network: is the firewall letting the other PCs in (host), or can this PC reach the main one (client)?
   handle('net:firewallCheck', async () => {
     if (config.mode === 'host') {

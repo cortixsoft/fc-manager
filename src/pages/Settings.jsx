@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { FileDigit, Trash2, Monitor, Network, Save, RefreshCw, Copy, Eye, EyeOff, LogOut, Server, Receipt, UserCog, ImagePlus, BellRing, Activity, Database, Printer, Plus, Info, ToggleRight, Tags, Clock } from 'lucide-react';
 import { AutomationsSettings } from '../components/Automations';
 import { FeaturesSettings } from '../components/Features';
+import { LicenceSettings } from '../components/Licence';
+import { KeyRound } from 'lucide-react';
 import { AboutSettings } from '../components/About';
 import { useT, monthName } from '../i18n';
 import { feeShares, parseHolidays } from '../holidays';
@@ -55,6 +57,7 @@ export default function Settings({ route, nav, appState, setAppState }) {
     auth.can('settings.notify') && { id: 'notify', label: t('notify.tab'), icon: BellRing },
     (!auth.required || auth.user?.is_admin) && { id: 'users', label: t('users.tab'), icon: UserCog },
     (!auth.required || auth.user?.is_admin) && { id: 'features', label: t('features.tab'), icon: ToggleRight },
+    (!auth.required || auth.user?.is_admin) && { id: 'licence', label: t('licence.tab'), icon: KeyRound },
     // «Գնացուցակ»: the «Ուսումնամարզական» / «Առաջնություն» prices and the individual lessons' prices
     // (seen with the Individual menu, changed with the «Ակումբի տվյալներ» tick, as when they were on the Club page).
     auth.canAny('payments.view', 'settings.club', 'individual.view') && { id: 'prices', label: t('prices.tab'), icon: Tags },
@@ -82,6 +85,7 @@ export default function Settings({ route, nav, appState, setAppState }) {
         {tab === 'users' && <UsersSettings />}
         {tab === 'notify' && <NotifySettings />}
         {tab === 'features' && <FeaturesSettings />}
+        {tab === 'licence' && <LicenceSettings appState={appState} />}
         {tab === 'about' &&<AboutSettings appState={appState} />}
         {tab === 'prices' && (
           <>

@@ -127,3 +127,9 @@ Plan 2 = server and panel (signs keys, activation endpoints), Plan 3 = installer
 ## Self-review notes
 - Spec coverage: key + activation formats (Task 1), safe storage outside backups (2), clock rollback / offline days / term / lifetime (3), online + offline activation and machine binding (4, 7), locked features and limits, core never locked (5, 6), Settings → Licence and the offline machine code (8), non-enforcing release A (config `ENFORCE=false`). **Not in this plan:** panel and signing (Plan 2), installer pages and Main-PC discovery (Plan 3), turning enforcement on and Pyunik's activation (Plan 4).
 - Not decided here, left to the implementer: the visual layout of the Licence tab (follow the other Settings tabs), exact warning wording (hy/en, keep short).
+
+## Execution status (2026-12-09)
+Tasks 1–8 done on branch `licensing-app` (suite green, `ENFORCE=false`). Task 9 ruling: `docs/BACKLOG.md` lives on the separate
+`backlog` branch/worktree, which this run does not touch — update BL-33 / BL-30 there when the branch is reviewed.
+Before release B: replace the placeholder `electron/licence/publicKey.js` with the real key from Plan 2, and check the
+installer-written `licence.pending` hand-off (Plan 3).

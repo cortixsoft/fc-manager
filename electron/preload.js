@@ -21,6 +21,11 @@ contextBridge.exposeInMainWorld('fc', {
   firewallCheck: () => ipcRenderer.invoke('net:firewallCheck'),
   firewallFix: () => ipcRenderer.invoke('net:firewallFix'),
   onHostMoved: on('host-moved'),
+  licence: {
+    importKey: (text) => ipcRenderer.invoke('licence:importKey', text),
+    importFile: (text) => ipcRenderer.invoke('licence:importFile', text),
+    machineCode: () => ipcRenderer.invoke('licence:machineCode'),
+  },
   backup: {
     create: () => ipcRenderer.invoke('backup:create'),
     list: () => ipcRenderer.invoke('backup:list'),
