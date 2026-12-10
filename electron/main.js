@@ -14,6 +14,7 @@ const firewall = require('./firewall');
 const PizZip = require('pizzip');
 const { buildReport, buildForm, buildSchedule, buildStudentsTransfer, buildGroups, buildTable, buildSalesAnalysis, buildWorkbook } = require('./xlsx');
 const hdm = require('./hdm');
+const { createHdmPending } = require('./hdmPending');
 const updater = require('./updater');
 const { buildReportAttachment } = require('./reportAttachment');
 
@@ -963,6 +964,8 @@ function registerIpc() {
     'licence:importFile': () => allowed([]),
     'licence:machineCode': () => allowed([]),
     'hdm:print': (r) => allowed(r?.practice ? ['settings.hdm'] : ['payments.take', 'payments.hdm']),
+    'hdm:pending': () => allowed('payments.take'),
+    'hdm:pendingDone': () => allowed('payments.take'),
     'hdm:test': () => allowed('settings.hdm'),
     'hdm:action': (req) =>
       allowed(req?.kind === 'return' ? ['payments.hdmReturn'] : req?.kind === 'lastCopy' ? ['payments.take', 'payments.hdm', 'settings.hdm'] : ['settings.hdm']),
@@ -997,7 +1000,7 @@ function registerIpc() {
     'notify:get': () => allowed('settings.notify'), // holds the Telegram token
     'thermal:print': () => allowed(['payments.take', 'payments.receipt', 'settings.hdm']),
   };
-  const DENIED = { 'backup:list': [] };
+  const DENIED = { 'backup:list': [], 'hdm:pending': [] };
   // This computer's settings as the screens get them: without the secrets the signed-in user has no tick for
   // (or anyone, signed out). Never: the sign-in token, e-mail / Telegram (their own tab reads them with
   // «settings.notify»), Google Drive's keys. ՀԴՄ passwords: «settings.hdm». The network access code: «settings.network».
@@ -1241,13 +1244,23 @@ function registerIpc() {
     return appState();
   });
 
-  handle('hdm:print', (_e, receipt) =>
-    hdm.printReceipt({ ...hdm.DEFAULTS, ...config.hdm }, receipt, () => {
-      config.hdm = { ...hdm.DEFAULTS, ...config.hdm, testCounter: (config.hdm?.testCounter || 0) + 1 };
-      saveConfig();
-      return config.hdm.testCounter;
-    })
-  );
+  // receipt.pending: the payment to save once it is printed (real ՀԴՄ only) — noted on disk first, see hdmPending.js.
+  let hdmPendingStore = null;
+  const hdmPending = () => (hdmPendingStore ||= createHdmPending(path.join(userDir(), 'hdm-pending.json'), { warn: (msg) => logger.warn('hdm', msg) }));
+  handle('hdm:print', (_e, { pending, ...receipt }) => {
+    const print = () =>
+      hdm.printReceipt({ ...hdm.DEFAULTS, ...config.hdm }, receipt, () => {
+        config.hdm = { ...hdm.DEFAULTS, ...config.hdm, testCounter: (config.hdm?.testCounter || 0) + 1 };
+        saveConfig();
+        return config.hdm.testCounter;
+      });
+    return pending && config.hdm?.mode === 'device' ? hdmPending().print(pending, print) : print();
+  });
+  handle('hdm:pending', () => hdmPending().list());
+  handle('hdm:pendingDone', (_e, id) => {
+    hdmPending().done(id);
+    return true;
+  });
   handle('hdm:test', (_e, settings) => hdm.testConnection({ ...hdm.DEFAULTS, ...config.hdm, ...(settings || {}) }));
   handle('hdm:action', (_e, req) => hdm.action({ ...hdm.DEFAULTS, ...config.hdm }, req || {}));
 

@@ -2776,6 +2776,53 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
     },
   };
 
+  // A payment whose ՀԴՄ receipt is already printed: the payment and the receipt number are saved in one transaction.
+  // hdm: { receipt, crn, fiscal, line, full, again }. full: the full prices by charge id / month, or one number (create).
+  // again: a repeat (after a power cut or a lost answer) — when this receipt's payment is already there, that is the answer.
+  // The result has receiptSaved: true; an older main computer does not know «hdm» and the caller then uses charges.setReceipt.
+  const withReceipt = (name, { keys, found }) => {
+    const save = methods[name];
+    methods[name] = (p, ctx) => {
+      const h = p.hdm;
+      if (!str(h?.receipt)) return save(p, ctx);
+      if (h.again) {
+        const rows = all(
+          `SELECT * FROM charges WHERE hdm_receipt = :receipt AND IFNULL(hdm_crn, '') = IFNULL(:crn, '') AND status = 'paid' ORDER BY period, id`,
+          { receipt: str(h.receipt), crn: str(h.crn) }
+        );
+        const r = found(p, rows);
+        if (r) return { ...r, receiptSaved: true };
+      }
+      const r = save(p, ctx);
+      const ids = r.ids || [r.id];
+      const full = Object.fromEntries(ids.map((id, i) => [id, typeof h.full === 'object' ? h.full?.[keys(r, i)] : h.full]));
+      if (ids.length) methods['charges.setReceipt']({ ids, receipt: h.receipt, crn: h.crn, fiscal: h.fiscal, line: h.line, full }, ctx);
+      return { ...r, receiptSaved: true };
+    };
+  };
+  const sum = (rows) => rows.reduce((n, c) => n + c.amount, 0);
+  withReceipt('charges.payMonths', {
+    keys: (r, i) => r.periods[i],
+    found: (p, rows) => {
+      const mine = rows.filter((c) => c.student_id === Number(p.studentId) && c.kind === 'monthly' && (p.periods || []).includes(c.period));
+      return mine.length ? { total: sum(mine), ids: mine.map((c) => c.id), periods: mine.map((c) => c.period) } : null;
+    },
+  });
+  withReceipt('charges.markPaid', {
+    keys: (r, i) => r.ids[i],
+    found: (p, rows) => {
+      const mine = rows.filter((c) => (p.ids || []).map(Number).includes(c.id));
+      return mine.length ? { total: sum(mine), ids: mine.map((c) => c.id) } : null;
+    },
+  });
+  withReceipt('charges.create', {
+    keys: (r) => r.id,
+    found: (p, rows) => {
+      const c = rows.find((x) => x.student_id === Number(p.studentId) && x.kind === p.kind && x.amount === int(p.amount));
+      return c ? { id: c.id } : null;
+    },
+  });
+
   // 10 training days spread evenly over the month, moving any Sunday to the next day.
   function defaultTrainingDays(month) {
     const [y, m] = month.split('-').map(Number);

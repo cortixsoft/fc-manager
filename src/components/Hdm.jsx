@@ -1,9 +1,10 @@
-import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Printer, RotateCcw, CheckCircle2, AlertTriangle, PlugZap, FileText, Copy, Receipt, Wallet, ListOrdered, ChevronDown, ChevronRight } from 'lucide-react';
 import { useT } from '../i18n';
 import { rpc, money, khNo } from '../lib';
 import { Badge, Button, Field, Modal, useClub, useConfirm, useToast } from './ui';
 import { SERVICES } from '../clubLists';
+import { savePrinted } from '../hdmSave.mjs';
 
 // Services with a receipt line of their own unless changed (as in electron/hdm.js).
 const DEFAULT_SERVICE_LINES = { 'Դարպասապահ 4': { name: 'Դարպասապահների ամսական 4 մարզում', code: '2005' } };
@@ -11,7 +12,8 @@ const DEFAULT_SERVICE_LINES = { 'Դարպասապահ 4': { name: 'Դարպաս�
 // ՀԴՄ (fiscal receipt) around a payment. Settings live per computer (appState.config.hdm).
 // Test mode: the payment is saved first, then a simulated receipt is shown (afterPayment).
 // Device mode: the receipt goes to the real ՀԴՄ first — for a card the customer pays on the device —
-// and the payment is saved only when the ՀԴՄ confirms (beforePayment).
+// and the payment is saved at the moment the ՀԴՄ confirms, together with the receipt number (beforePayment). The job is
+// on disk from before the printing until it is saved (electron/hdmPending.js): what a power cut left is asked about here.
 const HdmCtx = createContext({
   enabled: false,
   device: false,
@@ -47,14 +49,32 @@ export function HdmProvider({ settings, operator, children }) {
   const needs = (method) => !!settings?.enabled && (settings.methods || []).includes(method);
 
   const open = useCallback((p) => new Promise((resolve) => setJob({ ...p, resolve })), []);
+  // Receipts printed (or maybe printed) whose payment is not saved yet: one window each. True when there were any.
+  const openLeft = useCallback(async () => {
+    const left = (await window.fc.hdmPending().catch(() => [])) || [];
+    for (const e of left) await open({ ...e.job, before: true, left: e });
+    return left.length > 0;
+  }, [open]);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    openLeft();
+  }, [openLeft]);
   const api = useMemo(
     () => ({
       enabled: !!settings?.enabled,
       test: !device,
       device: !!settings?.enabled && device,
-      // Device mode, before saving a payment: the receipt result, false if it didn't go through
-      // (don't save the payment), or undefined when no receipt is needed (save as usual).
-      beforePayment: (p) => (device && needs(p.method) ? open({ ...p, before: true }) : Promise.resolve(undefined)),
+      // Device mode: prints the receipt and saves the payment p.save ({ method, params, full }, see hdmSave.mjs).
+      // The receipt result with «saved» (the save's answer); false: it didn't go through, nothing is saved; null: close
+      // the payment window (a receipt is waiting for its payment: paying again here would print it twice);
+      // undefined: no receipt is needed, save as usual.
+      beforePayment: async (p) => {
+        if (!device || !needs(p.method)) return undefined;
+        if (await openLeft()) return null;
+        return open({ ...p, before: true });
+      },
       // Test mode, after saving a payment: shows the simulated receipt.
       afterPayment: (p) => (!device && needs(p.method) ? open(p) : Promise.resolve(null)),
       // Print on request (e.g. a receipt that failed earlier, or a test receipt).
@@ -73,7 +93,7 @@ export function HdmProvider({ settings, operator, children }) {
         return true;
       },
     }),
-    [settings, open, device, t, toast, confirm]
+    [settings, open, openLeft, device, t, toast, confirm]
   );
 
   return (
@@ -81,8 +101,9 @@ export function HdmProvider({ settings, operator, children }) {
       {children}
       {job && (
         <ReceiptModal
+          key={job.left?.id || 'job'}
           job={job}
-          test={!device}
+          test={!device && !job.left}
           operator={operator}
           onClose={(result) => {
             job.resolve(result === undefined ? (job.before ? false : null) : result);
@@ -99,24 +120,56 @@ export const fullPrices = (items) =>
   Object.fromEntries(items.filter((i) => i.id).map((i) => [i.id, Math.max(Number(i.fullPrice) || 0, Number(i.amount) || 0)]));
 
 const errorText = (t, r) => {
-  const msg = t(`error.${r.error}`);
+  const msg = t(`error.${r.error}`, r.params && typeof r.params === 'object' ? r.params : undefined);
   return `${msg === `error.${r.error}` ? r.error : msg}${r.detail && r.error !== 'HDM_CARD_FAILED' ? ` (${r.detail})` : ''}`;
 };
 
 /**
  * job: { items: [{ id?, label, amount }], method, student, practice?, before? }
  * practice: a test receipt from Settings, not tied to a payment.
- * before: device mode — nothing is saved yet; onClose(false) means «don't save the payment».
+ * before: device mode — nothing is saved yet; onClose(false) means «don't save the payment», onClose(null): decide later.
+ * save: the payment to save when it is printed. left: a job left over from before ({ id, at, result }), not printed again.
  */
 function ReceiptModal({ job, test, operator, onClose }) {
   const t = useT();
-  const [state, setState] = useState('printing'); // printing | done | error | uncertain
-  const [result, setResult] = useState(null);
+  const confirm = useConfirm();
+  const left = job.left;
+  // printing | saving | done | error | uncertain (printed?) | unsaved (printed, the payment is not saved)
+  const [state, setState] = useState(left ? (left.result ? 'unsaved' : 'uncertain') : 'printing');
+  const [result, setResult] = useState(left?.result || null);
+  const noteId = useRef(left?.id || null);
+  const tried = useRef(!!left); // the payment may be saved already: saving again must not add a second one
   const [error, setError] = useState(null);
   const [manualNo, setManualNo] = useState('');
   const total = job.items.reduce((s, i) => s + Number(i.amount || 0), 0);
   const viaPos = !test && job.before && job.method === 'card';
   const ids = job.items.map((i) => i.id).filter(Boolean);
+
+  const forget = () => (noteId.current ? window.fc.hdmPendingDone(noteId.current).catch(() => {}) : null);
+  const savePayment = async (res) => {
+    setResult(res);
+    setError(null);
+    setState('saving');
+    try {
+      const saved = await savePrinted(rpc, job.save, res, { again: tried.current, at: left?.at });
+      await forget();
+      setResult({ ...res, saved });
+      setState('done');
+    } catch (err) {
+      tried.current = true;
+      setError({ error: err?.code || 'INTERNAL', detail: typeof err?.detail === 'string' ? err.detail : '', params: err?.detail });
+      setState('unsaved');
+    }
+  };
+  const dontSave = async () => {
+    if (!(await confirm({ title: t('hdm.dontSave'), text: t('hdm.dontSaveConfirm', { no: khNo(result.receiptNo) }), confirmLabel: t('hdm.dontSave') }))) return;
+    await forget();
+    onClose(false);
+  };
+  const notPrinted = async () => {
+    await forget();
+    cancel();
+  };
 
   const send = useCallback(async () => {
     setState('printing');
@@ -138,13 +191,16 @@ function ReceiptModal({ job, test, operator, onClose }) {
       // Printing for a payment already recorded: it was paid already, don't ask the ՀԴՄ terminal for a card.
       paidElsewhere: !job.before && !test,
       practice: !!job.practice, // a test receipt from Settings (needs «settings.hdm», not a payment's ticks)
+      ...(job.before && job.save ? { pending: { items: job.items, method: job.method, student: job.student, champ: !!job.champ, service: job.service || null, save: job.save } } : {}),
     });
+    noteId.current = r.pendingId || null;
     if (!r.ok) {
       setError(r);
       setState(r.uncertain ? 'uncertain' : 'error');
       return;
     }
     rememberCrn(r.result.crn);
+    if (job.before && job.save) return savePayment(r.result);
     // After a payment (test mode, or printing later): the receipt goes onto the saved payments.
     if (ids.length)
       await rpc('charges.setReceipt', {
@@ -161,26 +217,39 @@ function ReceiptModal({ job, test, operator, onClose }) {
 
   // «The receipt was printed»: the number read from the paper.
   const confirmManual = async () => {
-    const res = { test: false, receiptNo: manualNo.trim(), fiscalNo: '', crn: lastCrn(), printedAt: new Date().toISOString(), manual: true };
+    const res = { test: false, receiptNo: manualNo.trim(), fiscalNo: '', crn: lastCrn(), printedAt: left?.at || new Date().toISOString(), manual: true };
+    if (job.before && job.save) return savePayment(res);
     if (ids.length) await rpc('charges.setReceipt', { ids, receipt: res.receiptNo, crn: res.crn }).catch(() => {});
     onClose(res);
   };
 
   useEffect(() => {
-    send();
+    if (!left) send();
   }, []);
 
   const cancel = () => onClose(job.before ? false : null);
   return (
     <Modal
       title={t('hdm.title')}
-      onClose={() => state !== 'printing' && (state === 'done' ? onClose(result) : cancel())}
+      onClose={() => {
+        if (state === 'printing' || state === 'saving') return;
+        if (state === 'done') onClose(result);
+        else if (noteId.current) onClose(null); // still noted on disk: asked again at the next payment or start
+        else cancel();
+      }}
       width={480}
       footer={
-        state === 'printing' ? (
+        state === 'printing' || state === 'saving' ? (
           <span className="row muted small">
-            <span className="spinner" style={{ width: 16, height: 16 }} /> {t(viaPos ? 'hdm.waitingCard' : 'hdm.sending')}
+            <span className="spinner" style={{ width: 16, height: 16 }} /> {t(state === 'saving' ? 'hdm.savingPayment' : viaPos ? 'hdm.waitingCard' : 'hdm.sending')}
           </span>
+        ) : state === 'unsaved' ? (
+          <>
+            <Button onClick={dontSave}>{t('hdm.dontSave')}</Button>
+            <Button variant="primary" icon={CheckCircle2} onClick={() => savePayment(result)}>
+              {t('hdm.savePayment')}
+            </Button>
+          </>
         ) : state === 'error' ? (
           <>
             <Button onClick={cancel}>{t(job.before ? 'hdm.cancelPayment' : 'hdm.skip')}</Button>
@@ -190,7 +259,7 @@ function ReceiptModal({ job, test, operator, onClose }) {
           </>
         ) : state === 'uncertain' ? (
           <>
-            <Button onClick={cancel}>{t('hdm.notPrinted')}</Button>
+            <Button onClick={notPrinted}>{t('hdm.notPrinted')}</Button>
             <Button
               variant="primary"
               icon={CheckCircle2}
@@ -217,11 +286,20 @@ function ReceiptModal({ job, test, operator, onClose }) {
           </div>
         )}
         {state === 'error' && job.before && <div className="small muted" style={{ alignSelf: 'stretch' }}>{t('hdm.notSaved')}</div>}
+        {state === 'unsaved' && (
+          <div className="stack" style={{ alignSelf: 'stretch', gap: 6 }}>
+            <div className="row small" style={{ color: 'var(--warn)' }}>
+              <AlertTriangle size={16} />
+              {t('hdm.unsaved')}
+            </div>
+            {error && <div className="small" style={{ color: 'var(--bad)' }}>{errorText(t, error)}</div>}
+          </div>
+        )}
         {state === 'uncertain' && (
           <div className="stack" style={{ alignSelf: 'stretch', gap: 10 }}>
             <div className="row small" style={{ color: 'var(--warn)' }}>
               <AlertTriangle size={16} />
-              {t('hdm.uncertain')}
+              {t(left ? 'hdm.uncertainLeft' : 'hdm.uncertain')}
             </div>
             <Button size="sm" icon={Copy} onClick={() => window.fc.hdmAction({ kind: 'lastCopy' })}>
               {t('hdm.lastCopy')}
@@ -231,17 +309,17 @@ function ReceiptModal({ job, test, operator, onClose }) {
             </Field>
           </div>
         )}
-        <ReceiptSlip job={job} total={total} result={result} test={test} operator={operator} faded={state !== 'done'} />
+        <ReceiptSlip job={job} total={total} result={result} at={left?.at} test={test} operator={operator} faded={state !== 'done' && state !== 'unsaved'} />
         {state === 'error' && !job.before && <div className="small muted">{t('hdm.laterHint')}</div>}
       </div>
     </Modal>
   );
 }
 
-function ReceiptSlip({ job, total, result, test, operator, faded }) {
+function ReceiptSlip({ job, total, result, at, test, operator, faded }) {
   const t = useT();
   const club = useClub();
-  const when = result ? new Date(result.printedAt) : new Date();
+  const when = result ? new Date(result.printedAt) : at ? new Date(at) : new Date();
   const pad = (n) => String(n).padStart(2, '0');
   const stamp = `${pad(when.getDate())}/${pad(when.getMonth() + 1)}/${when.getFullYear()} ${pad(when.getHours())}:${pad(when.getMinutes())}`;
   return (
