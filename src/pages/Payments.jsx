@@ -644,6 +644,7 @@ export function PayModal({ charges, student, onClose, onDone }) {
         const pre = await hdm.beforePayment({
           method,
           student: nameOf(list[0]),
+          studentId: list[0].student_id ?? student?.id,
           items: list.map(lineOf),
           champ: !!groupOfCharge(list[0])?.championship,
           service: list[0].service ?? student?.service,
@@ -827,6 +828,7 @@ export function ChargeModal({ studentId: fixedStudent, onClose }) {
       ? await hdm.beforePayment({
           method,
           student: who,
+          studentId,
           items: [{ label, amount: Number(amount), ...month }],
           champ,
           service: student?.service,
@@ -1336,7 +1338,18 @@ export function MonthlyPaymentModal({ student, charges, onClose }) {
       return n;
     });
 
+  // busy: from the click until the payment is saved — Cancel or a second click must not work while the ՀԴՄ prints.
+  const [busy, setBusy] = useState(false);
   const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await saveNow();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveNow = async () => {
     const who = `${student.first_name} ${student.last_name}`;
     // Real ՀԴՄ: the receipt (and the card payment) first; the months are saved only when it confirms.
     const params = {
@@ -1353,6 +1366,7 @@ export function MonthlyPaymentModal({ student, charges, onClose }) {
     const pre = await hdm.beforePayment({
       method,
       student: who,
+      studentId: student.id,
       items: selected.map(lineOf),
       champ: !!group?.championship,
       service: student.service,
@@ -1376,15 +1390,16 @@ export function MonthlyPaymentModal({ student, charges, onClose }) {
       title={`${t('charge.monthly')} — ${student.first_name} ${student.last_name}`}
       lock={lock}
       onClose={onClose}
+      busy={busy}
       width={620}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
           <Button
             variant="primary"
             icon={CheckCircle2}
             onClick={save}
-            disabled={!selected.length || !(Number(amount) > 0) || !absenceOk(absence) || (!canDiscount && Number(amount) < Number(student.monthly_fee))}
+            disabled={busy || !selected.length || !(Number(amount) > 0) || !absenceOk(absence) || (!canDiscount && Number(amount) < Number(student.monthly_fee))}
           >
             {t('payments.confirmPaid')} <Money value={total} />
           </Button>

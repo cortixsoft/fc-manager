@@ -20,6 +20,9 @@ function createHdmPending(file, { warn = () => {} } = {}) {
     if (all.some((e) => e.id === id)) write(all.filter((e) => e.id !== id));
   };
 
+  // The receipt is printed: its result (also the number the cashier typed from the paper, before the payment is saved).
+  const printed = (id, result) => write(read().map((e) => (e.id === id ? { ...e, result } : e)));
+
   // send(): hdm.printReceipt's answer. The answer gets pendingId while the job is remembered: call done(pendingId) after saving.
   async function print(job, send) {
     const id = randomUUID();
@@ -32,7 +35,7 @@ function createHdmPending(file, { warn = () => {} } = {}) {
     try {
       const r = await send();
       try {
-        if (r.ok) write(read().map((e) => (e.id === id ? { ...e, result: r.result } : e)));
+        if (r.ok) printed(id, r.result);
         else if (!r.uncertain) done(id);
       } catch (err) {
         warn(`could not update the note of receipt ${r.result?.receiptNo || '?'}: ${err.message}`);
@@ -43,7 +46,7 @@ function createHdmPending(file, { warn = () => {} } = {}) {
     }
   }
 
-  return { list, done, print };
+  return { list, done, printed, print };
 }
 
 module.exports = { createHdmPending };

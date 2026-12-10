@@ -4,7 +4,8 @@ const fs = require('fs');
 const { DatabaseSync } = require('node:sqlite');
 const { SCHEMA_VERSION, checkIntegrity } = require('./db');
 
-const TABLES = ['settings', 'groups', 'students', 'charges']; // in every version since the first
+// In every version since the first.
+const TABLES = { settings: ['key', 'value'], groups: ['name', 'monthly_fee'], students: ['first_name', 'last_name', 'join_date', 'parent_name'], charges: ['student_id', 'period', 'amount', 'status', 'paid_at'] };
 
 // null = good; else 'BACKUP_NOT_FCM' | 'BACKUP_NEWER' | 'BACKUP_DAMAGED'. Give it a copy, not the only file:
 // opening a database in WAL mode makes -wal / -shm files next to it (removed again here).
@@ -21,8 +22,11 @@ function checkBackupFile(file) {
   try {
     db = new DatabaseSync(file);
     const version = db.prepare('PRAGMA user_version').get().user_version;
-    const names = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
-    if (version < 1 || !TABLES.every((t) => names.has(t))) return 'BACKUP_NOT_FCM';
+    const has = ([table, cols]) => {
+      const there = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+      return cols.every((c) => there.includes(c));
+    };
+    if (version < 1 || !Object.entries(TABLES).every(has)) return 'BACKUP_NOT_FCM';
     if (version > SCHEMA_VERSION) return 'BACKUP_NEWER';
     return checkIntegrity(db) === 'ok' ? null : 'BACKUP_DAMAGED';
   } catch {

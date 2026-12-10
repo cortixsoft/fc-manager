@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld('fc', {
   setAuthToken: (token, remember) => ipcRenderer.invoke('auth:setToken', token, remember),
   hdmPrint: (receipt) => ipcRenderer.invoke('hdm:print', receipt),
   hdmPending: () => ipcRenderer.invoke('hdm:pending'),
+  hdmPendingPrinted: (id, result) => ipcRenderer.invoke('hdm:pendingPrinted', id, result),
   hdmPendingDone: (id) => ipcRenderer.invoke('hdm:pendingDone', id),
   printers: () => ipcRenderer.invoke('printers:list'),
   thermalPrint: (job) => ipcRenderer.invoke('thermal:print', job),

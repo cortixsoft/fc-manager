@@ -49,11 +49,11 @@ export function HdmProvider({ settings, operator, children }) {
   const needs = (method) => !!settings?.enabled && (settings.methods || []).includes(method);
 
   const open = useCallback((p) => new Promise((resolve) => setJob({ ...p, resolve })), []);
-  // Receipts printed (or maybe printed) whose payment is not saved yet: one window each. True when there were any.
+  // Receipts printed (or maybe printed) whose payment is not saved yet: one window each. Returns them.
   const openLeft = useCallback(async () => {
     const left = (await window.fc.hdmPending().catch(() => [])) || [];
     for (const e of left) await open({ ...e.job, before: true, left: e });
-    return left.length > 0;
+    return left;
   }, [open]);
   const asked = useRef(false);
   useEffect(() => {
@@ -67,12 +67,14 @@ export function HdmProvider({ settings, operator, children }) {
       test: !device,
       device: !!settings?.enabled && device,
       // Device mode: prints the receipt and saves the payment p.save ({ method, params, full }, see hdmSave.mjs).
-      // The receipt result with «saved» (the save's answer); false: it didn't go through, nothing is saved; null: close
+      // p.studentId: whose payment it is. The receipt result with «saved» (the save's answer); false: it didn't go through, nothing is saved; null: close
       // the payment window (a receipt is waiting for its payment: paying again here would print it twice);
       // undefined: no receipt is needed, save as usual.
       beforePayment: async (p) => {
         if (!device || !needs(p.method)) return undefined;
-        if (await openLeft()) return null;
+        // Only the same student's payment stops: another student's leftover must not block the till.
+        const left = await openLeft();
+        if (left.some((e) => e.job.studentId === p.studentId)) return null;
         return open({ ...p, before: true });
       },
       // Test mode, after saving a payment: shows the simulated receipt.
@@ -191,7 +193,7 @@ function ReceiptModal({ job, test, operator, onClose }) {
       // Printing for a payment already recorded: it was paid already, don't ask the ՀԴՄ terminal for a card.
       paidElsewhere: !job.before && !test,
       practice: !!job.practice, // a test receipt from Settings (needs «settings.hdm», not a payment's ticks)
-      ...(job.before && job.save ? { pending: { items: job.items, method: job.method, student: job.student, champ: !!job.champ, service: job.service || null, save: job.save } } : {}),
+      ...(job.before && job.save ? { pending: { items: job.items, method: job.method, student: job.student, studentId: job.studentId, champ: !!job.champ, service: job.service || null, save: job.save } } : {}),
     });
     noteId.current = r.pendingId || null;
     if (!r.ok) {
@@ -218,7 +220,11 @@ function ReceiptModal({ job, test, operator, onClose }) {
   // «The receipt was printed»: the number read from the paper.
   const confirmManual = async () => {
     const res = { test: false, receiptNo: manualNo.trim(), fiscalNo: '', crn: lastCrn(), printedAt: left?.at || new Date().toISOString(), manual: true };
-    if (job.before && job.save) return savePayment(res);
+    if (job.before && job.save) {
+      // On disk first: a power cut during the save must not ask for the number again (a typo would make it another receipt).
+      if (noteId.current) await window.fc.hdmPendingPrinted(noteId.current, res).catch(() => {});
+      return savePayment(res);
+    }
     if (ids.length) await rpc('charges.setReceipt', { ids, receipt: res.receiptNo, crn: res.crn }).catch(() => {});
     onClose(res);
   };

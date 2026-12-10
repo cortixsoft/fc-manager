@@ -9,7 +9,7 @@ const dayOf = (at) => {
 
 export async function savePrinted(rpc, save, result, { again = false, at = null } = {}) {
   const receipt = { receipt: result.receiptNo, crn: result.crn, fiscal: result.fiscalNo, line: result.line };
-  const r = await rpc(save.method, { ...(at ? { paidAt: dayOf(at) } : {}), ...save.params, hdm: { ...receipt, full: save.full, again } });
+  const r = await rpc(save.method, { ...(at ? { paidAt: dayOf(at) } : {}), ...save.params, hdm: { ...receipt, full: save.full, again, at } });
   if (r.receiptSaved) return r;
   // An older main computer saved only the payment.
   const ids = r.ids || [r.id];

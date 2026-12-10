@@ -67,3 +67,11 @@ test('restoreFrom checks the copied file before the live database is stopped', (
   const at = fn.indexOf('checkBackupFile(held)');
   assert.ok(at > 0 && at < fn.indexOf("createBackup('before-restore'") && at < fn.indexOf('stopBackend()'));
 });
+
+test('a file with the right table names but other columns is not a backup', () => {
+  const f = tmp('hollow.db');
+  const d = new DatabaseSync(f);
+  d.exec('CREATE TABLE settings (x); CREATE TABLE groups (x); CREATE TABLE students (x); CREATE TABLE charges (x); PRAGMA user_version = 1');
+  d.close();
+  assert.equal(checkBackupFile(f), 'BACKUP_NOT_FCM');
+});

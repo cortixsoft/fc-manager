@@ -965,6 +965,7 @@ function registerIpc() {
     'licence:machineCode': () => allowed([]),
     'hdm:print': (r) => allowed(r?.practice ? ['settings.hdm'] : ['payments.take', 'payments.hdm']),
     'hdm:pending': () => allowed('payments.take'),
+    'hdm:pendingPrinted': () => allowed('payments.take'),
     'hdm:pendingDone': () => allowed('payments.take'),
     'hdm:test': () => allowed('settings.hdm'),
     'hdm:action': (req) =>
@@ -1257,6 +1258,10 @@ function registerIpc() {
     return pending && config.hdm?.mode === 'device' ? hdmPending().print(pending, print) : print();
   });
   handle('hdm:pending', () => hdmPending().list());
+  handle('hdm:pendingPrinted', (_e, id, result) => {
+    hdmPending().printed(id, result);
+    return true;
+  });
   handle('hdm:pendingDone', (_e, id) => {
     hdmPending().done(id);
     return true;
@@ -1472,6 +1477,7 @@ function registerIpc() {
       fs.mkdirSync(backupDir(), { recursive: true });
       const file = await gdrive.download(id, path.join(backupDir(), `drive-${name}`));
       const r = await restoreFrom(file);
+      if (/^BACKUP_/.test(r.error || '')) fs.rmSync(file, { force: true }); // refused: not kept among the good backups
       if (!r.ok) throw Object.assign(new Error(r.error), { code: r.error });
       return true;
     })

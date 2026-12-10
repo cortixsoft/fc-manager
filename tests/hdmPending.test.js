@@ -135,3 +135,74 @@ test('savePrinted after a restart: the payment keeps the day the receipt was pri
   assert.equal(a.id, b.id);
   assert.equal(row(db, a.id).paid_at, '2026-02-03');
 });
+
+// ---- leftovers: what changed between the printing and the save
+const localDay = (back) => { const d = new Date(); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function cashier(service) {
+  ok(service.call('users.save', { username: 'boss', password: 'boss-pass-1', full_name: 'Boss', is_admin: true, active: true }));
+  const admin = { token: ok(service.call('auth.login', { username: 'boss', password: 'boss-pass-1' })).token };
+  const role = ok(service.call('roles.list', {}, admin)).find((r) => r.name === 'Գանձապահ');
+  ok(service.call('users.save', { username: 'till', password: 'till-pass-1', full_name: 'Till', role_id: role.id, active: true }, admin));
+  return { token: ok(service.call('auth.login', { username: 'till', password: 'till-pass-1' })).token };
+}
+
+test('the next morning a cashier (no «payments.past») can save the leftover on its own day; plain backdating stays refused', () => {
+  const { service, db } = makeService();
+  const { studentId } = seed(service);
+  const ctx = cashier(service);
+  const p = (back, h) => ({ studentId, periods: ['2026-01'], amount: 30000, method: 'card', paidAt: localDay(back), ...(h ? { hdm: h } : {}) });
+  assert.equal(service.call('charges.payMonths', p(1), ctx).error, 'FORBIDDEN');
+  assert.equal(service.call('charges.payMonths', p(1, hdm()), ctx).error, 'FORBIDDEN');
+  assert.equal(service.call('charges.payMonths', p(40, hdm({ again: true })), ctx).error, 'FORBIDDEN');
+  assert.equal(service.call('charges.payMonths', p(-1, hdm({ again: true })), ctx).error, 'FORBIDDEN');
+  const r = ok(service.call('charges.payMonths', p(1, hdm({ again: true })), ctx));
+  assert.deepEqual([row(db, r.ids[0]).paid_at, row(db, r.ids[0]).hdm_receipt], [localDay(1), '77']);
+});
+
+test('marked paid elsewhere meanwhile, without a receipt: the number goes onto that payment', () => {
+  const { service, db } = makeService();
+  const { studentId } = seed(service);
+  const { ids } = ok(service.call('charges.payMonths', { studentId, periods: ['2026-01'], amount: 30000, method: 'cash', paidAt: '2026-02-01' }));
+  const months = ok(service.call('charges.payMonths', { studentId, periods: ['2026-01', '2026-02'], amount: 30000, method: 'card', paidAt: '2026-02-01', hdm: hdm({ again: true }) }));
+  assert.deepEqual([months.periods, months.ids[0], months.total], [['2026-01', '2026-02'], ids[0], 60000]);
+  for (const id of months.ids) assert.equal(row(db, id).hdm_receipt, '77');
+  const { id } = ok(service.call('charges.create', { studentId, kind: 'other', amount: 5000, description: 'x', paid: true, method: 'cash' }));
+  assert.deepEqual(ok(service.call('charges.markPaid', { ids: [id], method: 'card', hdm: hdm({ receipt: '78', again: true }) })).ids, [id]);
+  assert.equal(row(db, id).hdm_receipt, '78');
+});
+
+test('deleted, or paid with another receipt meanwhile: an error and nothing is changed, never «done»', () => {
+  const { service, db } = makeService();
+  const { studentId } = seed(service);
+  const a = ok(service.call('charges.create', { studentId, kind: 'other', amount: 5000, description: 'a' })).id;
+  assert.equal(service.call('charges.markPaid', { ids: [a, 9999], method: 'card', hdm: hdm({ again: true }) }).error, 'HDM_PAYMENT_CHANGED');
+  assert.equal(row(db, a).status, 'unpaid');
+  ok(service.call('charges.payMonths', { studentId, periods: ['2026-01'], amount: 30000, method: 'card', paidAt: '2026-02-01', hdm: hdm() }));
+  assert.equal(service.call('charges.payMonths', { studentId, periods: ['2026-01', '2026-02'], amount: 30000, method: 'card', paidAt: '2026-02-01', hdm: hdm({ receipt: '78', again: true }) }).error, 'HDM_PAYMENT_CHANGED');
+  assert.equal(count(db), 1);
+});
+
+test('a new monthly charge whose month was billed meanwhile: that month is settled', () => {
+  const { service, db } = makeService();
+  const { studentId } = seed(service);
+  const { id } = ok(service.call('charges.create', { studentId, kind: 'monthly', period: '2026-01', amount: 30000 }));
+  const p = { studentId, kind: 'monthly', period: '2026-01', amount: 30000, paid: true, method: 'card', hdm: hdm({ full: 30000 }) };
+  assert.equal(ok(service.call('charges.create', p)).id, id);
+  assert.deepEqual([row(db, id).status, row(db, id).hdm_receipt, row(db, id).hdm_full], ['paid', '77', 30000]);
+});
+
+test('a leftover counts on the day it was printed in the sales report (hdm_at)', async () => {
+  const { savePrinted } = await import('../src/hdmSave.mjs');
+  const { service, db } = makeService();
+  const { studentId } = seed(service);
+  const at = new Date(2026, 10, 30, 20, 15, 0).toISOString();
+  const r = await savePrinted(async (m, p) => ok(service.call(m, p)), { method: 'charges.payMonths', params: { studentId, periods: ['2026-01'], amount: 30000, method: 'card', paidAt: '2026-11-30' }, full: {} }, RESULT, { again: true, at });
+  assert.equal(row(db, r.ids[0]).hdm_at, '2026-11-30 20:15:00');
+});
+
+test('a receipt number typed by hand is kept in the note before saving', async () => {
+  const f = newFile();
+  const r = await createHdmPending(f).print(job, async () => ({ ok: false, error: 'HDM_NO_ANSWER', uncertain: true }));
+  createHdmPending(f).printed(r.pendingId, { ...RESULT, receiptNo: '132', manual: true });
+  assert.equal(createHdmPending(f).list()[0].result.receiptNo, '132');
+});
