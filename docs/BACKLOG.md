@@ -18,7 +18,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 |---|---|---|---|
 | BL-37 | P1 (proposed, owner to set) | Release 1.13.0 and deploy the panel fixes: installer BUILT 2026-12-10, not published; spare-PC and real ՀԴՄ tests first | small |
 | BL-11 | P1 | Report the database size without the WAL file | small |
-| BL-12 | P1 · BUILT 2026-12-10 (branch `bl-12-credit`, not merged); installer part moved to BL-36 | CortixSoft credit inside the app | small |
+| BL-12 | BUILT and MERGED 2026-12-10 (app `main` at `f671272`), not released yet; not in the 1.13.0 installer built 2026-12-10; installer part moved to BL-36 | CortixSoft credit inside the app | small |
 | BL-03 | P2 | Code repo private; updates from a new public releases-only GitHub repo | small |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -1334,7 +1334,7 @@ endpoint get free DDoS protection, free TLS, a hidden VPS IP and optional WAF ru
 
 ## BL-12 · CortixSoft credit inside the app
 
-**Priority:** P1 · **Added:** 2026-12-04 · **Status:** BUILT 2026-12-10 on branch `bl-12-credit` (`32c30ad`), QA on host + client and code review passed, not merged; point 3 live since 1.10.1; point 4 moved to BL-36 · **Size:** small
+**Priority:** P1 · **Added:** 2026-12-04 · **Status:** BUILT and MERGED 2026-12-10 (app `main` at `f671272`), QA on host + client and code review passed; not released yet (the 1.13.0 installer built 2026-12-10 does not have it); point 3 live since 1.10.1; point 4 moved to BL-36 · **Size:** small
 
 ### What we want
 Show that FC Manager is made by CortixSoft (https://cortixsoft.com) in a few quiet places.
