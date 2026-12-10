@@ -109,10 +109,19 @@ function Get-ServerVerdict($keyText) {
     } catch [System.Net.WebException] {
         $resp = $_.Exception.Response
         if ($null -eq $resp) { return 'ok' }
-        $code = [int]$resp.StatusCode
-        $resp.Close()
-        if ($code -eq 403) { return 'REVOKED' }
-        if ($code -eq 404) { return 'UNKNOWN_KEY' }
+        # Only the licence server's own answer refuses a key (as electron/licence/client.js): a proxy, a captive portal or
+        # a wrong route also says 403 / 404.
+        $said = ''
+        try {
+            $code = [int]$resp.StatusCode
+            $resp.GetResponseStream().ReadTimeout = 5000
+            $reader = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
+            $buf = New-Object char[] 4096
+            $n = $reader.ReadBlock($buf, 0, $buf.Length)
+            $said = (New-Object string($buf, 0, $n) | ConvertFrom-Json).error
+        } catch { $said = '' } finally { $resp.Close() }
+        if ($code -eq 403 -and $said -ceq 'REVOKED') { return 'REVOKED' }
+        if ($code -eq 404 -and $said -ceq 'UNKNOWN_KEY') { return 'UNKNOWN_KEY' }
         return 'ok'
     } catch { return 'ok' }
 }
