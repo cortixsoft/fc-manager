@@ -187,7 +187,7 @@ function BackupsCard({ appState, setAppState }) {
               if (r.ok) {
                 toast.success(t('settings.restored'));
                 loadBackups();
-              } else if (r.error !== 'CANCELLED') toast.error(r.error);
+              } else if (r.error !== 'CANCELLED') toast.error(t(`error.${r.error}`) === `error.${r.error}` ? r.error : t(`error.${r.error}`));
             }}
           >
             {t('settings.restore')}

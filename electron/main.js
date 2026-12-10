@@ -24,6 +24,7 @@ const escpos = require('./escpos');
 // This app window, for edit locks (one person on two computers is two editors).
 const INSTANCE_ID = crypto.randomBytes(8).toString('hex');
 const { createGDrive } = require('./gdrive');
+const { checkBackupFile } = require('./restoreCheck');
 const { createBackups, copyReplace, cloudDailyToDelete, cloudDailyName, CLOUD_DAILY_RE } = require('./backups');
 const { createConfigStore } = require('./configStore');
 const { createTelemetry } = require('./telemetry/runtime');
@@ -1327,14 +1328,18 @@ function registerIpc() {
     restoring = true;
     const dir = backupDir();
     const restoredName = source; // `source` may be swapped for a held copy below
-    let held = null; // the chosen file, copied aside first when it lives in the backup folder
+    let held = null; // the chosen file, copied aside first (it may be pruned, or on a USB stick that is pulled out)
     let result = { ok: true };
     try {
       fs.mkdirSync(dir, { recursive: true });
-      if (path.resolve(path.dirname(source)).toLowerCase() === path.resolve(dir).toLowerCase()) {
-        held = path.join(dir, `restore-${stamp()}.tmp`);
-        copyReplace(source, held);
-        source = held;
+      held = path.join(dir, `restore-${stamp()}.tmp`);
+      copyReplace(source, held);
+      source = held;
+      // Not a backup, damaged, or from a newer version: refused here, while the live database is still running.
+      const bad = checkBackupFile(held);
+      if (bad) {
+        logger.error('restore', `refused: ${bad}`, path.basename(restoredName));
+        return { ok: false, error: bad };
       }
       // Safety copy of what is live now: a proper snapshot (no pruning here), or a raw copy of the files when that is not possible.
       let raw = false;

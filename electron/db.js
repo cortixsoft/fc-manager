@@ -738,4 +738,4 @@ function openDatabase(file) {
   return db;
 }
 
-module.exports = { openDatabase, checkIntegrity };
+module.exports = { openDatabase, checkIntegrity, SCHEMA_VERSION: MIGRATIONS.length };
