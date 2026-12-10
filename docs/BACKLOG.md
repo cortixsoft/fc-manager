@@ -16,9 +16,9 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 | ID | Priority | Item | Size |
 |---|---|---|---|
-| BL-37 | P1 (proposed, owner to set) | Release 1.13.0 and deploy the panel fixes: installer BUILT 2026-12-10, not published; spare-PC and real ՀԴՄ tests first | small |
+| BL-37 | P1 (proposed, owner to set) | Release 1.13.0 and deploy the panel fixes: installer built 2026-12-10 is OUT OF DATE (no BL-12), rebuild before publishing; spare-PC and real ՀԴՄ tests first | small |
 | BL-11 | P1 | Report the database size without the WAL file | small |
-| BL-12 | BUILT and MERGED 2026-12-10 (app `main` at `f671272`), not released yet; not in the 1.13.0 installer built 2026-12-10; installer part moved to BL-36 | CortixSoft credit inside the app | small |
+| BL-12 | BUILT and MERGED 2026-12-10 (app `main` at `f671272`), ships in 1.13.0 (owner, 2026-12-10; installer must be rebuilt, see BL-37); installer part moved to BL-36 | CortixSoft credit inside the app | small |
 | BL-03 | P2 | Code repo private; updates from a new public releases-only GitHub repo | small |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -59,7 +59,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 ## BL-37 · Release 1.13.0 and deploy the panel fixes
 
-**Priority:** P1 (proposed by Claude, owner to set) · **Added:** 2026-12-10 · **Status:** installer built, NOT published; panel fixes merged, NOT deployed · **Size:** small
+**Priority:** P1 (proposed by Claude, owner to set) · **Added:** 2026-12-10 · **Status:** installer built 2026-12-10 but OUT OF DATE (BL-12 merged after it): rebuild, NOT published; panel fixes merged, NOT deployed · **Size:** small
 
 ### Done (2026-12-10)
 - Full review of the app, installer and panel; fixes merged to `main` in both repos. Light QA on host + client, one code review.
@@ -69,8 +69,11 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 - Panel: a trial can be extended more than once; support users do not see billing; bigger ticket attachments pass; the PC
   secret's hash is no longer sent to the browser.
 - 1.13.0 also brings the licence key pages (BL-30, BL-33; ENFORCE still false) and the support QR (BL-35).
+- BL-12 (CortixSoft credit) also ships in 1.13.0 (owner, 2026-12-10); merged to `main` at `f671272`, after the installer was built.
 
 ### Before publishing
+0. Rebuild the 1.13.0 installer from `main` (`f671272` or later; ask the owner first) and do the tests below on the new file.
+   Do not publish the one built before BL-12. Release notes: mention "Update from CortixSoft".
 1. Spare PC: `docs/installer-manual-test.md`, above all the update from 1.12.2 (rows 11a–11d) with the real Windows question.
 2. One payment on a real ՀԴՄ.
 3. Tell the club: on a Main PC installed for all users, 1.12.2 repeats close / ask / reopen until someone answers "Yes".
@@ -1334,7 +1337,7 @@ endpoint get free DDoS protection, free TLS, a hidden VPS IP and optional WAF ru
 
 ## BL-12 · CortixSoft credit inside the app
 
-**Priority:** P1 · **Added:** 2026-12-04 · **Status:** BUILT and MERGED 2026-12-10 (app `main` at `f671272`), QA on host + client and code review passed; not released yet (the 1.13.0 installer built 2026-12-10 does not have it); point 3 live since 1.10.1; point 4 moved to BL-36 · **Size:** small
+**Priority:** P1 · **Added:** 2026-12-04 · **Status:** BUILT and MERGED 2026-12-10 (app `main` at `f671272`), QA on host + client and code review passed; ships in 1.13.0 (owner, 2026-12-10), not released yet; the installer must be rebuilt first, see BL-37; point 3 live since 1.10.1; point 4 moved to BL-36 · **Size:** small
 
 ### What we want
 Show that FC Manager is made by CortixSoft (https://cortixsoft.com) in a few quiet places.
