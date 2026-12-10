@@ -1,16 +1,22 @@
 // The CortixSoft credit (BL-12): sidebar footer, sign-in screen, update card. Renders the real component.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
 const SRC = path.join(__dirname, '..', 'src');
+// Vite's own cache folder for this run: the default, node_modules/.vite, is shared by all worktrees, and a start from
+// here would delete the cache of a dev server running in another one.
+const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fcm-vite-'));
 let server;
 test.before(async () => {
   const { createServer } = await import('vite');
-  server = await createServer({ root: SRC, configFile: path.join(SRC, '..', 'vite.config.mjs'), logLevel: 'error', server: { middlewareMode: true, ws: false }, appType: 'custom' });
+  server = await createServer({ root: SRC, configFile: path.join(SRC, '..', 'vite.config.mjs'), logLevel: 'error', server: { middlewareMode: true, ws: false }, appType: 'custom', cacheDir });
 });
 test.after(() => server?.close());
+process.on('exit', () => fs.rmSync(cacheDir, { recursive: true, force: true })); // at exit: Vite still writes after close()
 
 async function render(lang, props) {
   const { createElement } = require('react');
