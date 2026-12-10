@@ -16,16 +16,18 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 
 | ID | Priority | Item | Size |
 |---|---|---|---|
+| BL-37 | P1 (proposed, owner to set) | Release 1.13.0 and deploy the panel fixes: installer BUILT 2026-12-10, not published; spare-PC and real ՀԴՄ tests first | small |
 | BL-11 | P1 | Report the database size without the WAL file | small |
 | BL-12 | P1 | CortixSoft credit inside the app | small |
 | BL-03 | P2 | Code repo private; updates from a new public releases-only GitHub repo | small |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
 | BL-08 | P2 | Licence payments (clients paying us) | medium |
+| BL-38 | P2 (proposed, owner to set) | Open points from the full review of 2026-12-10 (ՀԴՄ Retry, duplicate club, licences, Temp files) | small–medium |
 | BL-34 | P2 (proposed, owner to set) | Panel redesign: a real admin UI, 14 pages (mockup APPROVED 2026-12-09; split into phases BL-34a–d) | large |
 | BL-36 | P2 (proposed, owner to set; follows BL-30) | Installer total reskin: a fully CortixSoft-branded, modern installer (every page, not just a logo) | medium |
-| BL-35 | Server part DEPLOYED 2026-12-09 (1de0515); app QR on branch `bl-35-support-qr`, ships with the next app version | Support tickets: CortixSoft Support bot + QR in the app, tickets, client tree, potential customers (spec: `docs/superpowers/specs/2026-12-09-support-tickets-design.md`) | medium–large |
-| BL-33 | BUILT and MERGED 2026-12-09 (app `main` at `821a5e2`; server `main` deployed `224f944`); ENFORCE still false; open: owner decision on clubs with no licence (F3), merge/link already-registered duplicates, offline activation without the machine code shown in the app, turn ENFORCE on + activate Pyunik, version bump + release | Licences: signed licence file, copy protection, licence ↔ client data key | large |
+| BL-35 | Server part DEPLOYED 2026-12-09 (1de0515); app QR merged to `main`, in the 1.13.0 installer (not released yet, see BL-37) | Support tickets: CortixSoft Support bot + QR in the app, tickets, client tree, potential customers (spec: `docs/superpowers/specs/2026-12-09-support-tickets-design.md`) | medium–large |
+| BL-33 | BUILT and MERGED 2026-12-09 (app `main` at `821a5e2`; server `main` deployed `224f944`); ENFORCE still false; open: owner decision on clubs with no licence (F3), merge/link already-registered duplicates, offline activation without the machine code shown in the app, turn ENFORCE on + activate Pyunik; ships in 1.13.0 (built, not released, see BL-37) | Licences: signed licence file, copy protection, licence ↔ client data key | large |
 | BL-15 | P2 (part A) · P3 (part B) | Web version of FC Manager (browser, no install) | A medium · B large |
 | BL-19 | P2 (with BL-18) | Telegram mark on the student + «Գրել ծնողին» via the parents' bot | small |
 | BL-20 | P2 | Small fixes found in the 1.11.5 / 1.11.6 reviews | small |
@@ -41,7 +43,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-14 | P3 | Server control from the CortixSoft Telegram bot (maintenance buttons) | medium |
 | BL-22 | P3 | More in the parents' bot: announcements, attendance, timetable, Telegram reminders for overdue | medium |
 | BL-25 | P3 | Mobile app (coaches first; parents / owner later) | medium (PWA) – large (store apps) |
-| BL-30 | BUILT and MERGED 2026-12-09 (app `main`; installer rebuilt 22:45, owner testing); open: modern look → BL-36, "Try free" is not wired in the app | New installer: CortixSoft look + choose Demo or Licensed (key checked before install) | medium |
+| BL-30 | BUILT and MERGED 2026-12-09 (app `main`); review fixes merged 2026-12-10, in the 1.13.0 installer (not released yet, see BL-37); open: modern look → BL-36, "Try free" is not wired in the app | New installer: CortixSoft look + choose Demo or Licensed (key checked before install) | medium |
 | BL-02 | Done | Background reporting of logs and app errors to our server | medium |
 | BL-16 | Done (1.11.5 + 1.11.6) | Side menu in blocks: «Կառավարում» and «Կարգավորումներ» | small |
 | BL-18 | Done (1.11.5 + 1.11.6) | Telegram bot for parents: see the child's debt (and more) | first version small–medium, full medium |
@@ -54,6 +56,45 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 | BL-01 | Done (1.11.0; copies running for Pyunik, seen in the panel 2026-12-09) | VPS: encrypted client copies (licences split out to BL-33) | large |
 
 ---
+
+## BL-37 · Release 1.13.0 and deploy the panel fixes
+
+**Priority:** P1 (proposed by Claude, owner to set) · **Added:** 2026-12-10 · **Status:** installer built, NOT published; panel fixes merged, NOT deployed · **Size:** small
+
+### Done (2026-12-10)
+- Full review of the app, installer and panel; fixes merged to `main` in both repos. Light QA on host + client, one code review.
+- App: a printed ՀԴՄ receipt keeps its payment after a power cut or lost connection; restore refuses wrong or damaged files before
+  touching the data; an update keeps a per-user install where it is and reopens the old app when nobody approves it; after an
+  update that did not install, the app tries by itself once a day; only the licence server's own answer refuses a key.
+- Panel: a trial can be extended more than once; support users do not see billing; bigger ticket attachments pass; the PC
+  secret's hash is no longer sent to the browser.
+- 1.13.0 also brings the licence key pages (BL-30, BL-33; ENFORCE still false) and the support QR (BL-35).
+
+### Before publishing
+1. Spare PC: `docs/installer-manual-test.md`, above all the update from 1.12.2 (rows 11a–11d) with the real Windows question.
+2. One payment on a real ՀԴՄ.
+3. Tell the club: on a Main PC installed for all users, 1.12.2 repeats close / ask / reopen until someone answers "Yes".
+4. Owner's OK, then publish on GitHub.
+
+### Panel
+- Deploy needs the owner's OK. The new `deploy/Caddyfile` must be installed too (check that the deploy script does it).
+
+## BL-38 · Open points from the full review of 2026-12-10
+
+**Priority:** P2 (proposed by Claude, owner to set) · **Added:** 2026-12-10 · **Status:** not started · **Size:** small–medium
+
+Found by reading the code, not fixed in 1.13.0:
+- **ՀԴՄ Retry** may print a second receipt for the same payment.
+- **Duplicate club** in the panel when the first start was offline.
+- **Deleted or moved licences** keep working for up to 30 days (matters once ENFORCE is on).
+- **Licence history** in the panel misses some actions.
+- **Documents left in the Temp folder** after opening or printing.
+- **Installer run with another admin account:** the licence key ends up with that account (same as F5 in BL-33).
+- **Two copies on one PC** (per-user + all users): a declined update may reopen the wrong one. Rare.
+- **Old Payments page** (not in the menu): a second PC updated before the Main PC could save a new charge twice. Remove the
+  page, or fix it before it returns to the menu.
+- **Leftover payment window** was missing once in a live test and came every time after; cause not found. The payment stays
+  stored and is asked about again at the next ՀԴՄ payment or restart.
 
 ## BL-36 · Installer total reskin
 
