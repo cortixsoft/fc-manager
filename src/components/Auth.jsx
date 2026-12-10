@@ -6,6 +6,7 @@ import { Badge, BrandLogo, Button, Field, Loading, Modal, Segmented, useAction, 
 import HostUnreachable from './HostUnreachable';
 import { leaveBridge } from './navContext';
 import { useDirtyClose } from './Nav';
+import { Credit } from './Credit';
 import CATALOG from '../../electron/permissions.json';
 import { FEATURES, useFeatures } from '../features';
 import { WebUserPanel, WebBadge } from './WebUserPanel';
@@ -202,6 +203,7 @@ function LoginScreen({ onDone }) {
           {t('auth.signIn')}
         </Button>
         <div className="small muted">{t('auth.forgot')}</div>
+        <Credit className="login-credit" />
       </form>
     </div>
   );

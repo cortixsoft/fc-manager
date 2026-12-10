@@ -65,6 +65,7 @@ export function UpdateBanner() {
             <Minus size={15} />
           </button>
         </div>
+        <div className="small muted">{t('update.from')}</div>
         {ready ? (
           <>
             <div className="small">
