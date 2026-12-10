@@ -18,7 +18,7 @@ Priorities set 2026-12-05 (proposed by Claude, owner may change them).
 |---|---|---|---|
 | BL-37 | P1 (proposed, owner to set) | Release 1.13.0 and deploy the panel fixes: installer BUILT 2026-12-10, not published; spare-PC and real ՀԴՄ tests first | small |
 | BL-11 | P1 | Report the database size without the WAL file | small |
-| BL-12 | P1 | CortixSoft credit inside the app | small |
+| BL-12 | P1 · BUILT 2026-12-10 (branch `bl-12-credit`, not merged); installer part moved to BL-36 | CortixSoft credit inside the app | small |
 | BL-03 | P2 | Code repo private; updates from a new public releases-only GitHub repo | small |
 | BL-06 | P2 | Password recovery | small–medium |
 | BL-07 | P2 | Admin platform on our server: see all clients at a glance | medium |
@@ -103,7 +103,18 @@ Found by reading the code, not fixed in 1.13.0:
 ### What the owner wants
 The installer should be completely re-skinned: it should look like a modern CortixSoft product on every page,
 not like the default Windows setup wizard. This is the "modern look" part that BL-30 left open (BL-30 built the
-logic: roles, key check, Secondary PC search). Overlaps BL-12 point 4 (installer logo) and BL-30 point 1.
+logic: roles, key check, Secondary PC search). Overlaps BL-30 point 1.
+
+### Moved here from BL-12 point 4 (owner, 2026-12-10)
+- **CortixSoft logo in the installer** (already approved in BL-12). Source: `build/cortixsoft-logo.png` on the `backlog`
+  branch (1024×1024). If NSIS stays: `build/installerSidebar.bmp` (164×314) and `build/installerHeader.bmp` (150×57) are
+  picked up by electron-builder by name.
+- **Publisher and file details** (`package.json`): `author` → CortixSoft (today "FC Manager"), add `homepage`, add
+  `copyright` in the electron-builder config. Shows in Windows Properties → Details and as the publisher in the list of
+  installed apps. Checked in electron-builder's code: with our NSIS settings `author` sets only these texts; keep `appId`,
+  `name` and `productName` as they are, so updates still find the installed app and its data.
+
+### Look
 
 **Owner, 2026-12-09: "I want something modern — the current one looks like Windows 98."** Re-colouring the stock
 NSIS wizard will not get there (its controls and window frame stay the old Windows style), so this leans towards a
@@ -326,8 +337,8 @@ Not good enough.
 The installer should look like a CortixSoft product, and before installing ask how the client wants to use
 FC Manager:
 1. **CortixSoft look:** logo, colours, name on every page (welcome, progress, finish); "CortixSoft" as
-   publisher, website and support contact on the finish page. Overlaps BL-12 point 4 (installer logo) — do
-   them together.
+   publisher, website and support contact on the finish page. The logo and publisher
+   details are now in BL-36.
 2. **Choose the version** (names proposed, owner to pick):
    - **«Փորձել անվճար — 7 օր» / "Try free for 7 days"** (the demo, BL-05).
    - **«Ունեմ լիցենզիա» / "I have a licence"** (the full version).
@@ -1323,7 +1334,7 @@ endpoint get free DDoS protection, free TLS, a hidden VPS IP and optional WAF ru
 
 ## BL-12 · CortixSoft credit inside the app
 
-**Priority:** P1 · **Added:** 2026-12-04 · **Status:** approved by the owner, not started · **Size:** small
+**Priority:** P1 · **Added:** 2026-12-04 · **Status:** BUILT 2026-12-10 on branch `bl-12-credit` (`2fd8fc0`), not merged; point 3 live since 1.10.1; point 4 moved to BL-36 · **Size:** small
 
 ### What we want
 Show that FC Manager is made by CortixSoft (https://cortixsoft.com) in a few quiet places.
@@ -1334,11 +1345,9 @@ Show that FC Manager is made by CortixSoft (https://cortixsoft.com) in a few qui
    under the form.
 3. **"About" card in Settings**, next to the Diagnostics card: **logo**, version, website link,
    support contact, licence / club-agreement note.
-4. **Installer and window metadata** (`package.json`): `author` → CortixSoft, add `homepage`,
-   add `copyright` in the electron-builder config. Shows in the installer and in Windows
-   Properties → Details. **The installer should also show the CortixSoft logo** (NSIS header or
-   sidebar image, or installer icon; needs the logo file in `build/`).
+4. **Installer and window metadata: moved to BL-36** (owner, 2026-12-10).
 5. **Auto-update banner and "What's new" notes**: soft mention such as "Update from CortixSoft".
+   (Built in the update card. The app has no "What's new" screen; mention it in the GitHub release notes.)
 
 ### Not wanted
 - Nothing on printed or exported documents (contracts, reports, group exports): owner said no.
