@@ -2343,13 +2343,13 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
 
     // Saves the ՀԴՄ receipt number printed for these payments.
     // line: the receipt line printed ({ code, name, unit }); full: { chargeId: the full price before the discount }.
-    'charges.setReceipt': ({ ids, receipt, crn, fiscal, line, full }, ctx) => {
+    'charges.setReceipt': ({ ids, receipt, crn, fiscal, line, full, at }, ctx) => {
       for (const id of ids || []) {
         run(
-          `UPDATE charges SET hdm_receipt = :receipt, hdm_crn = :crn, hdm_fiscal = :fiscal, hdm_at = datetime('now', 'localtime'),
+          `UPDATE charges SET hdm_receipt = :receipt, hdm_crn = :crn, hdm_fiscal = :fiscal, hdm_at = IFNULL(datetime(:at, 'localtime'), datetime('now', 'localtime')),
                   hdm_code = :code, hdm_name = :name, hdm_unit = :unit, hdm_full = :full WHERE id = :id`,
           {
-            id, receipt: str(receipt), crn: str(crn), fiscal: str(fiscal),
+            id, receipt: str(receipt), crn: str(crn), fiscal: str(fiscal), at: str(at),
             code: str(line?.code), name: str(line?.name), unit: str(line?.unit),
             full: full && Number(full[id]) > 0 ? Math.round(Number(full[id])) : null,
           }
@@ -2775,6 +2775,59 @@ function createService(db, { onWrite, getNotify, getWebPolicy, onWebChange, cryp
       };
     },
   };
+
+  // A payment whose ՀԴՄ receipt is already printed: the payment and the receipt number are saved in one transaction.
+  // hdm: { receipt, crn, fiscal, line, full, again, at }. full: the full prices by charge id / month, or one number (create).
+  // again: a repeat (after a power cut or a lost answer): a payment that is already there with this receipt is the answer.
+  // at: when it was printed, for a payment saved later (the sales report counts receipts by that day).
+  // Every charge on the receipt must end up paid with it, or nothing is saved (HDM_PAYMENT_CHANGED): the caller forgets
+  // the receipt after a success. One paid elsewhere meanwhile without a receipt number gets this one.
+  // The result has receiptSaved: true; an older main computer does not know «hdm» and the caller then uses charges.setReceipt.
+  const sameReceipt = (c, h) => c.hdm_receipt === str(h.receipt) && (c.hdm_crn || '') === (str(h.crn) || '');
+  const putReceipt = (h, rows, fullOf, ctx) => {
+    for (const c of rows) if (!c || c.status !== 'paid' || (c.hdm_receipt && !sameReceipt(c, h))) throw new AppError('HDM_PAYMENT_CHANGED');
+    const fresh = rows.filter((c) => !c.hdm_receipt);
+    if (!fresh.length) return;
+    const full = Object.fromEntries(fresh.map((c) => [c.id, fullOf(c)]));
+    methods['charges.setReceipt']({ ids: fresh.map((c) => c.id), receipt: h.receipt, crn: h.crn, fiscal: h.fiscal, line: h.line, full, at: h.at }, ctx);
+  };
+  const withReceipt = (name, save) => {
+    const plain = methods[name];
+    methods[name] = (p, ctx) => (str(p.hdm?.receipt) ? { ...save(plain, p, p.hdm, ctx), receiptSaved: true } : plain(p, ctx));
+  };
+  const chargeById = (id) => one('SELECT * FROM charges WHERE id = :id', { id });
+  const sumOf = (rows) => rows.reduce((n, c) => n + c.amount, 0);
+  withReceipt('charges.markPaid', (plain, p, h, ctx) => {
+    if (!p.ids?.length) throw new AppError('HDM_PAYMENT_CHANGED');
+    plain(p, ctx);
+    const rows = p.ids.map(chargeById);
+    putReceipt(h, rows, (c) => h.full?.[c.id], ctx);
+    return { total: sumOf(rows), ids: rows.map((c) => c.id) };
+  });
+  withReceipt('charges.payMonths', (plain, p, h, ctx) => {
+    if (!p.periods?.length) throw new AppError('HDM_PAYMENT_CHANGED');
+    plain(p, ctx);
+    const rows = p.periods.map((period) => one(`SELECT * FROM charges WHERE student_id = :sid AND kind = 'monthly' AND period = :period`, { sid: p.studentId, period }));
+    putReceipt(h, rows, (c) => h.full?.[c.period], ctx);
+    return { total: sumOf(rows), ids: rows.map((c) => c.id), periods: rows.map((c) => c.period) };
+  });
+  withReceipt('charges.create', (plain, p, h, ctx) => {
+    // The month was billed meanwhile (or before): the receipt settles that fee.
+    const billed = p.kind === 'monthly' ? one(`SELECT * FROM charges WHERE student_id = :sid AND kind = 'monthly' AND period = :period`, { sid: p.studentId, period: p.period }) : null;
+    if (billed) {
+      if (billed.status !== 'paid' && int(p.amount) < billed.amount && !may(ctx, 'payments.waive')) throw new AppError('FORBIDDEN');
+      methods['charges.markPaid']({ ids: [billed.id], amounts: { [billed.id]: p.amount }, method: p.method, paidAt: p.paidAt, hdm: { ...h, full: { [billed.id]: h.full } } }, ctx);
+      return { id: billed.id };
+    }
+    if (h.again) {
+      const done = all(`SELECT * FROM charges WHERE student_id = :sid AND kind = :kind AND status = 'paid' AND hdm_receipt = :receipt`, { sid: p.studentId, kind: p.kind, receipt: str(h.receipt) })
+        .find((c) => sameReceipt(c, h) && c.amount === int(p.amount));
+      if (done) return { id: done.id };
+    }
+    const r = plain(p, ctx);
+    putReceipt(h, [chargeById(r.id)], () => h.full, ctx);
+    return r;
+  });
 
   // 10 training days spread evenly over the month, moving any Sunday to the next day.
   function defaultTrainingDays(month) {

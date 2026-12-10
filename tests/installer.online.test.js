@@ -57,3 +57,17 @@ test('a bad signature never reaches the server', opts, async (t) => {
   assert.equal(JSON.parse(stdout.trim()).error, 'BAD_SIGNATURE');
   assert.equal(s.seen.length, 0);
 });
+
+test('a 403 / 404 that is not the licence server\'s own answer (proxy or captive portal) does not refuse the key', opts, async (t) => {
+  const page = async (status, type, text) => {
+    const s = http.createServer((q, r) => { q.resume(); q.on('end', () => { r.statusCode = status; r.setHeader('content-type', type); r.end(text); }); });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    t.after(() => { s.close(); s.closeAllConnections?.(); });
+    return `http://127.0.0.1:${s.address().port}`;
+  };
+  assert.equal((await check(await page(403, 'text/html', '<html>REVOKED by the proxy</html>'))).ok, true);
+  assert.equal((await check(await page(404, 'text/html', ''))).ok, true);
+  assert.equal((await check(await page(403, 'application/json', '{"error":"FORBIDDEN"}'))).ok, true);
+  assert.equal((await check(await page(404, 'application/json', '{"message":"Route not found","error":"Not Found"}'))).ok, true);
+  assert.equal((await check(await page(404, 'application/json', '{"error":"REVOKED"}'))).ok, true);
+});

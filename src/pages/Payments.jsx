@@ -644,22 +644,20 @@ export function PayModal({ charges, student, onClose, onDone }) {
         const pre = await hdm.beforePayment({
           method,
           student: nameOf(list[0]),
+          studentId: list[0].student_id ?? student?.id,
           items: list.map(lineOf),
           champ: !!groupOfCharge(list[0])?.championship,
           service: list[0].service ?? student?.service,
-        });
-        if (pre === false) break;
-        const ok = await act(() => rpc('charges.markPaid', { ids: list.map((c) => c.id), amounts, method, paidAt }), t('payments.paidToast'));
-        if (!ok) break;
-        if (pre)
-          await rpc('charges.setReceipt', {
-            ids: ok.ids || list.map((c) => c.id),
-            receipt: pre.receiptNo,
-            crn: pre.crn,
-            fiscal: pre.fiscalNo,
-            line: pre.line,
+          save: {
+            method: 'charges.markPaid',
+            params: { ids: list.map((c) => c.id), amounts, method, paidAt },
             full: fullPrices(list.map((c) => ({ id: c.id, ...lineOf(c) }))),
-          }).catch(() => {});
+          },
+        });
+        if (pre === null && !saved) return onClose();
+        if (pre === false || pre === null) break;
+        const ok = await act(async () => (pre ? pre.saved : rpc('charges.markPaid', { ids: list.map((c) => c.id), amounts, method, paidAt })), t('payments.paidToast'));
+        if (!ok) break;
         saved++;
         messenger?.afterPayment(list[0].student_id, nameOf(list[0]));
         await customer.afterPayment({
@@ -815,31 +813,37 @@ export function ChargeModal({ studentId: fixedStudent, onClose }) {
             individual: !!student.individual,
           })
         : {};
-    const pre = paid ? await hdm.beforePayment({ method, student: who, items: [{ label, amount: Number(amount), ...month }], champ, service: student?.service }) : undefined;
-    if (pre === false) return;
-    const ok = await act(
-      () =>
-        rpc('charges.create', {
-          studentId,
-          kind,
-          amount,
-          description,
-          period: kind === 'monthly' ? period : null,
-          dueDate: kind === 'monthly' ? null : dueDate,
-          paid,
+    const params = {
+      studentId,
+      kind,
+      amount,
+      description,
+      period: kind === 'monthly' ? period : null,
+      dueDate: kind === 'monthly' ? null : dueDate,
+      paid,
+      method,
+      note,
+    };
+    const pre = paid
+      ? await hdm.beforePayment({
           method,
-          note,
-        }),
-      t('common.saved')
-    );
+          student: who,
+          studentId,
+          items: [{ label, amount: Number(amount), ...month }],
+          champ,
+          service: student?.service,
+          save: { method: 'charges.create', params, full: Number(amount) },
+        })
+      : undefined;
+    if (pre === null) return onClose();
+    if (pre === false) return;
+    const ok = await act(async () => (pre ? pre.saved : rpc('charges.create', params)), t('common.saved'));
     if (!ok) return;
     onClose();
     if (!paid || !ok.id) return;
     const items = [{ id: ok.id, label, amount: Number(amount), ...month }];
     let r = pre;
-    if (pre)
-      await rpc('charges.setReceipt', { ids: [ok.id], receipt: pre.receiptNo, crn: pre.crn, fiscal: pre.fiscalNo, line: pre.line, full: { [ok.id]: Number(amount) } }).catch(() => {});
-    else r = await hdm.afterPayment({ method, student: who, items, champ, service: student?.service });
+    if (!pre) r = await hdm.afterPayment({ method, student: who, items, champ, service: student?.service });
     messenger?.afterPayment(studentId, who);
     await customer.afterPayment({ studentId, items, method, paidAt: todayIso(), hdm: r || null });
   };
@@ -1334,40 +1338,49 @@ export function MonthlyPaymentModal({ student, charges, onClose }) {
       return n;
     });
 
+  // busy: from the click until the payment is saved — Cancel or a second click must not work while the ՀԴՄ prints.
+  const [busy, setBusy] = useState(false);
   const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await saveNow();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveNow = async () => {
     const who = `${student.first_name} ${student.last_name}`;
     // Real ՀԴՄ: the receipt (and the card payment) first; the months are saved only when it confirms.
+    const params = {
+      studentId: student.id,
+      periods: selected,
+      amount,
+      method,
+      paidAt,
+      note,
+      absenceFrom: absence?.from,
+      absenceTo: absence?.to,
+      part: manual,
+    };
     const pre = await hdm.beforePayment({
       method,
       student: who,
+      studentId: student.id,
       items: selected.map(lineOf),
       champ: !!group?.championship,
       service: student.service,
+      save: { method: 'charges.payMonths', params, full: fullPrices(selected.map((p) => ({ id: p, ...lineOf(p) }))) },
     });
+    if (pre === null) return onClose();
     if (pre === false) return;
-    const ok = await act(
-      () =>
-        rpc('charges.payMonths', {
-          studentId: student.id,
-          periods: selected,
-          amount,
-          method,
-          paidAt,
-          note,
-          absenceFrom: absence?.from,
-          absenceTo: absence?.to,
-          part: manual,
-        }),
-      t('payments.paidToast')
-    );
+    const ok = await act(async () => (pre ? pre.saved : rpc('charges.payMonths', params)), t('payments.paidToast'));
     if (!ok) return;
     onClose();
     if (!ok.ids?.length) return;
     const items = ok.ids.map((id, i) => ({ id, ...lineOf(ok.periods[i]) }));
     let r = pre;
-    if (pre)
-      await rpc('charges.setReceipt', { ids: ok.ids, receipt: pre.receiptNo, crn: pre.crn, fiscal: pre.fiscalNo, line: pre.line, full: fullPrices(items) }).catch(() => {});
-    else r = await hdm.afterPayment({ method, student: who, items, champ: !!group?.championship, service: student.service });
+    if (!pre) r = await hdm.afterPayment({ method, student: who, items, champ: !!group?.championship, service: student.service });
     messenger?.afterPayment(student.id, who);
     await customer.afterPayment({ studentId: student.id, items, method, paidAt, hdm: r || null });
   };
@@ -1377,15 +1390,16 @@ export function MonthlyPaymentModal({ student, charges, onClose }) {
       title={`${t('charge.monthly')} — ${student.first_name} ${student.last_name}`}
       lock={lock}
       onClose={onClose}
+      busy={busy}
       width={620}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
           <Button
             variant="primary"
             icon={CheckCircle2}
             onClick={save}
-            disabled={!selected.length || !(Number(amount) > 0) || !absenceOk(absence) || (!canDiscount && Number(amount) < Number(student.monthly_fee))}
+            disabled={busy || !selected.length || !(Number(amount) > 0) || !absenceOk(absence) || (!canDiscount && Number(amount) < Number(student.monthly_fee))}
           >
             {t('payments.confirmPaid')} <Money value={total} />
           </Button>

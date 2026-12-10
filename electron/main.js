@@ -14,6 +14,7 @@ const firewall = require('./firewall');
 const PizZip = require('pizzip');
 const { buildReport, buildForm, buildSchedule, buildStudentsTransfer, buildGroups, buildTable, buildSalesAnalysis, buildWorkbook } = require('./xlsx');
 const hdm = require('./hdm');
+const { createHdmPending } = require('./hdmPending');
 const updater = require('./updater');
 const { buildReportAttachment } = require('./reportAttachment');
 
@@ -24,6 +25,7 @@ const escpos = require('./escpos');
 // This app window, for edit locks (one person on two computers is two editors).
 const INSTANCE_ID = crypto.randomBytes(8).toString('hex');
 const { createGDrive } = require('./gdrive');
+const { checkBackupFile } = require('./restoreCheck');
 const { createBackups, copyReplace, cloudDailyToDelete, cloudDailyName, CLOUD_DAILY_RE } = require('./backups');
 const { createConfigStore } = require('./configStore');
 const { createTelemetry } = require('./telemetry/runtime');
@@ -962,6 +964,9 @@ function registerIpc() {
     'licence:importFile': () => allowed([]),
     'licence:machineCode': () => allowed([]),
     'hdm:print': (r) => allowed(r?.practice ? ['settings.hdm'] : ['payments.take', 'payments.hdm']),
+    'hdm:pending': () => allowed('payments.take'),
+    'hdm:pendingPrinted': () => allowed('payments.take'),
+    'hdm:pendingDone': () => allowed('payments.take'),
     'hdm:test': () => allowed('settings.hdm'),
     'hdm:action': (req) =>
       allowed(req?.kind === 'return' ? ['payments.hdmReturn'] : req?.kind === 'lastCopy' ? ['payments.take', 'payments.hdm', 'settings.hdm'] : ['settings.hdm']),
@@ -996,7 +1001,7 @@ function registerIpc() {
     'notify:get': () => allowed('settings.notify'), // holds the Telegram token
     'thermal:print': () => allowed(['payments.take', 'payments.receipt', 'settings.hdm']),
   };
-  const DENIED = { 'backup:list': [] };
+  const DENIED = { 'backup:list': [], 'hdm:pending': [] };
   // This computer's settings as the screens get them: without the secrets the signed-in user has no tick for
   // (or anyone, signed out). Never: the sign-in token, e-mail / Telegram (their own tab reads them with
   // «settings.notify»), Google Drive's keys. ՀԴՄ passwords: «settings.hdm». The network access code: «settings.network».
@@ -1240,13 +1245,27 @@ function registerIpc() {
     return appState();
   });
 
-  handle('hdm:print', (_e, receipt) =>
-    hdm.printReceipt({ ...hdm.DEFAULTS, ...config.hdm }, receipt, () => {
-      config.hdm = { ...hdm.DEFAULTS, ...config.hdm, testCounter: (config.hdm?.testCounter || 0) + 1 };
-      saveConfig();
-      return config.hdm.testCounter;
-    })
-  );
+  // receipt.pending: the payment to save once it is printed (real ՀԴՄ only) — noted on disk first, see hdmPending.js.
+  let hdmPendingStore = null;
+  const hdmPending = () => (hdmPendingStore ||= createHdmPending(path.join(userDir(), 'hdm-pending.json'), { warn: (msg) => logger.warn('hdm', msg) }));
+  handle('hdm:print', (_e, { pending, ...receipt }) => {
+    const print = () =>
+      hdm.printReceipt({ ...hdm.DEFAULTS, ...config.hdm }, receipt, () => {
+        config.hdm = { ...hdm.DEFAULTS, ...config.hdm, testCounter: (config.hdm?.testCounter || 0) + 1 };
+        saveConfig();
+        return config.hdm.testCounter;
+      });
+    return pending && config.hdm?.mode === 'device' ? hdmPending().print(pending, print) : print();
+  });
+  handle('hdm:pending', () => hdmPending().list());
+  handle('hdm:pendingPrinted', (_e, id, result) => {
+    hdmPending().printed(id, result);
+    return true;
+  });
+  handle('hdm:pendingDone', (_e, id) => {
+    hdmPending().done(id);
+    return true;
+  });
   handle('hdm:test', (_e, settings) => hdm.testConnection({ ...hdm.DEFAULTS, ...config.hdm, ...(settings || {}) }));
   handle('hdm:action', (_e, req) => hdm.action({ ...hdm.DEFAULTS, ...config.hdm }, req || {}));
 
@@ -1327,14 +1346,18 @@ function registerIpc() {
     restoring = true;
     const dir = backupDir();
     const restoredName = source; // `source` may be swapped for a held copy below
-    let held = null; // the chosen file, copied aside first when it lives in the backup folder
+    let held = null; // the chosen file, copied aside first (it may be pruned, or on a USB stick that is pulled out)
     let result = { ok: true };
     try {
       fs.mkdirSync(dir, { recursive: true });
-      if (path.resolve(path.dirname(source)).toLowerCase() === path.resolve(dir).toLowerCase()) {
-        held = path.join(dir, `restore-${stamp()}.tmp`);
-        copyReplace(source, held);
-        source = held;
+      held = path.join(dir, `restore-${stamp()}.tmp`);
+      copyReplace(source, held);
+      source = held;
+      // Not a backup, damaged, or from a newer version: refused here, while the live database is still running.
+      const bad = checkBackupFile(held);
+      if (bad) {
+        logger.error('restore', `refused: ${bad}`, path.basename(restoredName));
+        return { ok: false, error: bad };
       }
       // Safety copy of what is live now: a proper snapshot (no pruning here), or a raw copy of the files when that is not possible.
       let raw = false;
@@ -1454,6 +1477,7 @@ function registerIpc() {
       fs.mkdirSync(backupDir(), { recursive: true });
       const file = await gdrive.download(id, path.join(backupDir(), `drive-${name}`));
       const r = await restoreFrom(file);
+      if (/^BACKUP_/.test(r.error || '')) fs.rmSync(file, { force: true }); // refused: not kept among the good backups
       if (!r.ok) throw Object.assign(new Error(r.error), { code: r.error });
       return true;
     })
@@ -1910,14 +1934,22 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     applyAutoStart();
     updater.setup((s) => toPage('update-status', s), {
+      tryFile: path.join(userDir(), 'update-try.json'),
+      warn: (msg) => logger.warn('update', msg),
       // The countdown before the automatic restart started: also a Windows notification, for when the
       // window is minimized or in the tray. Clicking it brings the window back.
       onReady: (s) => {
         if (!Notification.isSupported()) return;
         const hy = config.language === 'hy';
         const n = new Notification({
-          title: hy ? `FC Manager-ը կթարմացվի (${s.version})` : `FC Manager will update (${s.version})`,
-          body: hy
+          title: s.notInstalled
+            ? hy ? `Թարմացումը չի տեղադրվել (${s.version})` : `The update was not installed (${s.version})`
+            : hy ? `FC Manager-ը կթարմացվի (${s.version})` : `FC Manager will update (${s.version})`,
+          body: s.notInstalled
+            ? hy
+              ? 'Բացեք FC Manager-ը, սեղմեք «Թարմացնել հիմա» և Windows-ի հարցին պատասխանեք «Այո»։'
+              : 'Open FC Manager, press «Update now» and answer Yes when Windows asks.'
+            : hy
             ? 'Ծրագիրը կվերագործարկվի 3 րոպեից։ Պահպանեք ձեր աշխատանքը։'
             : 'The app restarts in 3 minutes to install the new version. Save your work.',
           icon: path.join(__dirname, 'icons', 'icon.png'),

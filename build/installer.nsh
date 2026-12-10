@@ -703,3 +703,56 @@
     ${EndIf}
   ${EndIf}
 !macroend
+
+; ---- for all users or for one user, and the admin question ------------------------------------------------------------
+; initMultiUser has just chosen $installMode: where FC Manager already is, or all users (Program Files) on a new PC.
+; An install for one user stays where it is: moving it to Program Files would leave its firewall rules behind (they name
+; the program's full path) and the other computers could not connect.
+; All users needs admin rights. They are asked for here, before the first page, so the pages are shown once (in the
+; elevated copy). UAC_RunElevated waits for that copy: $0 = error (1223 = declined or timed out), $1 = 1 when it ran,
+; $2 = its exit code.
+; An automatic update has already closed the app. When nobody approves, or the update fails, the installed version is
+; started again, so the Main PC does not stay closed. (Done here and not in the app: the version that starts the update is the old one.)
+!macro customInit
+  ${If} $installMode == "all"
+  ${AndIfNot} ${UAC_IsAdmin}
+    !insertmacro UAC_RunElevated
+    ${If} $0 == 0
+    ${AndIf} $1 == 1
+    ${AndIf} $2 == 0
+      Quit
+    ${EndIf}
+    ${If} ${Silent}
+      ${If} ${isUpdated}
+      ${AndIf} ${isForceRun}
+      ${AndIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+        ; the old app may still be closing: a second copy started now would only hand over to it and quit
+        StrCpy $R1 0
+        ${Do}
+          ${nsProcess::FindProcess} "${APP_EXECUTABLE_FILENAME}" $R0
+          ${If} $R0 != 0
+            Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+            ${Break}
+          ${EndIf}
+          Sleep 1000
+          IntOp $R1 $R1 + 1
+        ${LoopUntil} $R1 >= 60
+      ${EndIf}
+    ${ElseIf} $1 == 3
+    ${OrIf} $2 = 0x666666
+      MessageBox MB_OK|MB_ICONSTOP "$(loginWithAdminAccount)"
+    ${EndIf}
+    Quit
+  ${EndIf}
+!macroend
+
+; The "for all users / only for me" page is never shown: the choice was made above.
+!macro customInstallMode
+  !ifndef BUILD_UNINSTALLER
+    ${If} $installMode == "all"
+      StrCpy $isForceMachineInstall "1"
+    ${Else}
+      StrCpy $isForceCurrentInstall "1"
+    ${EndIf}
+  !endif
+!macroend

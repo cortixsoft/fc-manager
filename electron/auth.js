@@ -170,6 +170,13 @@ function createAuth({ all, one, run, AppError, log }) {
   // A payment dated another day than today.
   const otherDay = (paidAt) => !!paidAt && String(paidAt).slice(0, 10) !== localToday();
   const past = (cond) => (cond ? ['payments.past'] : []);
+  // A printed ՀԴՄ receipt whose payment a power cut left unsaved («again») is saved on the day it was printed by whoever
+  // takes payments, up to a month later: a cashier must not be stuck with it the next morning.
+  const leftOver = (p) => {
+    const days = (Date.parse(localToday()) - Date.parse(String(p.paidAt).slice(0, 10))) / 864e5;
+    return !!p.hdm?.again && !!String(p.hdm.receipt ?? '').trim() && days >= 0 && days <= 31;
+  };
+  const takenOtherDay = (p) => otherDay(p.paidAt) && !leftOver(p);
   const less = (paid, due) => paid != null && paid !== '' && Number(paid) < Number(due);
 
   const RULES = {
@@ -249,7 +256,7 @@ function createAuth({ all, one, run, AppError, log }) {
     'products.delete': 'payments.products',
 
     'charges.list': 'payments.view',
-    'charges.create': (p) => (p.paid ? ['payments.take', ...past(otherDay(p.paidAt))] : ['payments.charge']),
+    'charges.create': (p) => (p.paid ? ['payments.take', ...past(takenOtherDay(p))] : ['payments.charge']),
     'charges.update': (p) => {
       const c = one('SELECT status, paid_at, amount, absence_from, absence_to, hdm_receipt FROM charges WHERE id = :id', { id: p.id }) || {};
       const absence = p.absenceFrom !== undefined && ((p.absenceFrom || null) !== (c.absence_from || null) || (p.absenceTo || null) !== (c.absence_to || null));
@@ -269,14 +276,14 @@ function createAuth({ all, one, run, AppError, log }) {
         const c = one('SELECT amount FROM charges WHERE id = :id', { id });
         return c && less(amounts[id], c.amount);
       });
-      return ['payments.take', ...past(otherDay(p.paidAt)), ...(lower ? ['payments.waive'] : [])];
+      return ['payments.take', ...past(takenOtherDay(p)), ...(lower ? ['payments.waive'] : [])];
     },
     'charges.payMonths': (p) => {
       const st = one('SELECT monthly_fee FROM students WHERE id = :id', { id: p.studentId }) || {};
       // A part of the month chosen by hand (e.g. 0.5) takes less than the fee too.
       const part = Number(p.part);
       const lower = less(p.amount, st.monthly_fee) || !!p.absenceFrom || (p.part != null && p.part !== '' && p.part !== 'auto' && part > 0 && part < 1);
-      return ['payments.take', ...past(otherDay(p.paidAt)), ...(lower ? ['payments.waive'] : [])];
+      return ['payments.take', ...past(takenOtherDay(p)), ...(lower ? ['payments.waive'] : [])];
     },
     // A waived month back to unpaid is part of waiving; a payment made unpaid is cancelling it.
     'charges.markUnpaid': (p) => {
