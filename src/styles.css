@@ -166,7 +166,7 @@ a { color: var(--accent-text); }
 .credit { font-size: 11px; line-height: 1.4; color: var(--sidebar-muted); }
 .credit a { color: inherit; text-decoration: none; }
 .credit a:hover { text-decoration: underline; }
-.login-credit { text-align: center; color: var(--text-3); }
+.login-credit { text-align: center; color: var(--text-2); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .page { flex: 1; overflow: auto; padding: 26px 32px 40px; }
