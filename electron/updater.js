@@ -3,7 +3,10 @@
 // baked in and reach the new repo through GitHub's redirect — never create a repo with the old name again. Updates are mandatory, but don't interrupt the work: a new
 // version downloads in the background, then the app warns that it restarts in 3 minutes (status.installAt)
 // so the user can finish and save what they are doing — or press «Update now». At 0 it installs by itself.
+// Each try is noted on disk first. Still on the old version after a restart means it was not installed (nobody approved
+// Windows' admin question, see build/installer.nsh): then it tries by itself only once a day (status.notInstalled).
 const { app } = require('electron');
+const { readJsonSafe, writeJsonSafe } = require('./safeFile');
 
 let autoUpdater = null;
 let status = { state: 'idle', current: null };
@@ -11,15 +14,28 @@ let notify = () => {};
 let onReady = () => {};
 let autoInstall = () => install();
 let installTimer = null;
+let tryFile = null; // { version, at } of the last try
+let warn = () => {};
 
 const CHECK_EVERY = 30 * 60 * 1000; // 30 minutes
 const INSTALL_DELAY = 3 * 60 * 1000; // the warning before the automatic restart
+const TRY_AGAIN = 24 * 60 * 60 * 1000; // after a try that did not install
 
-// The new version is downloaded: install it by itself after INSTALL_DELAY.
+// The new version is downloaded: install it by itself, unless the same version was tried less than a day ago.
 function ready(version) {
   clearTimeout(installTimer);
+  const last = tryFile ? readJsonSafe(tryFile).data : null;
+  const wait = last?.version === version ? Math.min(TRY_AGAIN, Number(last.at) + TRY_AGAIN - Date.now()) : 0;
+  if (!(wait > 0)) return countdown(version);
+  set({ state: 'ready', version, installAt: null, notInstalled: true });
+  installTimer = setTimeout(() => countdown(version), wait);
+  onReady(status);
+}
+
+// Install after INSTALL_DELAY.
+function countdown(version) {
   const installAt = Date.now() + INSTALL_DELAY;
-  set({ state: 'ready', version, installAt });
+  set({ state: 'ready', version, installAt, notInstalled: false });
   installTimer = setTimeout(() => autoInstall(), INSTALL_DELAY);
   onReady(status);
 }
@@ -29,12 +45,15 @@ function set(next) {
   notify(status);
 }
 
-// onStatus(status): every change. opts.onReady(status): the download finished and the countdown started.
+// onStatus(status): every change. opts.onReady(status): the download finished and the countdown started (or status.notInstalled: no countdown).
+// opts.tryFile: where the last try is kept. opts.warn(text): the log.
 // opts.install(): what runs when the countdown ends (the app's own quit-and-install).
 function setup(onStatus, opts = {}) {
   notify = onStatus;
   if (opts.onReady) onReady = opts.onReady;
   if (opts.install) autoInstall = opts.install;
+  if (opts.tryFile) tryFile = opts.tryFile;
+  if (opts.warn) warn = opts.warn;
   status.current = app.getVersion();
   if (!app.isPackaged) {
     status.state = 'dev';
@@ -84,7 +103,13 @@ function check() {
 }
 
 function install() {
-  if (autoUpdater && status.state === 'ready') autoUpdater.quitAndInstall(true, true);
+  if (!autoUpdater || status.state !== 'ready') return;
+  try {
+    if (tryFile) writeJsonSafe(tryFile, { version: status.version, at: Date.now() }, 0, { backup: false });
+  } catch (err) {
+    warn(`could not note the update try: ${err.message}`);
+  }
+  autoUpdater.quitAndInstall(true, true);
 }
 
 module.exports = { setup, check, install, getStatus: () => status };

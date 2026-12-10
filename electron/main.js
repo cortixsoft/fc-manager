@@ -1915,14 +1915,22 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     applyAutoStart();
     updater.setup((s) => toPage('update-status', s), {
+      tryFile: path.join(userDir(), 'update-try.json'),
+      warn: (msg) => logger.warn('update', msg),
       // The countdown before the automatic restart started: also a Windows notification, for when the
       // window is minimized or in the tray. Clicking it brings the window back.
       onReady: (s) => {
         if (!Notification.isSupported()) return;
         const hy = config.language === 'hy';
         const n = new Notification({
-          title: hy ? `FC Manager-ը կթարմացվի (${s.version})` : `FC Manager will update (${s.version})`,
-          body: hy
+          title: s.notInstalled
+            ? hy ? `Թարմացումը չի տեղադրվել (${s.version})` : `The update was not installed (${s.version})`
+            : hy ? `FC Manager-ը կթարմացվի (${s.version})` : `FC Manager will update (${s.version})`,
+          body: s.notInstalled
+            ? hy
+              ? 'Բացեք FC Manager-ը, սեղմեք «Թարմացնել հիմա» և Windows-ի հարցին պատասխանեք «Այո»։'
+              : 'Open FC Manager, press «Update now» and answer Yes when Windows asks.'
+            : hy
             ? 'Ծրագիրը կվերագործարկվի 3 րոպեից։ Պահպանեք ձեր աշխատանքը։'
             : 'The app restarts in 3 minutes to install the new version. Save your work.',
           icon: path.join(__dirname, 'icons', 'icon.png'),

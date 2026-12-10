@@ -52,7 +52,7 @@ export function UpdateBanner() {
     return (
       <button className={`update-pill ${ready ? 'ready' : ''}`} onClick={() => setSmall(false)} title={t('update.requiredTitle', { v: s.version || '' })}>
         <ShieldAlert size={15} />
-        {ready ? (left > 0 ? text : t('update.installing')) : failed ? t('update.retry') : `${s.percent || 0}%`}
+        {ready ? (s.notInstalled ? t('update.now') : left > 0 ? text : t('update.installing')) : failed ? t('update.retry') : `${s.percent || 0}%`}
       </button>
     );
   return (
@@ -68,9 +68,9 @@ export function UpdateBanner() {
         {ready ? (
           <>
             <div className="small">
-              {left > 0 ? t('update.countdown', { time: text }) : t('update.installing')}
+              {s.notInstalled ? t('update.notInstalled') : left > 0 ? t('update.countdown', { time: text }) : t('update.installing')}
             </div>
-            <div className="small muted">{t('update.countdownHelp')}</div>
+            <div className="small muted">{t(s.notInstalled ? 'update.notInstalledHelp' : 'update.countdownHelp')}</div>
             <div className="row">
               <Button variant="primary" size="sm" icon={Download} onClick={() => window.fc.update.install()}>
                 {t('update.now')}
