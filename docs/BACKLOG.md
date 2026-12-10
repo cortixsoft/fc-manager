@@ -1334,7 +1334,7 @@ endpoint get free DDoS protection, free TLS, a hidden VPS IP and optional WAF ru
 
 ## BL-12 · CortixSoft credit inside the app
 
-**Priority:** P1 · **Added:** 2026-12-04 · **Status:** BUILT 2026-12-10 on branch `bl-12-credit` (`2fd8fc0`), not merged; point 3 live since 1.10.1; point 4 moved to BL-36 · **Size:** small
+**Priority:** P1 · **Added:** 2026-12-04 · **Status:** BUILT 2026-12-10 on branch `bl-12-credit` (`32c30ad`), QA on host + client and code review passed, not merged; point 3 live since 1.10.1; point 4 moved to BL-36 · **Size:** small
 
 ### What we want
 Show that FC Manager is made by CortixSoft (https://cortixsoft.com) in a few quiet places.
