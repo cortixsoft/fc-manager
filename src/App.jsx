@@ -36,6 +36,7 @@ import { LocksProvider } from './components/Locks';
 import { MessengerProvider } from './components/Messenger';
 import { StudentFormHost } from './components/StudentFormHost';
 import { UpdateBanner } from './components/Updates';
+import { Credit } from './components/Credit';
 import { StopNotice } from './components/StopNotice';
 import { AutomationToasts } from './components/Automations';
 import { AuthGate, useAuth } from './components/Auth';
@@ -296,6 +297,7 @@ function Layout({ route, nav, navItems, appState, online, children }) {
               </div>
             )
           )}
+          <Credit version={appState.version} />
         </div>
       </aside>
       <main className="main">

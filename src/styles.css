@@ -162,6 +162,11 @@ a { color: var(--accent-text); }
 .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #3ccf7c; box-shadow: 0 0 0 3px rgba(60, 207, 124, 0.18); }
 .conn-dot.off { background: #ef5b5b; box-shadow: 0 0 0 3px rgba(239, 91, 91, 0.2); }
 .operator { color: var(--sidebar-muted); display: flex; align-items: center; gap: 8px; }
+/* «FC Manager 1.13.0 · by CortixSoft.com» (BL-12): quiet; wraps after the version when it does not fit. */
+.credit { font-size: 11px; line-height: 1.4; color: var(--sidebar-muted); }
+.credit a { color: inherit; text-decoration: none; }
+.credit a:hover { text-decoration: underline; }
+.login-credit { text-align: center; color: var(--text-3); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .page { flex: 1; overflow: auto; padding: 26px 32px 40px; }

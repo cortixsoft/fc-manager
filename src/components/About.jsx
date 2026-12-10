@@ -4,6 +4,7 @@ import { Mail, Phone, Globe, Copy, ClipboardCheck, Send } from 'lucide-react';
 import { useT } from '../i18n';
 import { supportBotUrl } from '../supportBot.mjs';
 import { Button, useToast } from './ui';
+import { CORTIX_WEBSITE } from './Credit';
 import cortixLogo from '../assets/cortixsoft-logo.png';
 
 // Developer contact data (one place to change it).
@@ -11,7 +12,7 @@ const CONTACT = {
   email: 'info@cortixsoft.com',
   phone: '+374 44 809888',
   phoneTel: '+37444809888',
-  website: 'https://www.cortixsoft.com/',
+  website: CORTIX_WEBSITE,
 };
 const SUPPORT_BOT = { username: 'CortixSoftSupport_bot' }; // the CortixSoft Support bot in Telegram (BL-35)
 const BRAND_RED = '#DF2733'; // the CortixSoft logo colour
